@@ -111,4 +111,17 @@ export const ADMIN_CSS = `
 .adm .table-tools input { flex: 1; min-width: 180px; max-width: 320px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
 .adm .table-tools button, .adm .more { margin-left: auto; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .adm .more { display: block; margin: 12px auto 0; }
+
+.adm .back { display: inline-block; margin-bottom: 6px; color: var(--ink2); font-weight: 600; font-size: 13px; }
+.adm .report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.adm .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--grid); font-weight: 600; font-size: 12px; }
+.adm .bad { color: var(--bad); }
+.adm .quote { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid var(--line); color: var(--ink2); }
+.adm .report-post { display: flex; gap: 10px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.adm .report-post img { border-radius: 6px; flex: none; }
+.adm .report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.adm .report-actions button { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.adm .report-actions button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.adm .report-actions button:disabled { opacity: 0.6; }
+.adm .linkish { background: none; border: 0; padding: 0; color: var(--s1); font: inherit; font-weight: 600; cursor: pointer; }
 `;

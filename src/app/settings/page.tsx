@@ -3,6 +3,7 @@ import { ProfileForm } from "@/app/welcome/ProfileForm";
 import { LegalLinks } from "@/components/Legal";
 import { Card, Shell, ghostButtonClass } from "@/components/Shell";
 import { requireProfile } from "@/lib/data";
+import { countOpenReports, isAdminEmail } from "@/lib/admin";
 import { DeleteAccount } from "./DeleteAccount";
 import { FindMe } from "./FindMe";
 import { PushSwitches } from "./PushSwitches";
@@ -17,10 +18,30 @@ export default async function SettingsPage() {
     // missing until the push_prefs SQL is run: everything on
     supabase.from("push_prefs").select("off").eq("user_id", profile.id).maybeSingle(),
   ]);
+  const { data: claims } = await supabase.auth.getClaims();
+  const isAdmin = isAdminEmail(claims?.claims?.email);
+  const openReports = isAdmin ? await countOpenReports() : 0;
   const blocked = (blocks ?? []) as { id: string; username: string; display_name: string }[];
 
   return (
     <Shell back={{ href: "/", label: "Globe" }}>
+      {isAdmin && (
+        <a
+          href="/admin"
+          className="mb-8 flex items-center gap-3 rounded-2xl bg-card-ink px-4 py-3.5 text-white"
+        >
+          <span className="flex flex-1 flex-col">
+            <span className="text-sm font-semibold">Admin dashboard</span>
+            <span className="text-xs opacity-70">Stats and reports. Only you see this.</span>
+          </span>
+          {openReports > 0 && (
+            <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold">
+              {openReports} report{openReports > 1 ? "s" : ""}
+            </span>
+          )}
+          <span aria-hidden className="text-lg">›</span>
+        </a>
+      )}
       <h1 className="display mb-6 text-3xl">Your profile</h1>
       <Card>
         <ProfileForm submitLabel="Save" initial={profile} />
