@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
-import { sendApns, type ApnsMessage } from "@/lib/apns";
+import { apnsReady, sendApns, type ApnsMessage } from "@/lib/apns";
 
 // The database calls this every hour with the people to nudge (post at noon
 // and 9 PM, crown a song at 6 PM), and whenever
@@ -10,6 +10,9 @@ import { sendApns, type ApnsMessage } from "@/lib/apns";
 // signed with PUSH_SECRET, so nobody else can send anything. Browsers get web
 // push; the iPhone app saves its Apple device token as "apns:<token>" and
 // goes through Apple instead (lib/apns.ts).
+//
+// The reply lists every send that failed and why. The database keeps it for
+// a few hours (net._http_response), and it's in the Vercel logs too.
 
 type Sub = { endpoint: string; p256dh: string; auth: string } & (
   | { kind: "noon" | "crown" | "night" }
@@ -42,6 +45,7 @@ export async function POST(req: Request) {
   const appleGone = sendApns(apple.map((s) => ({ token: s.endpoint.slice(5), msg: message(s) })));
 
   const gone: string[] = [];
+  const failed: { to: string; status: number; reason: string }[] = [];
   await Promise.all(
     subs.filter((s) => !s.endpoint.startsWith("apns:")).map((s) =>
       webpush
@@ -50,14 +54,24 @@ export async function POST(req: Request) {
           JSON.stringify(message(s)),
           { TTL: 60 * 60 * 3, urgency: "normal" },
         )
-        .catch((e: { statusCode?: number }) => {
+        .catch((e: { statusCode?: number; body?: string; message?: string }) => {
           if (e.statusCode === 404 || e.statusCode === 410) gone.push(s.endpoint);
+          else failed.push({ to: s.endpoint.slice(0, 40), status: e.statusCode ?? 0, reason: String(e.body || e.message || "").slice(0, 120) });
         }),
     ),
   );
-  for (const t of await appleGone) gone.push(`apns:${t}`);
+  const apns = await appleGone;
+  for (const t of apns.gone) gone.push(`apns:${t}`);
+  for (const f of apns.failed) failed.push({ to: `apns:${f.token.slice(0, 8)}`, status: f.status, reason: f.reason });
+  if (failed.length) console.error("push failures", JSON.stringify(failed));
   if (gone.length) {
     await createClient(supabaseUrl, supabaseKey).rpc("push_gone", { key: secret, endpoints: gone });
   }
-  return Response.json({ sent: subs.length - gone.length, gone: gone.length });
+  return Response.json({
+    sent: subs.length - gone.length - failed.length,
+    gone: gone.length,
+    failed,
+    apple: apple.length,
+    apnsReady: apnsReady(),
+  });
 }
