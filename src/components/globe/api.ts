@@ -237,7 +237,8 @@ export const serverApi: GlobeApi = {
   chat: supabaseChat,
   ranks: supabaseRanks,
   async savePush(sub) {
-    await createClient().rpc("save_push", { sub_endpoint: sub.endpoint, sub_p256dh: sub.p256dh, sub_auth: sub.auth });
+    const { error } = await createClient().rpc("save_push", { sub_endpoint: sub.endpoint, sub_p256dh: sub.p256dh, sub_auth: sub.auth });
+    if (error) throw new Error(error.message);
   },
   // Your picture lives in its own folder beside your one-day photos, so the
   // daily sweep (data.ts) leaves it be; the one before it is removed.
