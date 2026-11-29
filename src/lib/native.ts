@@ -34,7 +34,7 @@ export async function enableAppPush(save: (endpoint: string) => Promise<void>, a
     if (state !== "granted") return;
     if (!listening) {
       listening = true;
-      await PushNotifications.addListener("registration", ({ value }) => void save(`apns:${value}`).catch(() => {}));
+      await PushNotifications.addListener("registration", ({ value }) => void saveToken(save, `apns:${value}`));
       // tapping a notification opens the page it points at
       await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
         const url = (notification.data as { url?: string } | undefined)?.url;
@@ -44,6 +44,18 @@ export async function enableAppPush(save: (endpoint: string) => Promise<void>, a
     await PushNotifications.register();
   } catch {
     // no notifications on this phone; everything else carries on
+  }
+}
+
+// Saving can lose a race with the sign-in coming back when the app opens,
+// so a failed save tries again a few times instead of giving up quietly.
+async function saveToken(save: (endpoint: string) => Promise<void>, endpoint: string) {
+  for (const wait of [0, 3_000, 10_000, 30_000, 90_000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      await save(endpoint);
+      return;
+    } catch {}
   }
 }
 
