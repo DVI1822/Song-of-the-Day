@@ -31,21 +31,31 @@ function bearer() {
   return token.jwt;
 }
 
-// Sends to every device token; returns the ones Apple says are gone
-// (app deleted, notifications turned off for good).
-export async function sendApns(items: { token: string; msg: ApnsMessage }[]): Promise<string[]> {
-  if (!items.length || !apnsReady()) return [];
+export type ApnsFailure = { token: string; status: number; reason: string };
+
+// Sends to every device token. Returns the ones Apple says are gone (app
+// deleted from that phone), and every other send Apple turned down, with its reason, so a broken setup shows up instead of
+// failing quietly.
+export async function sendApns(
+  items: { token: string; msg: ApnsMessage }[],
+): Promise<{ gone: string[]; failed: ApnsFailure[] }> {
+  const failed: ApnsFailure[] = [];
+  if (!items.length) return { gone: [], failed };
+  if (!apnsReady())
+    return { gone: [], failed: items.map(({ token }) => ({ token, status: 0, reason: "APNS_KEY, APNS_KEY_ID or APNS_TEAM_ID missing" })) };
   const host = process.env.APNS_SANDBOX === "1" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
   const topic = process.env.APNS_BUNDLE_ID || "io.mytoptrack.app";
   const gone: string[] = [];
   let session: ClientHttp2Session;
+  let auth: string;
   try {
+    auth = `bearer ${bearer()}`;
     session = connect(host);
-  } catch {
-    return [];
+  } catch (e) {
+    const reason = `setup: ${e instanceof Error ? e.message : String(e)}`;
+    return { gone: [], failed: items.map(({ token }) => ({ token, status: 0, reason })) };
   }
   session.on("error", () => {});
-  const auth = `bearer ${bearer()}`;
   await Promise.all(
     items.map(
       ({ token: device, msg }) =>
@@ -61,19 +71,36 @@ export async function sendApns(items: { token: string; msg: ApnsMessage }[]): Pr
             "apns-collapse-id": msg.tag.slice(0, 64),
             "content-type": "application/json",
           });
+          let over = false;
+          const finish = () => {
+            over = true;
+            done();
+          };
+          const fail = (status: number, why: string) => {
+            if (!over) failed.push({ token: device, status, reason: why });
+          };
           let status = 0;
           let reply = "";
           req.setEncoding("utf8");
           req.on("response", (h) => void (status = Number(h[":status"])));
           req.on("data", (c) => void (reply += c));
           req.on("end", () => {
-            if (status === 410 || (status === 400 && /BadDeviceToken|DeviceTokenNotForTopic/.test(reply))) gone.push(device);
-            done();
+            // Only Apple's "this app is gone from that phone" removes a token.
+            // BadDeviceToken usually means the wrong Apple server (sandbox vs
+            // production) and DeviceTokenNotForTopic the wrong bundle id: a
+            // setup mistake, so the token stays and the reason is reported.
+            if (status === 410) gone.push(device);
+            else if (status !== 200) fail(status, reason(reply));
+            finish();
           });
-          req.on("error", () => done());
+          req.on("error", (e) => {
+            fail(0, e.message);
+            finish();
+          });
           req.setTimeout(10_000, () => {
+            fail(0, "timed out");
+            finish();
             req.close();
-            done();
           });
           req.end(
             JSON.stringify({
@@ -85,5 +112,13 @@ export async function sendApns(items: { token: string; msg: ApnsMessage }[]): Pr
     ),
   );
   session.close();
-  return gone;
+  return { gone, failed };
+}
+
+function reason(reply: string) {
+  try {
+    return String((JSON.parse(reply) as { reason?: string }).reason ?? reply);
+  } catch {
+    return reply.slice(0, 120);
+  }
 }
