@@ -1,80 +1,95 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { addDays, initials, streak, todayIn } from "@/lib/day";
 import type { CoreExtras, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import type { GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
-import { PeoplePane, Shelf, SongsPane, Tabs, TastePane } from "./CoreTabs";
+import { PeoplePane, Shelf, TastePane, TracksPane } from "./CoreTabs";
+import { PeopleGlobe, type Face } from "./PeopleGlobe";
 import { Safety } from "./Safety";
-import { CloseIcon, GearIcon, glass, glassThin } from "./ui";
+import { PanelSwipe } from "./pull";
+import { BackIcon, GearIcon, glass, TabIcon } from "./ui";
 
-export type CoreTab = "taste" | "songs" | "people";
+export type CoreTab = "taste" | "tracks" | "friends";
 type Tab = CoreTab;
 const TABS: [Tab, string][] = [
   ["taste", "Taste"],
-  ["songs", "Songs"],
-  ["people", "People"],
+  ["tracks", "Tracks"],
+  ["friends", "Friends"],
 ];
 
-const FULL_TOP = "max(10px, env(safe-area-inset-top))";
-
-// Someone's profile, shown once the camera has flown into their core.
+// Someone's core: a globe of the people on their globe, in the same spot
+// and the same scenery as the daily Globe, which it swipes in to replace.
+// Taste, Tracks and Friends pull out from tabs on the left, and the Globe
+// button low on the left swipes the daily Globe back.
 export function CoreView({
   profile,
   posts,
   saved,
+  crowned,
+  faces,
   mine,
-  dark,
-  sheetTop,
+  night,
+  ink,
+  muted,
+  cy,
+  R,
+  tabTop,
+  w,
+  h,
   onClose,
   onOpenToday,
   onAdd,
   onMessage,
+  onHome,
   api,
   onBlocked,
   rootRef,
-  sheetRef,
   onAvatar,
-  onCenter,
   onPerson,
   globe,
   friendsPane,
-  startTab = "taste",
+  newPeople = 0,
   onTab,
 }: {
   profile: Profile | null;
   posts: Post[] | null; // null while loading
   saved?: SavedSong[] | null; // your own core: the songs you saved
+  crowned?: SavedSong[] | null; // your own core: the songs you crowned
+  faces?: Face[]; // your own core: everyone on your globe right now
   mine: boolean;
-  dark: boolean;
-  sheetTop: number;
+  night: boolean;
+  ink: string; // lettering that reads on the sky behind
+  muted: string;
+  cy: number; // the daily Globe's middle, where this globe sits too
+  R: number;
+  tabTop: number;
+  w: number;
+  h: number;
   onClose(): void;
   onOpenToday?: () => void; // their tile on the globe; without one, today opens here
   onAdd?: () => Promise<string | null>; // for someone not on your globe yet
   onMessage?: () => void; // for someone you can message
+  onHome?: () => void; // someone else's core: back to your own
   api: GlobeApi;
   onBlocked(): void;
   rootRef: Ref<HTMLDivElement>;
-  sheetRef: Ref<HTMLDivElement>;
   onAvatar?: (file: File) => Promise<string | { error: string }>; // your own core: change your picture
-  onCenter?: (y: number) => void; // where the picture sits, for the core's rings to circle
-  onPerson?: (p: Profile) => void; // fly into someone else's core
+  onPerson?: (p: Profile) => void; // open someone else's core
   globe?: { people: number; posted: number }; // your own globe, as it is right now
   friendsPane?: ReactNode; // your own core: everyone on your globe, who added you, finding friends
-  startTab?: Tab;
+  newPeople?: number; // your own core: who added you or liked your song, counted on Friends
   onTab?: (t: Tab) => void;
 }) {
   const [flagging, setFlagging] = useState(false);
-  const [full, setFull] = useState(false);
-  const [tab, setTab] = useState<Tab>(startTab);
+  const [tab, setTab] = useState<Tab | null>(null);
   const onTabRef = useRef(onTab);
   useEffect(() => void (onTabRef.current = onTab));
-  // braces: an effect may only return a clean-up function, and onTab's
-  // value (false on Taste) became one, crashing the next tab switch
+  // braces: an effect may only return a clean-up function
   useEffect(() => {
-    onTabRef.current?.(tab);
+    if (tab) onTabRef.current?.(tab);
   }, [tab]);
   // the rest of the core, fetched as you arrive: picks, feels, people, taste
   const id = profile?.id ?? null;
@@ -84,15 +99,14 @@ export function CoreView({
   const [tasteFailed, setTasteFailed] = useState(false);
   const [rank, setRank] = useState<number | null>(null);
   if (shown !== id) {
-    // a different core: start again on its Taste
+    // a different core: start again with the panels put away
     setShown(id);
     setExtras(null);
     setTaste(null);
     setTasteFailed(false);
     setRank(null);
-    setTab("taste");
-    // back down to rest, so their picture and name show as you arrive
-    setFull(false);
+    setTab(null);
+    setFlagging(false);
   }
   useEffect(() => {
     if (!id) return;
@@ -121,89 +135,16 @@ export function CoreView({
       clearTimeout(timer);
     };
   }, [id, api]);
-  // the sheet slides up to fill the screen: drag its handle, tap it, or scroll.
-  // Dragged down far enough, from the handle or from anywhere while it's
-  // scrolled to the top, it lets go of the core and you're back on the globe.
-  const drag = useRef<number | null>(null);
-  const sheet = useRef<HTMLDivElement>(null);
-  // the sheet rests just under the picture and name, the core's rings above
-  const who = useRef<HTMLDivElement>(null);
-  const pic = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const a = pic.current?.getBoundingClientRect(),
-        b = who.current?.getBoundingClientRect();
-      if (a) onCenter?.(a.top + a.height / 2);
-      if (b) setMeasured(Math.round(b.bottom + 18));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [onCenter]);
-  // another core: start at the top of its sheet
+  // a panel opened: start it at the top
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (sheet.current) sheet.current.scrollTop = 0;
-  }, [id]);
-  const top = measured ?? sheetTop;
-  const low = `translateY(calc(${top}px - ${FULL_TOP}))`; // where it rests until pulled up
-  const live = useRef({ full, low, sheetTop: top, onClose });
-  useEffect(() => {
-    live.current = { full, low, sheetTop: top, onClose };
-  });
-  useEffect(() => {
-    const el = sheet.current;
-    if (!el) return;
-    let y0: number | null = null,
-      dy = 0;
-    const start = (e: TouchEvent) => {
-      // the handle has its own drag
-      const onHandle = (e.target as Element | null)?.closest?.("[data-handle]");
-      y0 = el.scrollTop <= 0 && !onHandle ? e.touches[0].clientY : null;
-      dy = 0;
-    };
-    const move = (e: TouchEvent) => {
-      if (y0 === null) return;
-      dy = e.touches[0].clientY - y0;
-      // a finger that wobbles a few pixels is still a tap: taking over the
-      // touch here would cancel the tap on iPhone (a name in People did nothing)
-      if (dy > 0 && dy < 10 && el.style.transition !== "none") return;
-      if (dy <= 0 || el.scrollTop > 0) {
-        if (dy < 0) y0 = null; // scrolling up through the songs as usual
-        return;
-      }
-      e.preventDefault();
-      const { full, sheetTop } = live.current;
-      const base = full ? "0px" : `(${sheetTop}px - ${FULL_TOP})`;
-      el.style.transition = "none";
-      el.style.transform = `translateY(calc(${base} + ${dy}px))`;
-    };
-    const end = () => {
-      if (y0 === null) return;
-      y0 = null;
-      el.style.transition = "";
-      const { full, low, onClose } = live.current;
-      if (dy > (full ? window.innerHeight * 0.3 : 70)) onClose();
-      else if (full && dy > 120) setFull(false);
-      else el.style.transform = full ? "none" : low;
-    };
-    el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end);
-    el.addEventListener("touchcancel", end);
-    return () => {
-      el.removeEventListener("touchstart", start);
-      el.removeEventListener("touchmove", move);
-      el.removeEventListener("touchend", end);
-      el.removeEventListener("touchcancel", end);
-    };
-  }, []);
+    if (body.current) body.current.scrollTop = 0;
+  }, [tab, id]);
+
   const tz = profile?.timezone ?? "UTC";
   const today = todayIn(tz);
   const list = posts ?? [];
-  const first = profile?.display_name.split(" ")[0];
-  const ink = dark ? "#EEF3F8" : "#0D2A3F";
-  const muted = dark ? "#93A6B8" : "#6A818C";
+  const first = profile?.display_name.split(" ")[0] ?? "";
 
   const days = list.map((p) => p.day);
   const crowns = Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
@@ -215,189 +156,206 @@ export function CoreView({
     { n: posts ? String(bestStreak(days)) : "–", label: "best streak" },
   ];
 
+  // whose faces make up the globe: yours live, anyone else's once loaded
+  const people: Face[] =
+    faces ?? (extras?.following ?? []).map((p) => ({ id: p.id, name: p.display_name, url: p.avatar_url ?? null, profile: p }));
+  const count = mine && globe ? globe.people : people.length;
+
+  const panelTop = Math.max(96, tabTop - 50);
+  const panelW = Math.max(240, w - 58);
+  const panelH = Math.max(260, h - panelTop - 100);
+  const pick = (t: Tab) => setTab((now) => (now === t ? null : t));
 
   return (
-    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ opacity: 0 }}>
-      <div className="pointer-events-auto absolute left-6 right-3 top-[max(30px,env(safe-area-inset-top))] flex items-center gap-2">
-        <div className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors" style={{ color: muted }}>
+    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ translate: "-115vw 0" }}>
+      <PeopleGlobe
+        faces={people}
+        covers={list.map((p) => p.artwork_url)}
+        cy={cy}
+        R={R}
+        night={night}
+        onPick={(pid) => {
+          const p = people.find((f) => f.id === pid)?.profile;
+          if (p) onPerson?.(p);
+        }}
+      />
+
+      <div className="pointer-events-auto absolute left-[18px] right-3 top-[max(26px,env(safe-area-inset-top))] flex items-center gap-2">
+        {onHome && (
+          <button
+            type="button"
+            onClick={onHome}
+            aria-label="Back to your core"
+            className="flex h-9 w-9 flex-none items-center justify-center rounded-full"
+            style={glass(night)}
+          >
+            <BackIcon />
+          </button>
+        )}
+        <div className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
           {mine ? "Your core" : `${first}'s core`}
         </div>
-        {onAdd && <AddPill name={first ?? ""} onAdd={onAdd} />}
-        {onMessage && <MessagePill name={first ?? ""} onMessage={onMessage} />}
+        {onAdd && <AddPill name={first} onAdd={onAdd} />}
+        {onMessage && <MessagePill name={first} onMessage={onMessage} />}
         {mine && (
           <Link
             href="/settings"
             aria-label="Settings: sign out, delete account"
             className="flex h-11 w-11 items-center justify-center rounded-full"
-            style={glass(dark)}
+            style={glass(night)}
           >
             <GearIcon />
           </Link>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Leave the core"
-          className="flex h-11 w-11 items-center justify-center rounded-full"
-          style={glass(dark)}
-        >
-          <CloseIcon />
-        </button>
       </div>
 
-      {/* who it is, at the heart of their core */}
-      <div
-        ref={who}
-        className="pointer-events-auto absolute inset-x-6 top-[calc(max(30px,env(safe-area-inset-top))+52px)] flex flex-col items-center gap-1 text-center"
-      >
-        <div ref={pic}>
-          <Avatar
-            url={profile?.avatar_url ?? null}
-            name={profile?.display_name ?? ""}
-            onPick={mine ? onAvatar : undefined}
-          />
-        </div>
-        <div
-          className="display mt-1.5 max-w-full truncate text-[26px] leading-tight transition-colors"
-          style={{ color: ink, textShadow: dark ? "0 1px 12px rgba(4,5,12,0.85)" : "none" }}
-        >
+      {/* who it is */}
+      <div className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
+        <div className="display max-w-full truncate text-[28px] leading-tight" style={{ color: ink }}>
           {profile?.display_name}
         </div>
-        <div className="text-[13px] transition-colors" style={{ color: muted, textShadow: dark ? "0 1px 10px rgba(4,5,12,0.85)" : "none" }}>
+        <div className="text-[12.5px]" style={{ color: muted }}>
           @{profile?.username}
+          {count > 0 && ` · ${count} ${count === 1 ? "person" : "people"} on ${mine ? "your" : "their"} globe`}
         </div>
       </div>
 
-      {/* the sheet keeps one size and only slides (smooth on phones); the
-          globe's frame loop moves this wrapper in when the core opens */}
-      <div ref={sheetRef} className="absolute inset-0">
-        <div
-          ref={sheet}
-          onScroll={(e) => !full && e.currentTarget.scrollTop > 40 && setFull(true)}
-          className="pointer-events-auto absolute inset-x-0 bottom-0 mx-auto flex max-w-[560px] flex-col gap-5 overflow-y-auto [&>*]:flex-none rounded-t-[28px] px-4 pb-[22px] transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)]"
-          style={{ top: FULL_TOP, transform: full ? "none" : low, ...glassThin(dark) }}
-        >
-          <div
-            data-handle
-            className="sticky top-0 z-10 -mx-4 flex flex-none touch-none flex-col items-center px-4 pb-1 pt-2 bg-white/90 backdrop-blur-none"
-            onPointerDown={(e) => {
-              drag.current = e.clientY;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              const el = sheet.current;
-              if (drag.current === null || !el) return;
-              // follow the finger, never above the top
-              const dy = e.clientY - drag.current;
-              const base = full ? "0px" : `(${top}px - ${FULL_TOP})`;
-              el.style.transition = "none";
-              el.style.transform = `translateY(max(0px, calc(${base} + ${dy}px)))`;
-            }}
-            onPointerUp={(e) => {
-              const dy = drag.current === null ? 0 : e.clientY - drag.current;
-              drag.current = null;
-              const el = sheet.current;
-              if (el) el.style.transition = "";
-              // pulled well down from where it rests: back out to the globe
-              if (dy > (full ? window.innerHeight * 0.45 : 70)) onClose();
-              else if (dy < -24) setFull(true);
-              else if (dy > 24) setFull(false);
-              else if (el) el.style.transform = full ? "none" : low;
+      {/* their picture, in the middle of the ball */}
+      <div className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ top: cy }}>
+        <Avatar url={profile?.avatar_url ?? null} name={profile?.display_name ?? ""} onPick={mine ? onAvatar : undefined} />
+      </div>
+
+      {/* the tabs, down the left like the daily Globe's */}
+      <div className="pointer-events-auto absolute left-0 z-[3] flex flex-col gap-2" style={{ top: tabTop }}>
+        {TABS.map(([t, label]) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => pick(t)}
+            aria-expanded={tab === t}
+            aria-controls="tt-core-panel"
+            className="relative box-border flex h-[104px] w-[38px] flex-col items-center justify-center gap-2 rounded-r-[18px] !border-l-0"
+            style={{
+              ...glass(night),
+              ...(tab === t ? { background: "#FFFFFF", boxShadow: "inset 3px 0 0 #D7262B, 0 8px 30px -14px rgba(13,42,63,0.3)" } : {}),
             }}
           >
-            <button
-              type="button"
-              onClick={() => setFull((f) => !f)}
-              aria-label={full ? "Shrink the sheet" : "Fill the screen"}
-              aria-expanded={full}
-              className="flex h-6 w-24 items-center justify-center"
-            >
-              <span className="h-[5px] w-10 rounded-full bg-card-ink/20" />
-            </button>
-            <div
-              aria-hidden={!full}
-              className={`flex w-full items-center gap-2 transition-opacity duration-300 ${
-                full ? "pb-1 opacity-100" : "pointer-events-none h-0 overflow-hidden opacity-0"
-              }`}
-            >
-              <div className="flex min-w-0 flex-1 flex-col">
-                <div className="display truncate text-[22px] leading-tight">{profile?.display_name}</div>
-                <div className="truncate text-xs text-muted">@{profile?.username}</div>
-              </div>
-              {onAdd && <AddPill name={first ?? ""} onAdd={onAdd} />}
-              {onMessage && <MessagePill name={first ?? ""} onMessage={onMessage} />}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Leave the core"
-                className="flex h-11 w-11 items-center justify-center"
+            <CoreTabIcon name={t} />
+            {t === "friends" && newPeople > 0 && (
+              <span
+                aria-label={`${newPeople} new`}
+                className="absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold leading-none text-white"
               >
-                <CloseIcon />
-              </button>
-            </div>
+                {newPeople}
+              </span>
+            )}
+            <span className="rotate-180 whitespace-nowrap text-[11px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">{label}</span>
+          </button>
+        ))}
+      </div>
+
+      {tab && (
+        <PanelSwipe
+          side="left"
+          onClose={() => setTab(null)}
+          id="tt-core-panel"
+          className="pointer-events-auto absolute left-[46px] z-[2] box-border flex flex-col overflow-hidden rounded-[26px]"
+          style={{
+            top: panelTop,
+            width: panelW,
+            height: panelH,
+            ...glass(night),
+            boxShadow: "18px 0 50px -28px rgba(0,0,0,0.7)",
+            animation: "panel-in .26s ease-out",
+          }}
+        >
+          <div className="flex flex-none items-center py-1.5 pl-[18px] pr-1.5 pt-3">
+            <h2 className="display text-lg">{TABS.find(([t]) => t === tab)?.[1]}</h2>
+            <button type="button" onClick={() => setTab(null)} aria-label="Close" className="ml-auto flex h-11 w-11 items-center justify-center">
+              <BackIcon />
+            </button>
           </div>
-          <Shelf items={shelf} />
-          <Tabs<Tab>
-            tabs={TABS}
-            on={tab}
-            set={setTab}
-          />
-          {tab === "taste" && <TastePane taste={taste} failed={tasteFailed} first={first ?? ""} />}
-          {tab === "songs" &&
-            (posts ? (
-              <SongsPane
-                posts={list}
+          <div ref={body} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-6 [&>*]:flex-none">
+            {tab === "taste" && (
+              <>
+                <Shelf items={shelf} />
+                <TastePane taste={taste} failed={tasteFailed} first={first} />
+              </>
+            )}
+            {tab === "tracks" && (
+              <TracksPane
+                posts={posts}
                 today={today}
                 picks={extras?.picks ?? {}}
                 feels={extras?.feels ?? {}}
                 saved={saved}
-                first={first ?? ""}
+                crowned={crowned}
+                first={first}
                 mine={mine}
                 onToday={onOpenToday}
               />
-            ) : (
-              <p className="text-sm text-muted">Loading…</p>
-            ))}
-          {tab === "people" && mine && friendsPane}
-          {tab === "people" && (
-            <PeoplePane
-              extras={extras}
-              mine={mine}
-              first={first ?? ""}
-              globe={globe ?? { people: extras?.following.length ?? 0 }}
-              onPerson={onPerson}
-            />
-          )}
-
-          {!mine && profile && !flagging && (
-            <button
-              type="button"
-              onClick={() => setFlagging(true)}
-              className="self-start text-xs font-semibold text-muted underline-offset-4 hover:underline"
-            >
-              Report or block {first}
-            </button>
-          )}
-          {!mine && profile && flagging && (
-            <div className="min-h-[250px] rounded-[22px] bg-card-ink/[0.03] p-4">
-              <Safety
-                api={api}
-                who={profile.display_name}
-                userId={profile.id}
-                onBlocked={onBlocked}
-                onDone={() => setFlagging(false)}
+            )}
+            {tab === "friends" && mine && friendsPane}
+            {tab === "friends" && (
+              <PeoplePane
+                extras={extras}
+                mine={mine}
+                first={first}
+                globe={globe ?? { people: extras?.following.length ?? 0 }}
+                onPerson={onPerson}
               />
-            </div>
-          )}
+            )}
 
-          {mine && (
-            <Link href="/settings" className="flex h-11 items-center self-start text-xs font-semibold text-muted underline-offset-4 hover:underline">
-              Settings, sign out, delete account
-            </Link>
-          )}
-        </div>
-      </div>
+            {!mine && profile && !flagging && (
+              <button
+                type="button"
+                onClick={() => setFlagging(true)}
+                className="self-start text-xs font-semibold text-muted underline-offset-4 hover:underline"
+              >
+                Report or block {first}
+              </button>
+            )}
+            {!mine && profile && flagging && (
+              <div className="min-h-[250px] rounded-[22px] bg-card-ink/[0.03] p-4">
+                <Safety api={api} who={profile.display_name} userId={profile.id} onBlocked={onBlocked} onDone={() => setFlagging(false)} />
+              </div>
+            )}
+          </div>
+        </PanelSwipe>
+      )}
+
+      {/* back to the daily Globe */}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Back to the Globe"
+        className="pointer-events-auto absolute bottom-[calc(22px+env(safe-area-inset-bottom))] left-4 z-[4] flex h-[52px] items-center gap-2 rounded-full border-[2.5px] border-[#1D2433] bg-accent pl-3.5 pr-5 text-[17px] font-semibold text-white shadow-[3px_4px_0_#1D2433] active:translate-x-[2px] active:translate-y-[3px] active:shadow-[1px_1px_0_#1D2433]"
+      >
+        <TabIcon name="globe" />
+        Globe
+      </button>
     </div>
+  );
+}
+
+function CoreTabIcon({ name }: { name: Tab }) {
+  const p = { "aria-hidden": true, width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8 };
+  if (name === "friends") return <TabIcon name="friends" />;
+  if (name === "tracks")
+    return (
+      <svg {...p}>
+        <path d="M9 18V5l11-2v13" />
+        <circle cx="6.5" cy="18" r="2.5" />
+        <circle cx="17.5" cy="16" r="2.5" />
+      </svg>
+    );
+  // taste: a record
+  return (
+    <svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5" />
+    </svg>
   );
 }
 

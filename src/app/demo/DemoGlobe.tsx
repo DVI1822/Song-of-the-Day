@@ -278,6 +278,10 @@ const demoApi: GlobeApi = {
     await new Promise((r) => setTimeout(r, 200));
     return [...SAVED];
   },
+  async crowned() {
+    await new Promise((r) => setTimeout(r, 200));
+    return FRIENDS.filter((f, i) => f.post && i % 3 === 0).map((f) => ({ ...f.post!, by: f, saved_at: f.post!.created_at }));
+  },
   async feel(postId, on) {
     const r = reactionsOf(postId);
     r.feels = r.feels.filter((f) => f.user.id !== ME.id);

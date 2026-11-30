@@ -56,6 +56,8 @@ export type GlobeApi = {
   // save someone's song to your core, and the ones you've saved
   save(postId: string, on: boolean): Promise<{ error?: string }>;
   saved(): Promise<SavedSong[]>;
+  // the songs you've crowned, newest day first (your own picks are only yours to see)
+  crowned?(): Promise<SavedSong[]>;
   addNote(postId: string, body: string): Promise<{ note?: Note; error?: string }>;
   deleteNote(noteId: string): Promise<{ error?: string }>;
   chat: ChatApi;
@@ -232,6 +234,20 @@ export const serverApi: GlobeApi = {
   feel: feelSong,
   save: saveSong,
   saved: loadSaved,
+  async crowned() {
+    const { data } = await createClient()
+      .from("votes")
+      .select("day, created_at, post:posts!votes_post_id_fkey(*, by:profiles!posts_user_id_fkey(*))")
+      .order("day", { ascending: false })
+      .limit(300);
+    type Row = { created_at: string; post: (Post & { by: Profile | null }) | null };
+    const seen = new Set<string>();
+    return ((data ?? []) as unknown as Row[]).flatMap((r) => {
+      if (!r.post?.by || seen.has(r.post.id)) return [];
+      seen.add(r.post.id);
+      return [{ ...(r.post as Post & { by: Profile }), saved_at: r.created_at }];
+    });
+  },
   addNote,
   deleteNote,
   chat: supabaseChat,
