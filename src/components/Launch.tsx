@@ -23,6 +23,11 @@ import { isApp } from "@/lib/native";
 // it plays with Reduce Motion on too (the Globe's other moments do).
 
 export const LAUNCH_KEY = "tt-launched";
+// Inside the iPhone app: hides the native splash the moment the paper below
+// is on the page, straight from the HTML, without waiting for the page's
+// JavaScript to download and start (Launch() does it again, as a backup).
+// The splash sat on screen for all that time.
+export const SPLASH_SCRIPT = `try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.nativePromise)C.nativePromise("SplashScreen","hide",{fadeOutDuration:120}).catch(function(){})}catch(e){}`;
 export const LAUNCH_SCRIPT = `try{if(sessionStorage.getItem("${LAUNCH_KEY}"))document.documentElement.setAttribute("data-launched","");else sessionStorage.setItem("${LAUNCH_KEY}","1")}catch(e){}`;
 
 const PAPER = "#fffdf6";
@@ -50,22 +55,24 @@ const LOOK = 0.2; // how far we look down onto the band (ellipse squash)
 const CONTACT = R + LOOK * CR * CS - 3; // crown base resting on the north pole, along the axis
 const FLOAT = R + 17 + LOOK * CR * CS; // crown base, along the axis, floating
 
-// timeline, seconds
-const FLY = 0.5; // each song tile's flight in
-const TILES_FROM = 0.5,
-  TILES_TO = 1.3; // when the tiles land
-const DROP = 1.45; // the crown shoots down the axis
-const FALL = 0.32;
+// timeline, seconds (PACE squeezes the whole thing: it used to run five
+// seconds, which felt slow every time the app opened)
+const PACE = 0.72;
+const FLY = 0.5 * PACE; // each song tile's flight in
+const TILES_FROM = 0.5 * PACE,
+  TILES_TO = 1.3 * PACE; // when the tiles land
+const DROP = 1.45 * PACE; // the crown shoots down the axis
+const FALL = 0.32 * PACE;
 const HIT1 = DROP + FALL;
-const B1 = 0.3; // first bounce
+const B1 = 0.3 * PACE; // first bounce
 const HIT2 = HIT1 + B1;
-const B2 = 0.16; // second, smaller
+const B2 = 0.16 * PACE; // second, smaller
 const HIT3 = HIT2 + B2;
-const RISE = 0.6; // floats up to its spot
+const RISE = 0.6 * PACE; // floats up to its spot
 const FLOATED = HIT3 + RISE;
-const FADE = 3.4; // then it shrinks into the O of the TopTrack logo on the page (or fades)
-const FADE_FOR = 1.25;
-const SETTLE = 0.4; // once in the O, the rest of the logo fades in round it
+const FADE = 3.4 * PACE; // then it shrinks into the O of the TopTrack logo on the page (or fades)
+const FADE_FOR = 1.25 * PACE;
+const SETTLE = 0.4 * PACE; // once in the O, the rest of the logo fades in round it
 const DONE = FADE + FADE_FOR + SETTLE;
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -193,7 +200,7 @@ function globe(t: number, squash: number) {
     // the rest land round the back, out of sight: they only exist once they
     // have, so the globe starts with nothing on it
     if (t < T.land || c[2] <= 0.02) continue;
-    const appear = arrives ? 1 : smooth((t - T.land) / 0.2);
+    const appear = arrives ? 1 : smooth((t - T.land) / (0.2 * PACE));
     // the ones near the edge are seen side on, and a touch darker
     landed.push(
       `<g opacity="${f((0.55 + 0.45 * clamp(c[2] * 2)) * appear)}">${tile(
@@ -207,8 +214,8 @@ function globe(t: number, squash: number) {
     );
   }
   // the ball itself fills in as the songs arrive, and its ink line goes round
-  const body = smooth((t - 0.45) / 0.75);
-  const line = smooth((t - 0.8) / 0.55);
+  const body = smooth((t - 0.45 * PACE) / (0.75 * PACE));
+  const line = smooth((t - 0.8 * PACE) / (0.55 * PACE));
   const C = 2 * Math.PI * R;
   const sxq = 1 + squash * 0.05,
     syq = 1 - squash * 0.07;
@@ -297,12 +304,12 @@ function crownAt(t: number, far: number) {
     const k = (t - HIT2) / B2;
     d = CONTACT + R * 0.16 * 4 * k * (1 - k);
   } else d = CONTACT;
-  const squash = pulse(t - HIT1, 0.16) + pulse(t - HIT2, 0.12) * 0.45 + pulse(t - HIT3, 0.1) * 0.2;
+  const squash = pulse(t - HIT1, 0.16 * PACE) + pulse(t - HIT2, 0.12 * PACE) * 0.45 + pulse(t - HIT3, 0.1 * PACE) * 0.2;
   d += (FLOAT - CONTACT) * easeOut((t - HIT3) / RISE);
   d += t > FLOATED ? Math.sin((t - FLOATED) * 2.6) * 2.4 * smooth((t - FLOATED) / 0.4) : 0;
 
   // the crown starts turning when it hits, and soon keeps pace with the globe
-  const ramp = 0.9;
+  const ramp = 0.9 * PACE;
   const s = Math.max(0, t - HIT1);
   const spin = s < ramp ? (SPIN * s * s) / (2 * ramp) : SPIN * (ramp / 2 + s - ramp);
   return { x: AXIS[0] * d, y: AXIS[1] * d, squash, spin };
@@ -315,7 +322,7 @@ function burst(t: number) {
     [HIT1, 1],
     [HIT2, 0.55],
   ] as const) {
-    const k = (t - hit) / 0.32;
+    const k = (t - hit) / (0.32 * PACE);
     if (k < 0 || k > 1) continue;
     for (const side of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
@@ -331,7 +338,7 @@ function burst(t: number) {
 
 export function launchFrame(t: number, far = 700) {
   const c = crownAt(t, far);
-  const hitGlobe = pulse(t - HIT1, 0.22) + pulse(t - HIT2, 0.16) * 0.4;
+  const hitGlobe = pulse(t - HIT1, 0.22 * PACE) + pulse(t - HIT2, 0.16 * PACE) * 0.4;
   const boil = Math.floor(t * 4) % 3;
   let out = `<g filter="url(#ttl-w${boil})">${globe(t, hitGlobe)}</g>`;
   if (c) {
@@ -353,6 +360,14 @@ export const LAUNCH_DEFS = `<defs>
   <pattern id="ttl-hatch" patternUnits="userSpaceOnUse" width="${f(4.2 * W)}" height="${f(4.2 * W)}" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="${f(4.2 * W)}" stroke="${NAVY}" stroke-width="${f(1.3 * W)}"/></pattern>
   <clipPath id="ttl-clip"><circle r="${R}"/></clipPath>
 </defs>`;
+
+// longest the paper waits for the page before the songs fly in anyway, then
+// for smooth frames, ms; and the longest the finished globe and crown wait
+// on the page before fading, s
+const MAX_WAIT = 4000;
+const CALM_WAIT = 700;
+const HOLD = 3;
+const waiting = () => !!document.querySelector("[data-launch-wait]");
 
 // the box the drawing sits in, centred on the globe (and on the screen)
 const BOX = 400;
@@ -381,13 +396,14 @@ export function Launch() {
     const svg = el.querySelector("svg") as SVGSVGElement;
     // off the screen, up the axis
     const far = (Math.max(window.innerHeight, window.innerWidth) / 2 + 110) / Math.cos(TAU_TILT);
-    // The page underneath (the Globe) does its heaviest work in its first
-    // half second: building every tile, painting the backdrop. Started at
-    // once, the songs flying in landed right on top of that and stuttered.
-    // The first frame is plain paper (and the iPhone splash is the same), so
-    // the clock waits on it until the page has settled, three smooth frames
-    // in a row, or a second and a half at most.
+    // The first frame is plain paper (and the iPhone splash is the same).
+    // The clock waits on it until the page underneath is ready to be seen:
+    // its signed-in data has streamed in and it has built what it shows
+    // (anything marked data-launch-wait: app/page.tsx, GlobeApp), and then
+    // three smooth frames in a row, so the songs don't fly in on top of the
+    // page's heavy first work and stutter. Never longer than MAX_WAIT.
     let born = 0,
+      ready = 0,
       prev = 0,
       calm = 0;
     const frame = (now: number) => {
@@ -395,14 +411,21 @@ export function Launch() {
         if (!born) born = now;
         calm = prev && now - prev < 34 ? calm + 1 : 0;
         prev = now;
-        if (calm < 3 && now - born < 1500 && !skip.current) {
+        if (!ready && (!waiting() || now - born > MAX_WAIT)) ready = now;
+        if ((!ready || (calm < 3 && now - ready < CALM_WAIT)) && !skip.current) {
           raf = requestAnimationFrame(frame);
           return;
         }
         t0 = now;
+        // the page holds its heavy work (building the backdrop) from here
+        // until the paper starts to fade
+        el.dataset.playing = "";
       }
       const t = (now - t0) / 1000;
       if (skip.current && fadeAt > t) fadeAt = t;
+      // still not ready (a slow connection): the crown keeps floating a
+      // little longer rather than fading onto an empty page
+      else if (t >= fadeAt && t < FADE + HOLD && waiting()) fadeAt = t;
       g.innerHTML = launchFrame(t, far);
       // the end: the paper fades away while the globe and crown shrink into
       // the logo's O on the page underneath, where the real one takes over
