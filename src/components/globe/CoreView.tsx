@@ -304,15 +304,17 @@ export function CoreView({
         </PanelSwipe>
       )}
 
-      {/* back to the daily Globe, which swipes in from the right */}
+      {/* back to the daily Globe: a red tab low on the right edge, the Globe swipes back in from that side */}
       <button
         type="button"
         onClick={onClose}
         aria-label="Back to the daily Globe"
-        className="pointer-events-auto absolute bottom-[calc(26px+env(safe-area-inset-bottom))] right-3 z-[4] flex h-[46px] items-center gap-1.5 rounded-full border-[2.5px] border-[#1D2433] bg-accent pl-3 pr-4 text-[14.5px] font-semibold text-white shadow-[3px_4px_0_#1D2433] active:translate-x-[2px] active:translate-y-[3px] active:shadow-[1px_1px_0_#1D2433]"
+        className="pointer-events-auto absolute bottom-[calc(26px+env(safe-area-inset-bottom))] right-0 z-[4] box-border flex h-[126px] w-[40px] flex-col items-center justify-center gap-2 rounded-l-[18px] border-[2.5px] border-r-0 border-[#1D2433] bg-accent text-white shadow-[-3px_4px_0_#1D2433] active:translate-y-[2px] active:shadow-[-1px_1px_0_#1D2433]"
       >
         <TabIcon name="globe" />
-        Daily Globe
+        <span className="whitespace-nowrap text-[11.5px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">
+          Daily Globe
+        </span>
       </button>
     </div>
   );

@@ -136,7 +136,7 @@ const PAGES: Page[] = [
     title: "Today's songs, friends, leaderboard and chat",
     rows: [
       { icon: <Tab><TabIcon name="globe" /></Tab>, name: "Globe", text: "The top tab on the left: today's songs as a list. Only people who have posted today show up, newest song on top, with who picked it, their streak (the flame: days in a row they've posted) and when. Tap anywhere on a row to fly to that song on the Globe. The play button on the right plays it right here; tap again to pause. Below, “Add to my globe” looks people up by name or username, with anyone who added you and a few people you may know. Invite, beside the Globe header, sends your link to anyone in one tap. A red number means new songs. Tap any side tab, or grab it and pull it out like a drawer; push it back to put it away." },
-      { icon: <Tab><TabIcon name="friends" /></Tab>, name: "Friends", text: "In My Globe, the Friends tab on the left: search by username, who added you, likes and notes on your song, everyone on your globe (who has posted today and who hasn't), “You may know” (friends of your friends), Invite and anyone you've hidden. A number on the My Globe button (and its Friends tab) means someone added you or liked your song." },
+      { icon: <Tab><TabIcon name="friends" /></Tab>, name: "Friends", text: "In My Globe, the Friends tab on the left: search by username, who added you, likes and notes on your song, everyone on your globe (who has posted today and who hasn't), “You may know” (friends of your friends), Invite and anyone you've hidden. A number on the My Globe tab (and its Friends tab) means someone added you or liked your song." },
       {
         icon: <span className="flex h-10 w-10 items-center justify-center"><span className="rounded-full bg-accent px-2 py-1 text-[10px] font-semibold text-white">Add</span></span>,
         name: "Add",
@@ -156,9 +156,9 @@ const PAGES: Page[] = [
     tab: "My Globe",
     title: "My Globe",
     rows: [
-      { icon: <Round><TabIcon name="globe" /></Round>, name: "My Globe", text: "The red button low on the left. Swipes the daily Globe aside for your own globe: everyone on your globe, their pictures turning around yours, with a coral ring on whoever's posted today. Tap a picture to open their globe, and the arrow at the top to come back to yours. A number on the button means someone added you or liked your song. Drag it to spin it. Behind it your songs drift out of the spiral now and then." },
+      { icon: <Tab><TabIcon name="globe" /></Tab>, name: "My Globe", text: "The red tab low on the left edge. Swipes the daily Globe aside for your own globe: the same Globe, but its tiles are the people on it, their pictures in place of songs. Tap a picture to open their globe, and the arrow at the top to come back to yours. A number on the tab means someone added you or liked your song." },
       { icon: <Tab><TabIcon name="songs" /></Tab>, name: "Taste, TopTracks, Friends", text: "The tabs on the left of My Globe. Taste is your Taste Overview and what you spin. TopTracks is the songs you saved and crowned, and your own songs by day. Friends is everyone on your globe, who added you and who you may know. Tap a tab to pull it out, scroll through it, and tap it again or swipe it left to put it away." },
-      { icon: <Round><TabIcon name="globe" /></Round>, name: "Daily Globe", text: "The red button low on the right of My Globe. Swipes the daily Globe back." },
+      { icon: <Tab><TabIcon name="globe" /></Tab>, name: "Daily Globe", text: "The red tab low on the right edge of My Globe. Swipes the daily Globe back." },
       { icon: <Round><RedoArrows /></Round>, name: "One redo a day", text: "Changed your mind? Open your song and tap the arrows on its cover. It gets sucked away and you pick another, once a day." },
       { icon: <Round><CalendarIcon /></Round>, name: "Your archive", text: "At midnight your song moves into your core, sorted into a playlist for each month." },
       { icon: <Half><CoreIcon on /></Half>, name: "Saved", text: "Songs you saved from friends, kept in your core." },

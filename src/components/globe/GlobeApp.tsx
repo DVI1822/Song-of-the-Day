@@ -1697,18 +1697,20 @@ function Globe({
         ))}
       </div>
 
-      {/* My Globe: low on the left, swipes your own globe in from that side */}
+      {/* My Globe: a red tab low on the left edge, swipes your own globe in from that side */}
       <button
         ref={(el) => void (R.current.chrome[10] = el)}
         type="button"
         onClick={openMyCore}
         aria-label={newPeople > 0 ? `My Globe: ${newPeople} new` : "My Globe: your people, taste and TopTracks"}
-        className="absolute bottom-[calc(26px+env(safe-area-inset-bottom))] left-3 z-[6] flex h-[46px] items-center gap-1.5 rounded-full border-[2.5px] border-[#1D2433] bg-accent pl-3 pr-4 text-[14.5px] font-semibold text-white shadow-[3px_4px_0_#1D2433] active:translate-x-[2px] active:translate-y-[3px] active:shadow-[1px_1px_0_#1D2433]"
+        className="absolute bottom-[calc(26px+env(safe-area-inset-bottom))] left-0 z-[6] box-border flex h-[118px] w-[40px] flex-col items-center justify-center gap-2 rounded-r-[18px] border-[2.5px] border-l-0 border-[#1D2433] bg-accent text-white shadow-[3px_4px_0_#1D2433] active:translate-y-[2px] active:shadow-[1px_1px_0_#1D2433]"
       >
         <TabIcon name="globe" />
-        My Globe
+        <span className="rotate-180 whitespace-nowrap text-[11.5px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">
+          My Globe
+        </span>
         {newPeople > 0 && (
-          <span className="absolute -top-2.5 right-2 flex h-[20px] min-w-[20px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white px-1 text-[10px] font-bold leading-none text-[#1D2433]">
+          <span className="absolute -right-2.5 -top-2.5 flex h-[20px] min-w-[20px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white px-1 text-[10px] font-bold leading-none text-[#1D2433]">
             {newPeople}
           </span>
         )}
