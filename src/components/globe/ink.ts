@@ -3,7 +3,8 @@
 // ?ink=0 turns it off on this device (remembered), ?ink=1 turns it back on.
 //
 // What changes: the glass ball becomes an ink circle with a few lines of
-// latitude and longitude turning with it and a couple of shine marks (no
+// latitude and longitude turning with it, a light paper tint,
+// and a couple of shine marks (no
 // shadow on the ground); the songs get an ink outline; the core's
 // neon rings are drawn in ink with a coral and a green one; and the buttons,
 // tabs and panels become paper with a wobbly ink edge (globals.css, under
@@ -85,6 +86,28 @@ export function wobbly(g: CanvasRenderingContext2D, pts: [number, number][], see
   g.stroke();
 }
 
+// The ball is tinted a little (paper by day, navy at night), so the scenery
+// doesn't show straight through. ?body=glass makes it
+// see-through again on this device (remembered), ?body=ink brings it back.
+const BODY_KEY = "tt-body";
+let glassBall: boolean | null = null;
+function seeThroughBall(): boolean {
+  if (glassBall !== null) return glassBall;
+  if (typeof window === "undefined") return false;
+  const q = new URLSearchParams(window.location.search).get("body");
+  try {
+    if (q === "glass") localStorage.setItem(BODY_KEY, "glass");
+    if (q === "ink") localStorage.removeItem(BODY_KEY);
+    glassBall = localStorage.getItem(BODY_KEY) === "glass";
+  } catch {
+    glassBall = q === "glass";
+  }
+  return glassBall;
+}
+
+const PAPER: V3 = [251, 248, 240];
+const NIGHT_PAPER: V3 = [26, 32, 46];
+
 export type InkGlobeFrame = {
   w: number;
   h: number;
@@ -117,6 +140,16 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
   const night = f.dk > 0.6;
   const ink = night ? CHALK : INK;
   const b = boil(f.t);
+  const R = f.R * f.zoom;
+  const sa = Math.atan2(f.sun[1], f.sun[0]);
+
+  // the ball's body: a plain tint, so it isn't completely see-through
+  if (!seeThroughBall()) {
+    g.beginPath();
+    g.arc(f.cx, f.cy, R - 0.5, 0, TAU);
+    g.fillStyle = css(night ? NIGHT_PAPER : PAPER, 0.65);
+    g.fill();
+  }
 
   // lines of latitude and longitude, turning with the songs; the far side
   // faint and broken, seen through the glass
@@ -170,7 +203,6 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
 
   // the outline of the ball, drawn twice the way a quick sketch overlaps
   // itself where the pen comes round
-  const R = f.R * f.zoom;
   const ring = (r: number, a0: number, a1: number, seed: number) => {
     const pts: [number, number][] = [];
     for (let i = 0; i <= 120; i++) {
@@ -183,7 +215,6 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
   g.lineWidth = 2.2;
   ring(R, -2.2, -2.2 + TAU + 0.18, 3 + b);
   // a few shine marks on the side facing the sun
-  const sa = Math.atan2(f.sun[1], f.sun[0]);
   const shine = night ? 0.35 : 0.75 * (0.4 + 0.6 * f.day);
   g.strokeStyle = css(night ? CHALK : [255, 255, 255], shine);
   g.lineWidth = 3;
