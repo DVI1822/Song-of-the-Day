@@ -157,7 +157,7 @@ export function CoreView({
   const pick = (t: Tab) => setTab((now) => (now === t ? null : t));
 
   return (
-    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ translate: "-115vw 0" }}>
+    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ opacity: 0 }}>
 
       <div className="pointer-events-auto absolute left-[18px] right-3 top-[max(26px,env(safe-area-inset-top))] flex items-center gap-2">
         {onHome && (
