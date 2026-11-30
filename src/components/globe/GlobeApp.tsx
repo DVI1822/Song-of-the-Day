@@ -171,8 +171,8 @@ export type Motion = ReturnType<typeof newMotion>;
 // looking down on the globe's north pole, where the core's rings are circles
 const CORE_PITCH = Math.PI / 2;
 // the swipe between the daily Globe and a core, in seconds
-const SWAP_OUT = 0.4, // the old tiles flying off
-  SWAP_IN = 0.6; // the new ones slamming down
+const SWIPE = 0.8, // one globe out and the next in
+  BG_PAN = 0.32; // how far the backdrop pans per screen the globe travels
 // a person's tile: their picture, or their initials on a colour of their own
 const FACE_HUES = ["#FF5E57", "#5FAF6B", "#5B8DEF", "#F2B632", "#B77DE8", "#2FB5A8", "#EF7FB0", "#E8894A"];
 function faceArt(url: string | null, name: string, id: string) {
@@ -184,10 +184,20 @@ function faceArt(url: string | null, name: string, id: string) {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='${bg}'/><text x='50' y='64' font-family='system-ui,sans-serif' font-size='42' font-weight='700' fill='white' text-anchor='middle'>${ini.replace(/[<>&'"]/g, "")}</text></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
-// Swap the globe for another without moving it: its tiles fly off, mid turns
-// them into the next globe's while they're gone, and those slam down. inCore: which tabs and buttons go with it.
-function swap(s: { slideP: number; swapMid: null | (() => void); inCore: boolean }, inCore: boolean, mid: () => void) {
+// Swap the globe for another, as if the camera cut sideways: the one on
+// screen swipes off one side (1: off to the right, -1: off to the left), mid
+// turns it into the next globe while it's out of sight, and that one swipes in
+// from the other side, already full. The backdrop pans along behind, slower.
+// inCore: which tabs and buttons go with it.
+function swap(
+  s: { slide: number; slideFrom: number; slideTo: number; slideP: number; swapMid: null | (() => void); inCore: boolean },
+  dir: 1 | -1,
+  inCore: boolean,
+  mid: () => void,
+) {
   s.swapMid = mid;
+  s.slideFrom = s.slide;
+  s.slideTo = dir;
   s.slideP = 0;
   s.inCore = inCore;
 }
@@ -219,13 +229,16 @@ function newMotion(posted: boolean) {
     rollHold: 0,
     pendingCore: false,
     coreOn: false,
-    // a globe of people: the same globe, its tiles turned into faces
+    // a globe of people: the same globe, swiped in with its tiles turned into faces
     faces: false, // the tiles show the people, not their songs
     globeOf: null as string | null, // whose globe that is (null: yours)
     inCore: false, // headed for (or on) a globe of people: its tabs, not the daily ones
-    slideP: 1, // how far through this half of the swap, 0 to 1
-    swapMid: null as null | (() => void), // what happens once the old tiles have flown off
-    swapLanded: new Set<number>(), // the new tiles that have slammed down so far
+    slide: 0, // where the globe is: 0 in place, 1 a screen off to the right, -1 off left
+    slideFrom: 0,
+    slideTo: 0,
+    slideP: 1, // how far through this half of the swipe, 0 to 1
+    swapMid: null as null | (() => void), // what happens once the old globe is out of sight
+    bgPan: 0, // backdrop pan to apply this frame, in px
     uiDaily: 1, // the daily Globe's tabs and buttons, faded in
     uiCore: 0, // a people globe's, faded in
     dk: 0,
@@ -575,6 +588,7 @@ function Globe({
       s.faces = false;
       s.inCore = false;
       s.swapMid = null;
+      s.slide = 0;
       s.slideP = 1;
       setCoreOpen(false);
       setCoreFor(null);
@@ -612,7 +626,7 @@ function Globe({
       // someone else's globe: who's on it, before the tiles go
       const people = who ? ((await api.coreExtras?.(who.id))?.following ?? []) : null;
       if (s.swapMid) return;
-      swap(s, true, () => {
+      swap(s, 1, true, () => {
         s.coreOn = true;
         s.faces = true;
         s.globeOf = who?.id ?? null;
@@ -624,11 +638,11 @@ function Globe({
     [closePanel, friends, me.id, api],
   );
 
-  // and back: the faces fly off and the songs slam back down
+  // and back: your globe swipes off to the left, the daily Globe in from the right
   const closeCore = useCallback(() => {
     const s = m.current;
     if (!s.faces || s.swapMid) return;
-    swap(s, false, () => {
+    swap(s, -1, false, () => {
       s.coreOn = false;
       s.pendingCore = false;
       s.faces = false;
@@ -888,19 +902,29 @@ function Globe({
         s.darkOn = s.dk > 0.5;
         setDarkOn(s.darkOn);
       }
+      s.bgPan = 0;
       if (s.slideP < 1) {
-        // the tiles fly off, turn into the other globe's, and slam back down
-        s.slideP = Math.min(1, s.slideP + dt / (s.swapMid ? SWAP_OUT : SWAP_IN));
-        if (s.slideP >= 1 && s.swapMid) {
+        // out speeding up, in slowing down: one long swipe across
+        s.slideP = Math.min(1, s.slideP + dt / (SWIPE / 2));
+        const u = s.slideP;
+        const e = s.swapMid ? u * u * u : 1 - Math.pow(1 - u, 3);
+        const was = s.slide;
+        s.slide = s.slideFrom + (s.slideTo - s.slideFrom) * e;
+        // the backdrop pans the same way the globe goes, slower: it's further off
+        s.bgPan = (s.slide - was) * live.current.L.w * 1.15 * BG_PAN;
+        if (u >= 1 && s.swapMid) {
           const mid = s.swapMid;
           s.swapMid = null;
           mid();
+          s.slideFrom = -s.slideTo;
+          s.slide = s.slideFrom;
+          s.slideTo = 0;
           s.slideP = 0;
         }
       }
-      // the tabs and buttons: the old ones fade as the tiles fly off, the
-      // new ones come in as they land
-      const uiK = Math.min(1, dt * 9);
+      // the tabs and buttons: the old ones fade straight away, the new ones
+      // come back quickly as the next globe swipes in
+      const uiK = Math.min(1, dt * 12);
       s.uiDaily += ((!s.inCore && !s.faces ? 1 : 0) - s.uiDaily) * uiK;
       s.uiCore += ((s.inCore && s.faces ? 1 : 0) - s.uiCore) * uiK;
 
@@ -1087,6 +1111,7 @@ function Globe({
         const song = s.lens !== null || s.featOn || s.coreOn;
         s.setShow += ((song ? 1 : clamp01(1 - (s.zoom - 1) * 2.5)) - s.setShow) * ease(0.1, dt);
         st.doodle.step(dt, w.weather, {
+          pan: s.bgPan,
           show: s.setShow,
           w: Lw.w,
           h: Lw.h,
@@ -1697,7 +1722,7 @@ function Globe({
         ))}
       </div>
 
-      {/* My Globe: a red tab under Chat; the songs fly off and the people on it slam down */}
+      {/* My Globe: a red tab under Chat; your own globe swipes in from the left */}
       <button
         ref={(el) => void (R.current.chrome[10] = el)}
         type="button"
@@ -2053,27 +2078,6 @@ sim: TileSim,
     put(te.box, "opacity", flat ? (k !== s.lens ? 1 - 0.88 * lensP : 1 - s.fp).toFixed(3) : "");
     // riding the water: up and down, and rocked a little
     const fl = sim.float(k);
-    // swapping globes: the old tiles fly off, faster and faster, a few at a
-    // time; the new ones slam down from up high and splash where they land
-    if (s.slideP < 1 || s.swapLanded.size) {
-      const delay = (((k * 2654435761) >>> 0) % 1000) / 1000;
-      const a = s.slideP < 1 ? clamp01((s.slideP - delay * 0.35) / 0.65) : 1;
-      const H = Math.min(DROP_HEIGHT, PERSPECTIVE * 0.58 - Rb) * (s.swapMid ? 0.8 : 0.45);
-      if (s.swapMid) {
-        lift += a * a * H;
-        put(te.box, "opacity", (1 - a * a * a).toFixed(3));
-      } else {
-        lift += (1 - a * a) * H;
-        put(te.box, "opacity", a >= 1 ? "" : clamp01(a * 6).toFixed(3));
-        if (a >= 1 && !s.swapLanded.has(k)) {
-          s.swapLanded.add(k);
-          fl.hv -= 240;
-          fl.av += (Math.random() - 0.5) * 2;
-          fl.bv += (Math.random() - 0.5) * 2;
-        }
-      }
-      if (s.slideP >= 1 && !s.swapMid) s.swapLanded.clear();
-    }
     put(te.box, "transform", `rotateY(${lon.toFixed(4)}rad) rotateX(${lat.toFixed(4)}rad) translateZ(${(Rb + fl.h + lift).toFixed(2)}px) ` +
       `rotateX(${fl.a.toFixed(4)}rad) rotateY(${fl.b.toFixed(4)}rad) scale(${(grow * (s.size.get(k) ?? 1)).toFixed(3)})`);
     // well round the far side, the cover's facets are all turned away (only
@@ -2235,6 +2239,8 @@ sim: TileSim,
       put(el, "opacity", chrome.toFixed(3));
       put(el, "pointerEvents", off ? "none" : "");
     }
+  // swapping globes, the globe swipes across like the camera cut sideways
+  if (r.globeLayer) put(r.globeLayer, "translate", Math.abs(s.slide) > 0.001 ? `${(s.slide * L.w * 1.15).toFixed(1)}px 0` : "");
 
   // the song card and the core fade with the camera
   // the world stays there behind a song, softly blurred

@@ -17,6 +17,7 @@ type Engine = {
   setInput(o: { el?: number; az?: number; kind?: string; lat?: number; lon?: number; date?: Date | null }): void;
   resize(w: number, h: number): void;
   frame(dt: number, t: number): void;
+  pan(px: number): void;
 };
 
 export function doodleScene(k: SettingKind | null): DoodleScene | null {
@@ -54,6 +55,7 @@ function doodleWeather(w: Weather | null): string {
 }
 
 export type DoodleFrame = {
+  pan?: number; // px to pan the scene this frame (+: it moves right), as the camera cuts sideways
   show: number;
   w: number;
   h: number;
@@ -126,6 +128,7 @@ export class Doodle {
       this.root.style.opacity = show.toFixed(3);
       this.root.style.visibility = show === 0 ? "hidden" : "visible";
     }
+    if (f.pan) this.eng.pan(f.pan);
     this.t += dt * 1000;
     if (show > 0) this.eng.frame(dt, this.t);
   }
