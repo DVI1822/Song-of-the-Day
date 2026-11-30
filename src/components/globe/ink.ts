@@ -3,8 +3,8 @@
 // ?ink=0 turns it off on this device (remembered), ?ink=1 turns it back on.
 //
 // What changes: the glass ball becomes an ink circle with a few lines of
-// latitude and longitude turning with it, a paper body hatched on its shadow
-// side, and a couple of shine marks (no
+// latitude and longitude turning with it, a light paper tint,
+// and a couple of shine marks (no
 // shadow on the ground); the songs get an ink outline; the core's
 // neon rings are drawn in ink with a coral and a green one; and the buttons,
 // tabs and panels become paper with a wobbly ink edge (globals.css, under
@@ -86,8 +86,8 @@ export function wobbly(g: CanvasRenderingContext2D, pts: [number, number][], see
   g.stroke();
 }
 
-// The ball has a body: a paper tint with pen hatching on the side away from
-// the sun, so the scenery doesn't show straight through. ?body=glass makes it
+// The ball is tinted a little (paper by day, navy at night), so the scenery
+// doesn't show straight through. ?body=glass makes it
 // see-through again on this device (remembered), ?body=ink brings it back.
 const BODY_KEY = "tt-body";
 let glassBall: boolean | null = null;
@@ -143,42 +143,12 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
   const R = f.R * f.zoom;
   const sa = Math.atan2(f.sun[1], f.sun[0]);
 
-  // the ball's body, behind everything else on it: a paper tint, and ink
-  // hatching on the side away from the sun, like a pen drawing of a ball
+  // the ball's body: a plain tint, so it isn't completely see-through
   if (!seeThroughBall()) {
     g.beginPath();
     g.arc(f.cx, f.cy, R - 0.5, 0, TAU);
-    g.fillStyle = css(night ? NIGHT_PAPER : PAPER, 0.72);
+    g.fillStyle = css(night ? NIGHT_PAPER : PAPER, 0.5);
     g.fill();
-    g.save();
-    g.beginPath();
-    g.arc(f.cx, f.cy, R - 1, 0, TAU);
-    g.clip();
-    // the lit side: a circle shifted toward the sun; hatching goes outside it
-    const ox = f.cx + Math.cos(sa) * R * 0.42,
-      oy = f.cy + Math.sin(sa) * R * 0.42;
-    const ha = sa + Math.PI / 2 + 0.6; // the strokes' slant
-    const dx = Math.cos(ha),
-      dy = Math.sin(ha);
-    g.strokeStyle = css(ink, 0.32);
-    g.lineWidth = 1.1;
-    for (let o = -R; o <= R; o += 7) {
-      const px = f.cx - dy * o,
-        py = f.cy + dx * o;
-      let run: [number, number][] = [];
-      const out = () => {
-        if (run.length > 1) wobbly(g, run, 31 + o + b, 0.7);
-        run = [];
-      };
-      for (let t = -R; t <= R; t += 4) {
-        const x = px + dx * t,
-          y = py + dy * t;
-        if (Math.hypot(x - f.cx, y - f.cy) < R && Math.hypot(x - ox, y - oy) >= R * 1.02) run.push([x, y]);
-        else out();
-      }
-      out();
-    }
-    g.restore();
   }
 
   // lines of latitude and longitude, turning with the songs; the far side
