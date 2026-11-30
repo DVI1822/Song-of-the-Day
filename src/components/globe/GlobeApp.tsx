@@ -18,7 +18,6 @@ import { NotifyCard } from "./Notify";
 import { LocateCard } from "./Locate";
 import { SceneWheel, SCENE_EVENT } from "./SceneWheel";
 import { CoreView } from "./CoreView";
-import type { Face } from "./PeopleGlobe";
 import { Feature } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { skyNow } from "./storyVideo";
@@ -173,10 +172,24 @@ export type Motion = ReturnType<typeof newMotion>;
 const CORE_PITCH = Math.PI / 2;
 // the swipe between the daily Globe and a core, in seconds
 const SWIPE = 0.7;
-function swipeTo(s: { slide: number; slideFrom: number; slideTo: number; slideP: number }, to: 0 | 1) {
-  if (s.slideTo === to && s.slideP >= 1 && s.slide === to) return;
+// a person's tile: their picture, or their initials on a colour of their own
+const FACE_HUES = ["#FF5E57", "#5FAF6B", "#5B8DEF", "#F2B632", "#B77DE8", "#2FB5A8", "#EF7FB0", "#E8894A"];
+function faceArt(url: string | null, name: string, id: string) {
+  if (url) return `url("${url.replace(/"/g, "%22")}")`;
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  const bg = FACE_HUES[Math.abs(h) % FACE_HUES.length];
+  const ini = name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='${bg}'/><text x='50' y='64' font-family='system-ui,sans-serif' font-size='42' font-weight='700' fill='white' text-anchor='middle'>${ini.replace(/[<>&'"]/g, "")}</text></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+// Swap the globe for another: the one on screen swipes off one side
+// (1: off to the right, -1: off to the left), mid turns it into the next
+// globe while it's out of sight, and that one swipes in from the other side.
+function swap(s: { slide: number; slideFrom: number; slideTo: number; slideP: number; swapMid: null | (() => void) }, dir: 1 | -1, mid: () => void) {
+  s.swapMid = mid;
   s.slideFrom = s.slide;
-  s.slideTo = to;
+  s.slideTo = dir;
   s.slideP = 0;
 }
 type Els = ReturnType<typeof newEls>;
@@ -208,10 +221,13 @@ function newMotion(posted: boolean) {
     pendingCore: false,
     coreOn: false,
     // the core swipes in from the left as the daily Globe swipes off to the right
+    faces: false, // the tiles show the people, not their songs
+    globeOf: null as string | null, // whose globe that is (null: yours)
     slide: 0, // 0: the daily Globe, 1: the core
     slideFrom: 0,
     slideTo: 0,
-    slideP: 1, // how far through the swipe, 0 to 1
+    slideP: 1, // how far through this half of the swipe, 0 to 1
+    swapMid: null as null | (() => void), // what happens once the old globe is out of sight
     dk: 0,
     darkOn: false,
     haunt: false, // a Halloween look is on
@@ -363,7 +379,12 @@ function Globe({
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   const L = layoutFor(size?.w ?? 390, size?.h ?? 844);
-  const keys = useMemo(() => [...friends.flatMap((f, i) => (f.hidden ? [] : [i])), ME], [friends]);
+  // who's on someone else's globe, while it's the one on screen
+  const [theirPeople, setTheirPeople] = useState<{ id: string; list: Profile[] } | null>(null);
+  const keys = useMemo(
+    () => (theirPeople ? [...theirPeople.list.map((_, i) => i), ME] : [...friends.flatMap((f, i) => (f.hidden ? [] : [i])), ME]),
+    [friends, theirPeople],
+  );
   // Tiles share the globe: a few songs get big tiles (up to 140px on a phone)
   // so it never feels empty, shrinking as more arrive, down to 80px, and only
   // past ~30 songs smaller still, packed close so the gaps stay small.
@@ -551,7 +572,10 @@ function Globe({
       s.lens = k;
       s.coreOn = false;
       s.pendingCore = false;
-      swipeTo(s, 0);
+      s.faces = false;
+      s.swapMid = null;
+      s.slide = 0;
+      s.slideP = 1;
       setCoreOpen(false);
       setCoreFor(null);
       setFocus(null);
@@ -562,10 +586,11 @@ function Globe({
     [closePanel],
   );
 
-  // Fly through the near side of the globe into someone's core.
-  // Anyone's core: yours (null), a friend's tile, or anyone else's.
+  // Swap the daily Globe for someone's globe: the same globe, its tiles
+  // turned into the pictures of the people on it. Anyone's: yours (null), a
+  // friend's tile, or anyone else's.
   const openCore = useCallback(
-    (k: number | null, person?: Profile) => {
+    async (k: number | null, person?: Profile) => {
       let who = person ?? (k === null || k === ME ? null : friends[k] ?? null);
       if (who?.id === me.id) who = null;
       if (person) {
@@ -573,7 +598,8 @@ function Globe({
         k = i >= 0 ? i : null;
       }
       const s = m.current;
-      // the daily Globe swipes off to the right and the core swipes in
+      if (s.swapMid) return; // one swap at a time
+      if (s.faces && s.globeOf === (who?.id ?? null)) return; // already here
       if (s.featOpen) {
         s.featOpen = false;
         s.zoomTarget = 1;
@@ -581,27 +607,35 @@ function Globe({
       }
       s.lens = null;
       s.featFly = null;
-      s.coreOn = true;
-      swipeTo(s, 1);
-      setCoreOpen(true);
-      setCoreFor({ who, k: k === ME ? null : k });
       setFocus(null);
       closePanel();
+      // someone else's globe: who's on it, before it swipes in
+      const people = who ? ((await api.coreExtras?.(who.id))?.following ?? []) : null;
+      swap(s, 1, () => {
+        s.coreOn = true;
+        s.faces = true;
+        s.globeOf = who?.id ?? null;
+        setTheirPeople(who && people ? { id: who.id, list: people.filter((p) => p.id !== who.id) } : null);
+        setCoreOpen(true);
+        setCoreFor({ who, k: k === ME ? null : k });
+      });
     },
-    [closePanel, friends, me.id],
+    [closePanel, friends, me.id, api],
   );
 
+  // and back: your globe swipes off to the left, the daily Globe in from the right
   const closeCore = useCallback(() => {
     const s = m.current;
-    s.coreOn = false;
-    s.pendingCore = false;
-    swipeTo(s, 0);
-    // the core stays on screen while it swipes away
-    setTimeout(() => {
-      if (m.current.slideTo !== 0) return;
+    if (!s.faces || s.swapMid) return;
+    swap(s, -1, () => {
+      s.coreOn = false;
+      s.pendingCore = false;
+      s.faces = false;
+      s.globeOf = null;
       setCoreOpen(false);
       setCoreFor(null);
-    }, SWIPE * 1000 + 50);
+      setTheirPeople(null);
+    });
   }, []);
 
   const closeFeat = useCallback(() => {
@@ -636,6 +670,14 @@ function Globe({
   const pick = useCallback(
     (k: number, wait: boolean) => {
       if (m.current.moved) return;
+      // on someone's globe, a picture opens that person's globe
+      if (m.current.faces) {
+        const who = k === ME ? null : theirPeople ? theirPeople.list[k] : live.current.friends[k];
+        if (!who) return;
+        sim.current.dip(k);
+        setTimeout(() => openCore(null, who), 180);
+        return;
+      }
       if (k === ME && wait) openCompose();
       else if (wait) spinTo(k);
       else {
@@ -645,7 +687,7 @@ function Globe({
         setTimeout(() => fly(k), 220);
       }
     },
-    [fly, openCompose, spinTo, warmCard, myPost],
+    [fly, openCompose, spinTo, warmCard, myPost, theirPeople, openCore],
   );
 
   // Swiping an open song sideways: the next song someone posted (or the one
@@ -741,14 +783,6 @@ function Globe({
       on = false;
     };
   }, [ownCore, api]);
-  // your own core's globe: everyone on your globe, a coral ring on whoever's posted
-  const globeFaces = useMemo<Face[]>(
-    () =>
-      friends
-        .filter((f) => !f.hidden)
-        .map((f) => ({ id: f.id, name: f.display_name, url: f.avatar_url ?? null, posted: Boolean(f.post), profile: f })),
-    [friends],
-  );
 
   // Add someone from inside their core; their tile joins the globe behind.
   const addFromCore = async () => {
@@ -854,9 +888,20 @@ function Globe({
         setDarkOn(s.darkOn);
       }
       if (s.slideP < 1) {
-        s.slideP = Math.min(1, s.slideP + dt / SWIPE);
+        // out speeding up, in slowing down: one long swipe across
+        s.slideP = Math.min(1, s.slideP + dt / (SWIPE / 2));
         const u = s.slideP;
-        s.slide = s.slideFrom + (s.slideTo - s.slideFrom) * (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+        const e = s.swapMid ? u * u * u : 1 - Math.pow(1 - u, 3);
+        s.slide = s.slideFrom + (s.slideTo - s.slideFrom) * e;
+        if (u >= 1 && s.swapMid) {
+          const mid = s.swapMid;
+          s.swapMid = null;
+          mid();
+          s.slideFrom = -s.slideTo;
+          s.slide = s.slideFrom;
+          s.slideTo = 0;
+          s.slideP = 0;
+        }
       }
 
       if (s.featOn) {
@@ -967,7 +1012,7 @@ function Globe({
       const fr = live.current.friends;
       const grown = 1 - Math.exp(-dt * 6);
       for (const k of keys) {
-        const goal = (k === ME ? !s.myLanded : !fr[k]?.post) ? WAIT_SIZE : 1;
+        const goal = !s.faces && (k === ME ? !s.myLanded : !fr[k]?.post) ? WAIT_SIZE : 1;
         const now = s.size.get(k) ?? goal;
         s.size.set(k, now + (goal - now) * grown);
       }
@@ -1307,6 +1352,12 @@ function Globe({
   const tiles = useMemo<TileInfo[]>(
     () =>
       keys.map((k) => {
+        if (coreOpen) {
+          // someone's globe: the people on it, its owner as your own spot
+          const p = k === ME ? (coreWho ?? meNow) : coreWho ? theirPeople?.list[k] : friends[k];
+          if (!p) return { k, wait: true, art: "", label: "" };
+          return { k, wait: false, art: faceArt(p.avatar_url ?? null, p.display_name, p.id), label: `${p.display_name}. Open their globe` };
+        }
         if (k === ME) {
           const wait = !landed || !myPost;
           return {
@@ -1324,7 +1375,7 @@ function Globe({
           label: f.post ? `${f.display_name}, ${f.post.title}. Open` : `${f.display_name} hasn't posted yet`,
         };
       }),
-    [keys, friends, myPost, landed],
+    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow],
   );
 
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
@@ -1835,13 +1886,10 @@ function Globe({
           posts={coreData.posts}
           saved={saved}
           crowned={crowned}
-          faces={coreWho ? undefined : globeFaces}
           mine={coreData.profile.id === me.id}
           night={darkOn}
           ink={ink}
           muted={muted}
-          cy={L.cy}
-          R={L.R}
           tabTop={tabTop}
           w={L.w}
           h={L.h}
@@ -1963,7 +2011,7 @@ sim: TileSim,
     if (!te?.box) continue;
     const v = sim.pos(k);
     const { lat, lon } = latLon(v);
-    const wait = k === ME ? !s.myLanded : !friends[k]?.post;
+    const wait = !s.faces && (k === ME ? !s.myLanded : !friends[k]?.post);
     const b = s.born.get(k);
     const lockAt = k === ME ? s.myLock : null;
     const lockAge = wait || lockAt === null ? 99 : s.t - lockAt;
@@ -2163,20 +2211,18 @@ sim: TileSim,
   // chrome fades away while flying to a song; swiping to a core, it goes
   // with the Globe off to the right, and the left tabs tuck away left
   const sl = s.slide;
-  const chrome = Math.min(1 - s.fp, 1 - reveal, 1 - lensP, 1 - sl);
-  const off = s.fp > 0.3 || reveal > 0.3 || lensP > 0.3 || sl > 0.05;
-  const away = (sl * L.w * 1.15).toFixed(1);
-  r.chrome.forEach((el, i) => {
-    if (!el) return;
-    put(el, "opacity", chrome.toFixed(3));
-    put(el, "pointerEvents", off ? "none" : "");
-    put(el, "translate", sl < 0.001 ? "" : i === 2 || i === 3 || i === 10 ? `${(-sl * 70).toFixed(1)}px 0` : `${away}px 0`);
-  });
-  // the Globe itself swipes off to the right; out of sight, it isn't painted
-  if (r.globeLayer) {
-    put(r.globeLayer, "translate", sl < 0.001 ? "" : `${away}px 0`);
-    put(r.globeLayer, "visibility", sl > 0.999 ? "hidden" : "");
-  }
+  const moving = Math.abs(sl) > 0.001;
+  const chrome = s.faces ? 0 : Math.min(1 - s.fp, 1 - reveal, 1 - lensP);
+  const off = s.faces || s.fp > 0.3 || reveal > 0.3 || lensP > 0.3 || Math.abs(sl) > 0.05;
+  const away = moving ? `${(sl * L.w * 1.15).toFixed(1)}px 0` : "";
+  for (const el of r.chrome)
+    if (el) {
+      put(el, "opacity", chrome.toFixed(3));
+      put(el, "pointerEvents", off ? "none" : "");
+      put(el, "translate", away);
+    }
+  // the globe swipes across with its buttons
+  if (r.globeLayer) put(r.globeLayer, "translate", away);
 
   // the song card and the core fade with the camera
   // the world stays there behind a song, softly blurred
@@ -2187,8 +2233,7 @@ sim: TileSim,
     put(r.featBack, "opacity", s.fp.toFixed(3));
   }
   if (r.featCard) put(r.featCard, "opacity", (1 - Math.pow(1 - s.fp, 3)).toFixed(3));
-  // and the core swipes in from the left
-  if (r.prof) put(r.prof, "translate", `${((sl - 1) * L.w * 1.15).toFixed(1)}px 0`);
+  if (r.prof) put(r.prof, "translate", away);
 
   // your song dropping into the globe
   if (r.launch) {
