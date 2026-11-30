@@ -13,12 +13,15 @@ export function Person({
   person,
   from,
   api,
+  go,
   onClose,
 }: {
   person: Profile;
   // where the small picture sits on screen, so the big one grows out of it
   from: DOMRect | null;
   api: GlobeApi;
+  // held open by a finger: true once it lets go, and the picture goes back
+  go?: boolean;
   onClose(): void;
 }) {
   const [bio, setBio] = useState<string | null>(null);
@@ -84,6 +87,9 @@ export function Person({
     if (a.length) Promise.all(a.map((x) => x.finished)).then(onClose, onClose);
     else onClose();
   };
+  useEffect(() => {
+    if (go) close();
+  });
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", k);
