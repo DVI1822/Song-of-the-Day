@@ -22,7 +22,6 @@ import type { Face } from "./PeopleGlobe";
 import { Feature } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { skyNow } from "./storyVideo";
-import { SignalCore } from "./SignalCore";
 import { HalloweenScene } from "./HalloweenScene";
 import { SettingScene, settingFor } from "./setting";
 import { Doodle } from "./doodle";
@@ -1283,7 +1282,7 @@ function Globe({
     return null;
   };
 
-  // My Core: its Friends tab counts who added you or liked your song
+  // My Globe: it and its Friends tab count who added you or liked your song
   const openMyCore = () => openCore(null);
 
   const openTab = (name: PanelName) => {
@@ -1570,7 +1569,7 @@ function Globe({
         <RecenterIcon />
       </button>
 
-      {/* the backdrop: a dial low on the right-hand side, level with the Core tab opposite, spun to pick the scene behind the Globe */}
+      {/* the backdrop: a dial low on the right-hand side, low on the right, spun to pick the scene behind the Globe */}
       <SceneWheel dark={darkOn} top={Math.min(tabTop + 424, L.h - 120) - 77} wheelRef={(el) => void (R.current.chrome[8] = el)} />
 
       {/* what this is, any time */}
@@ -1645,21 +1644,24 @@ function Globe({
             </span>
           </PullTab>
         ))}
-        <PullTab
-          pull={{ side: "left", open: false, travel: 70, onOpen: openMyCore }}
-          onClick={openMyCore}
-          aria-label="My Core: your songs and profile"
-          className="relative box-border flex h-[104px] w-[38px] flex-col items-center justify-center gap-2 rounded-r-[18px] !border-l-0"
-          // under Chat, which sits between Globe and here
-          style={{ ...glass(darkOn), marginTop: 104 }}
-        >
-          <SignalCore className="h-4 w-4 drop-shadow-[0_1px_4px_rgba(60,90,110,0.45)]" />
-          {newPeople > 0 && <Badge n={newPeople} />}
-          <span className="rotate-180 whitespace-nowrap text-[11px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">
-            My Core
-          </span>
-        </PullTab>
       </div>
+
+      {/* My Globe: low on the left, swipes your own globe in from that side */}
+      <button
+        ref={(el) => void (R.current.chrome[10] = el)}
+        type="button"
+        onClick={openMyCore}
+        aria-label={newPeople > 0 ? `My Globe: ${newPeople} new` : "My Globe: your people, taste and TopTracks"}
+        className="absolute bottom-[calc(26px+env(safe-area-inset-bottom))] left-3 z-[6] flex h-[46px] items-center gap-1.5 rounded-full border-[2.5px] border-[#1D2433] bg-accent pl-3 pr-4 text-[14.5px] font-semibold text-white shadow-[3px_4px_0_#1D2433] active:translate-x-[2px] active:translate-y-[3px] active:shadow-[1px_1px_0_#1D2433]"
+      >
+        <TabIcon name="globe" />
+        My Globe
+        {newPeople > 0 && (
+          <span className="absolute -top-2.5 right-2 flex h-[20px] min-w-[20px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white px-1 text-[10px] font-bold leading-none text-[#1D2433]">
+            {newPeople}
+          </span>
+        )}
+      </button>
 
       {panel && (
         <PanelSwipe
@@ -1712,7 +1714,7 @@ function Globe({
         </PanelSwipe>
       )}
 
-      {/* the chat, pulled out from the left between Globe and My Core */}
+      {/* the chat, pulled out from the left under Globe */}
       <Chat
         api={api}
         me={me}
@@ -2168,7 +2170,7 @@ sim: TileSim,
     if (!el) return;
     put(el, "opacity", chrome.toFixed(3));
     put(el, "pointerEvents", off ? "none" : "");
-    put(el, "translate", sl < 0.001 ? "" : i === 2 || i === 3 ? `${(-sl * 70).toFixed(1)}px 0` : `${away}px 0`);
+    put(el, "translate", sl < 0.001 ? "" : i === 2 || i === 3 || i === 10 ? `${(-sl * 70).toFixed(1)}px 0` : `${away}px 0`);
   });
   // the Globe itself swipes off to the right; out of sight, it isn't painted
   if (r.globeLayer) {

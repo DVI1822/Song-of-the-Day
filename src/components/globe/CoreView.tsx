@@ -16,7 +16,7 @@ export type CoreTab = "taste" | "tracks" | "friends";
 type Tab = CoreTab;
 const TABS: [Tab, string][] = [
   ["taste", "Taste"],
-  ["tracks", "Tracks"],
+  ["tracks", "TopTracks"],
   ["friends", "Friends"],
 ];
 
@@ -185,7 +185,7 @@ export function CoreView({
           <button
             type="button"
             onClick={onHome}
-            aria-label="Back to your core"
+            aria-label="Back to your globe"
             className="flex h-9 w-9 flex-none items-center justify-center rounded-full"
             style={glass(night)}
           >
@@ -193,7 +193,7 @@ export function CoreView({
           </button>
         )}
         <div className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
-          {mine ? "Your core" : `${first}'s core`}
+          {mine ? "My Globe" : `${first}'s globe`}
         </div>
         {onAdd && <AddPill name={first} onAdd={onAdd} />}
         {onMessage && <MessagePill name={first} onMessage={onMessage} />}
@@ -324,15 +324,15 @@ export function CoreView({
         </PanelSwipe>
       )}
 
-      {/* back to the daily Globe */}
+      {/* back to the daily Globe, which swipes in from the right */}
       <button
         type="button"
         onClick={onClose}
-        aria-label="Back to the Globe"
-        className="pointer-events-auto absolute bottom-[calc(22px+env(safe-area-inset-bottom))] left-4 z-[4] flex h-[52px] items-center gap-2 rounded-full border-[2.5px] border-[#1D2433] bg-accent pl-3.5 pr-5 text-[17px] font-semibold text-white shadow-[3px_4px_0_#1D2433] active:translate-x-[2px] active:translate-y-[3px] active:shadow-[1px_1px_0_#1D2433]"
+        aria-label="Back to the daily Globe"
+        className="pointer-events-auto absolute bottom-[calc(26px+env(safe-area-inset-bottom))] right-3 z-[4] flex h-[46px] items-center gap-1.5 rounded-full border-[2.5px] border-[#1D2433] bg-accent pl-3 pr-4 text-[14.5px] font-semibold text-white shadow-[3px_4px_0_#1D2433] active:translate-x-[2px] active:translate-y-[3px] active:shadow-[1px_1px_0_#1D2433]"
       >
         <TabIcon name="globe" />
-        Globe
+        Daily Globe
       </button>
     </div>
   );
