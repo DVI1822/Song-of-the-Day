@@ -37,6 +37,7 @@ import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
 import { beatOf, type Beat } from "./beat";
+import { Person } from "./Person";
 import { BackIcon, coverRadius, glass, RecenterIcon, TabIcon } from "./ui";
 import { prefetchReactions } from "./Reactions";
 import { coverAt } from "@/lib/cover";
@@ -689,9 +690,11 @@ function Globe({
     [api],
   );
 
+  const peeked = useRef(false); // a press and hold just ended: not a tap
   const pick = useCallback(
     (k: number, wait: boolean) => {
       if (m.current.moved) return;
+      if (peeked.current) return; // that was a press and hold: it only peeked
       // on someone's globe, a picture opens that person's globe
       if (m.current.faces) {
         const who = k === ME ? null : theirPeople ? theirPeople.list[k] : live.current.friends[k];
@@ -1182,6 +1185,47 @@ function Globe({
   // Dragging the globe
   // -------------------------------------------------------------------------
 
+  // Press and hold a picture on a globe of people: it comes up big with their
+  // name and bio, and goes back when you let go, without going anywhere.
+  const pressAt = useRef<number | null>(null);
+  const [peek, setPeek] = useState<{ p: Profile; from: DOMRect } | null>(null);
+  const [peekGo, setPeekGo] = useState(false);
+  const whoAt = useRef<(k: number) => Profile | undefined>(() => undefined);
+  useEffect(() => {
+    whoAt.current = (k) => (k === ME ? (coreWho ?? meNow) : coreWho ? theirPeople?.list[k] : friends[k]);
+  });
+  const press = useCallback((k: number, el: HTMLElement) => {
+    if (!m.current.faces) return;
+    if (pressAt.current !== null) clearTimeout(pressAt.current);
+    peeked.current = false;
+    pressAt.current = window.setTimeout(() => {
+      pressAt.current = null;
+      const s = m.current;
+      if (s.moved || !s.faces || s.pointers.size !== 1) return;
+      const p = whoAt.current(k);
+      if (!p) return;
+      peeked.current = true;
+      s.drag = null; // the globe stays put while you look
+      s.vel = 0;
+      setPeekGo(false);
+      setPeek({ p, from: el.getBoundingClientRect() });
+      navigator.vibrate?.(8);
+      const letGo = () => {
+        window.removeEventListener("pointerup", letGo);
+        window.removeEventListener("pointercancel", letGo);
+        setPeekGo(true);
+        // the click that ends the hold comes after this; then taps work again
+        setTimeout(() => (peeked.current = false), 350);
+      };
+      window.addEventListener("pointerup", letGo);
+      window.addEventListener("pointercancel", letGo);
+    }, 380);
+  }, []);
+  const unpress = () => {
+    if (pressAt.current !== null) clearTimeout(pressAt.current);
+    pressAt.current = null;
+  };
+
   const onDown = (e: React.PointerEvent) => {
     const s = m.current;
     s.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1220,7 +1264,10 @@ function Globe({
     if (!d) return;
     const dx = e.clientX - d.x,
       dy = e.clientY - d.y;
-    if (Math.abs(dx) + Math.abs(dy) > 6) s.moved = true;
+    if (Math.abs(dx) + Math.abs(dy) > 6) {
+      s.moved = true;
+      unpress();
+    }
     // sideways spins it on its axis, up and down tumbles it, all the way over
     s.vel = Math.max(-0.08, Math.min(0.08, (e.clientX - d.lx) * 0.01));
     s.pvel = Math.max(-0.08, Math.min(0.08, -(e.clientY - d.ly) * 0.01));
@@ -1231,6 +1278,7 @@ function Globe({
   };
   const onUp = (e: React.PointerEvent) => {
     const s = m.current;
+    unpress();
     s.pointers.delete(e.pointerId);
     if (!s.pointers.size) {
       if (s.drag) s.freed = s.t;
@@ -1594,7 +1642,7 @@ function Globe({
           className="preserve-3d absolute z-[1] h-0 w-0"
           style={{ left: L.cx, top: L.cy }}
         >
-          <TileLayer tiles={tiles} half={half} Rb={Rb} focus={focus} els={els} onPick={pick} />
+          <TileLayer tiles={tiles} half={half} Rb={Rb} focus={focus} els={els} onPick={pick} onPress={press} />
           <canvas ref={(el) => void (R.current.sigCore = el)} className="pointer-events-none absolute" />
           <button
             ref={(el) => void (R.current.core = el)}
@@ -1934,6 +1982,8 @@ function Globe({
       />
 
       {compose && <Compose api={api} userId={me.id} onClose={() => setCompose(false)} onPosted={onPosted} />}
+
+      {peek && <Person key={peek.p.id} person={peek.p} from={peek.from} api={api} go={peekGo} onClose={() => setPeek(null)} />}
 
       {coreOpen && coreData && (
         <CoreView
@@ -2546,6 +2596,7 @@ const TileLayer = memo(function TileLayer({
   focus,
   els,
   onPick,
+  onPress,
 }: {
   tiles: TileInfo[];
   half: number;
@@ -2553,6 +2604,8 @@ const TileLayer = memo(function TileLayer({
   focus: number | null;
   els: React.RefObject<Map<number, TileEls>>;
   onPick(k: number, wait: boolean): void;
+  // a finger going down on a tile (press and hold, on a globe of people)
+  onPress?: (k: number, el: HTMLElement) => void;
 }) {
   const W = half * 2,
     fs = W / 3,
@@ -2643,8 +2696,10 @@ const TileLayer = memo(function TileLayer({
           }}
           type="button"
           onClick={() => onPick(k, wait)}
+          onPointerDown={onPress ? (e) => onPress(k, e.currentTarget) : undefined}
+          onContextMenu={onPress ? (e) => e.preventDefault() : undefined}
           aria-label={label}
-          className="preserve-3d absolute inset-0 cursor-pointer"
+          className="preserve-3d absolute inset-0 cursor-pointer select-none [-webkit-touch-callout:none]"
         >
           {facets}
         </button>
