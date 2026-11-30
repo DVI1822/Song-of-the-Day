@@ -84,6 +84,8 @@ export function GlobeApp(props: Props) {
 const ME = 99; // your own tile's slot; friends take 0..89
 // someone who hasn't posted yet: their spot is a third the size of a song
 const WAIT_SIZE = 1 / 3;
+// longest the opening paper waits on the backdrop being built, ms
+const LAUNCH_WAIT = 2500;
 type PanelName = "friends";
 type TileInfo = { k: number; wait: boolean; art: string; label: string };
 type TileEls = {
@@ -289,6 +291,7 @@ function newMotion(posted: boolean) {
 
 function newEls() {
   return {
+    root: null as HTMLDivElement | null,
     stage: null as HTMLDivElement | null,
     world: null as HTMLDivElement | null,
     core: null as HTMLButtonElement | null,
@@ -426,7 +429,8 @@ function Globe({
   const R = useRef(newEls());
   // the kind of place you're in, shown behind the globe (setting.ts)
   // auto: what the lookup says for where you are, kept for when the wheel goes back to "Where I am"
-  const setting = useRef({ scene: null as SettingScene | null, doodle: null as Doodle | null, noDoodle: false, kind: null as SettingKind | null, auto: null as SettingKind | null, at: "" });
+  // known: whether we know yet which it is (a backdrop picked, or the lookup back)
+  const setting = useRef({ scene: null as SettingScene | null, doodle: null as Doodle | null, noDoodle: false, kind: null as SettingKind | null, auto: null as SettingKind | null, at: "", known: false });
   // the drawn look (ink.ts) also restyles the buttons and panels (globals.css)
   useEffect(() => {
     if (inkMode()) document.documentElement.dataset.ink = "";
@@ -435,6 +439,7 @@ function Globe({
     const apply = () => {
       const o = settingOverride();
       setting.current.kind = o ? (o === "off" ? null : o) : setting.current.auto;
+      if (o) setting.current.known = true;
     };
     apply();
     // the backdrop wheel (SceneWheel.tsx) turned
@@ -452,6 +457,7 @@ function Globe({
     // when a backdrop is picked, ready for a turn back to "Where I am".
     settingFor(lat, lon).then((k) => {
       if (setting.current.at !== at) return;
+      setting.current.known = true;
       setting.current.auto = k;
       if (!settingOverride()) setting.current.kind = k;
     });
@@ -884,8 +890,23 @@ function Globe({
 
   useEffect(() => {
     let raf = 0;
+    const born = performance.now();
+    // the opening animation's paper (Launch.tsx) over everything: "wait"
+    // while it waits on this page, "play" while its songs fly in, "fade" as
+    // it goes, null once it's gone (or never played this visit)
+    let paperGone = false;
+    const cover = () => {
+      if (paperGone) return null;
+      const paper = document.getElementById("tt-launch");
+      if (!paper || document.documentElement.hasAttribute("data-launched")) {
+        paperGone = true;
+        return null;
+      }
+      return paper.hasAttribute("data-fading") ? "fade" : paper.hasAttribute("data-playing") ? "play" : "wait";
+    };
     const tick = (now: number) => {
       const s = m.current;
+      const covered = cover();
       const { keys, half, Rb } = live.current;
       const dt = s.last ? Math.min(0.05, (now - s.last) / 1000) : 0;
       s.last = now;
@@ -895,8 +916,7 @@ function Globe({
       // opening animation (Launch.tsx) that's redone every frame until its
       // paper starts to fade, so the group is dead centre when it shows
       if (!s.opened && !s.faces) {
-        const paper = document.getElementById("tt-launch");
-        s.opened = !paper || paper.hasAttribute("data-fading");
+        s.opened = covered === null || covered === "fade";
         openGathered(s, sim.current, keys, live.current.friends, half, Rb);
       }
 
@@ -1129,6 +1149,11 @@ function Globe({
         const song = s.lens !== null || s.featOn || s.coreOn;
         s.setShow += ((song ? 1 : clamp01(1 - (s.zoom - 1) * 2.5)) - s.setShow) * ease(0.1, dt);
         st.doodle.step(dt, w.weather, {
+          // under the opening paper it isn't drawn (the paper hides it, but
+          // the phone would still paint it every frame), and while the songs
+          // fly in it doesn't start building a scene (a long stall)
+          cover: covered === "wait" || covered === "play",
+          hold: covered === "play",
           pan: s.bgPan,
           show: s.setShow,
           w: Lw.w,
@@ -1139,6 +1164,12 @@ function Globe({
           lon: s.geo.lon,
           date: clockNow(),
         });
+      }
+      // the opening paper waits until the backdrop is built (Launch.tsx), or
+      // until it's clear there's none yet to wait for
+      if (el.root?.hasAttribute("data-launch-wait")) {
+        const ready = st.noDoodle || (st.known && (!st.doodle || st.doodle.settled));
+        if (ready || now - born > LAUNCH_WAIT) el.root.removeAttribute("data-launch-wait");
       }
       if (!st.scene && st.noDoodle && el.setStill && el.setLive)
         try {
@@ -1524,6 +1555,8 @@ function Globe({
 
   return (
     <div
+      ref={(el) => void (R.current.root = el)}
+      data-launch-wait=""
       className="fixed inset-0 select-none overflow-hidden bg-white text-card-ink"
       style={{ opacity: size ? 1 : 0, transition: "opacity .4s" }}
     >

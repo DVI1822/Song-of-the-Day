@@ -64,6 +64,8 @@ export type DoodleFrame = {
   lat: number;
   lon: number;
   date: Date;
+  cover?: boolean; // under something opaque: drawn once, then held still
+  hold?: boolean; // not a good moment to build a scene (it stalls a frame)
 };
 
 export class Doodle {
@@ -74,6 +76,7 @@ export class Doodle {
   private lastShow = -1;
   private size = "";
   private t = 0;
+  private warmed: DoodleScene | null = null;
 
   // throws when there's no WebGL2; the old backdrop stays then
   constructor(private root: HTMLDivElement) {
@@ -84,6 +87,11 @@ export class Doodle {
   // which scene to show, or null for none (the plain sky underneath)
   set(kind: SettingKind | null) {
     this.want = doodleScene(kind);
+  }
+
+  // whether the scene asked for is built (or none was asked for)
+  get settled() {
+    return this.want === this.built && !this.building;
   }
 
   // whether a scene is up (the app hides its own sky and weather then)
@@ -107,7 +115,7 @@ export class Doodle {
     });
     // building a scene takes a moment, so it waits for the hand font and
     // happens off the current frame
-    if (this.want && this.want !== this.built && !this.building) {
+    if (this.want && this.want !== this.built && !this.building && !f.hold) {
       this.building = true;
       const k = this.want;
       const go = () => {
@@ -130,6 +138,13 @@ export class Doodle {
     }
     if (f.pan) this.eng.pan(f.pan);
     this.t += dt * 1000;
-    if (show > 0) this.eng.frame(dt, this.t);
+    // covered, it's drawn once and then left still: the phone doesn't
+    // redraw it every frame for nobody, and nothing changes on screen when
+    // the cover lifts
+    if (show > 0 && !f.cover) this.eng.frame(dt, this.t);
+    else if (show > 0 && this.warmed !== this.built) {
+      this.warmed = this.built;
+      this.eng.frame(1, this.t);
+    }
   }
 }

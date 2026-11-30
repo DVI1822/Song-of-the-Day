@@ -4,7 +4,7 @@ import { PreviewProvider } from "@/components/globe/Preview";
 import { HandoffWaiter } from "@/components/HandoffWaiter";
 import { SessionFromLink } from "@/components/SessionFromLink";
 import { AppBoot } from "@/components/AppBoot";
-import { LAUNCH_SCRIPT, Launch } from "@/components/Launch";
+import { LAUNCH_SCRIPT, Launch, SPLASH_SCRIPT } from "@/components/Launch";
 import { MiniPlayer } from "@/components/globe/Shuffle";
 import "./globals.css";
 
@@ -72,6 +72,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT }} />
       </head>
       <body className="min-h-full">
+        {/* the opening paper comes first, so it's up before anything else
+            arrives, and the iPhone app's splash comes down as soon as it is */}
+        <Launch />
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
         {/* what's playing carries on from page to page */}
         <PreviewProvider>
           {children}
@@ -80,7 +84,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <HandoffWaiter />
           <AppBoot />
         </PreviewProvider>
-        <Launch />
       </body>
     </html>
   );
