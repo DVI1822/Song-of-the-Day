@@ -270,6 +270,10 @@ function newMotion(posted: boolean) {
     moved: false,
     // recenter: posted songs gather at the front until this time
     gather: 0,
+    // the Globe opens with today's songs grouped in the middle, facing you
+    opened: false,
+    // new songs whose landing spot was saved for them in that group
+    dropSlot: new Set<number>(),
     sun: null as null | Sun,
     sunAt: 0,
     sky: null as null | SkyLook,
@@ -884,6 +888,14 @@ function Globe({
       s.last = now;
       s.t += dt;
       s.mt += dt;
+      // today's songs start grouped in the middle, facing you; behind the
+      // opening animation (Launch.tsx) that's redone every frame until its
+      // paper starts to fade, so the group is dead centre when it shows
+      if (!s.opened && !s.faces) {
+        const paper = document.getElementById("tt-launch");
+        s.opened = !paper || paper.hasAttribute("data-fading");
+        openGathered(s, sim.current, keys, live.current.friends, half, Rb);
+      }
 
       // the sun moves slowly; work it out once a second
       if (!s.sun || now - s.sunAt > 1000) {
@@ -2070,7 +2082,9 @@ sim: TileSim,
       const u = (s.t - d0) / FALL;
       if (u >= 0 && !s.dropPlaced.has(k)) {
         s.dropPlaced.add(k);
-        landFront(sim, k, keys, cam, half, Rb);
+        // saved a spot in the opening group, and it's still facing you: land there
+        const kept = s.dropSlot.delete(k) && facing(sim.pos(k), cam) > Math.cos(0.6);
+        if (!kept) landFront(sim, k, keys, cam, half, Rb);
       }
       if (u >= 1) {
         s.drops.delete(k);
@@ -2349,6 +2363,54 @@ function landFront(sim: TileSim, k: number, keys: number[], cam: Camera, half: n
     }
   }
   sim.moveTo(k, spot);
+}
+
+// How squarely a spot on the globe (the sim's frame) faces the camera: 1 dead
+// centre, 0 on the rim, below 0 round the back.
+function facing(p: V3, cam: Camera) {
+  const w = camInv([0, 0, 1], cam);
+  return p[0] * w[0] - p[1] * w[1] + p[2] * w[2];
+}
+
+// The Globe opens with every song posted today grouped in the middle, facing
+// you: yours in the centre, then the newest, spiralling outward edge to edge.
+// Spots still waiting for a song that sat in the way go round the back. From
+// there everything drifts and spins on as usual.
+function openGathered(s: Motion, sim: TileSim, keys: number[], friends: Friend[], half: number, Rb: number) {
+  const at = (k: number) => {
+    const p = friends[k]?.post;
+    return p ? Date.parse(p.created_at) || 0 : 0;
+  };
+  const posted = keys.filter((k) => (k === ME ? s.myLanded : !!friends[k]?.post));
+  if (!posted.length) return;
+  posted.sort((a, b) => (a === ME ? -1 : b === ME ? 1 : at(b) - at(a)));
+  const w = camInv([0, 0, 1], { yaw: s.yaw, pitch: s.pitch, roll: 0 });
+  const front: V3 = [w[0], -w[1], w[2]]; // the sim's y runs the other way
+  const a = norm3(Math.abs(front[1]) < 0.9 ? cross([0, 1, 0], front) : cross([1, 0, 0], front)),
+    b = cross(front, a);
+  // a sunflower spiral round the front, one tile's room (and a hair) per spot,
+  // so the group is round and even with no tile on top of another
+  const room = (2 * half * 1.12) / Rb;
+  const M = Math.max(keys.length, Math.ceil((4 * Math.PI) / (room * room)));
+  const spot = (i: number): V3 => {
+    const z = 1 - ((i + 0.5) * 2) / M,
+      r = Math.sqrt(Math.max(0, 1 - z * z)),
+      f = i * 2.39996;
+    return norm3([0, 1, 2].map((j) => front[j] * z + (a[j] * Math.cos(f) + b[j] * Math.sin(f)) * r) as V3);
+  };
+  posted.forEach((k, i) => {
+    sim.moveTo(k, spot(i));
+    if (s.drops.has(k)) s.dropSlot.add(k);
+  });
+  // the group's edge, plus a tile's room; a waiting spot inside it takes one
+  // of the spiral's spots from the far end instead, round the back
+  const edge = Math.cos(Math.min(Math.PI, Math.acos(1 - (posted.length * 2) / M) + room));
+  let back = M - 1;
+  for (const k of keys) {
+    if (posted.includes(k)) continue;
+    const p = sim.pos(k);
+    if (p[0] * front[0] + p[1] * front[1] + p[2] * front[2] > edge) sim.moveTo(k, spot(Math.max(posted.length, back--)));
+  }
 }
 
 const cross = (u: V3, v: V3): V3 => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];

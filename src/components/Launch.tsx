@@ -407,6 +407,8 @@ export function Launch() {
       // the end: the paper fades away while the globe and crown shrink into
       // the logo's O on the page underneath, where the real one takes over
       const k = clamp((t - fadeAt) / FADE_FOR);
+      // the Globe underneath sets itself up for being seen until now (GlobeApp)
+      if (k > 0) el.dataset.fading = "";
       if (k > 0 && target === undefined) {
         target = findO();
         // the page's logo waits until the globe is in its O
