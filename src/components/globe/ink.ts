@@ -147,7 +147,7 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
   if (!seeThroughBall()) {
     g.beginPath();
     g.arc(f.cx, f.cy, R - 0.5, 0, TAU);
-    g.fillStyle = css(night ? NIGHT_PAPER : PAPER, 0.5);
+    g.fillStyle = css(night ? NIGHT_PAPER : PAPER, 0.65);
     g.fill();
   }
 
