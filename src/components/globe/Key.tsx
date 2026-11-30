@@ -137,7 +137,7 @@ const PAGES: Page[] = [
     title: "Today's songs, friends, leaderboard and chat",
     rows: [
       { icon: <Tab><TabIcon name="globe" /></Tab>, name: "Globe", text: "The top tab on the left: today's songs as a list. Only people who have posted today show up, newest song on top, with who picked it, their streak (the flame: days in a row they've posted) and when. Tap anywhere on a row to fly to that song on the Globe. The play button on the right plays it right here; tap again to pause. Below, “Add to my globe” looks people up by name or username, with anyone who added you and a few people you may know. Invite, beside the Globe header, sends your link to anyone in one tap. A red number means new songs. Tap any side tab, or grab it and pull it out like a drawer; push it back to put it away." },
-      { icon: <Tab><TabIcon name="friends" /></Tab>, name: "Friends", text: "In My Core, under People: search by username, who added you, likes and notes on your song, everyone on your globe (who has posted today and who hasn't), “You may know” (friends of your friends), Invite and anyone you've hidden. A red number on My Core means someone added you or liked your song." },
+      { icon: <Tab><TabIcon name="friends" /></Tab>, name: "Friends", text: "In My Core, the Friends tab on the left: search by username, who added you, likes and notes on your song, everyone on your globe (who has posted today and who hasn't), “You may know” (friends of your friends), Invite and anyone you've hidden. A red number on My Core (and on its Friends tab) means someone added you or liked your song." },
       {
         icon: <span className="flex h-10 w-10 items-center justify-center"><span className="rounded-full bg-accent px-2 py-1 text-[10px] font-semibold text-white">Add</span></span>,
         name: "Add",
@@ -157,7 +157,9 @@ const PAGES: Page[] = [
     tab: "Core",
     title: "My Core",
     rows: [
-      { icon: <Tab><SignalCore className="h-3.5 w-3.5" /></Tab>, name: "My Core", text: "Flies into the middle of your globe, where your profile lives. Taste is your Taste Overview and what you spin, Songs is every song you've picked as a calendar and playlists, and People is your friends, who you follow and your globes. Tap anyone to fly into their core." },
+      { icon: <Tab><SignalCore className="h-3.5 w-3.5" /></Tab>, name: "My Core", text: "Swipes the Globe aside for your core: a globe of everyone on your globe, their pictures turning around yours, with a coral ring on whoever's posted today. Tap a picture to open their core, and the arrow at the top to come back to yours. Drag it to spin it. Behind it your songs drift out of the spiral now and then." },
+      { icon: <Tab><TabIcon name="songs" /></Tab>, name: "Taste, Tracks, Friends", text: "The core's tabs on the left. Taste is your Taste Overview and what you spin. Tracks is the songs you saved and crowned, and your own songs by day. Friends is everyone on your globe, who added you and who you may know. Tap a tab to pull it out, scroll through it, and tap it again or swipe it left to put it away." },
+      { icon: <Round><TabIcon name="globe" /></Round>, name: "Globe button", text: "Low on the left in any core. Swipes the daily Globe back." },
       { icon: <Round><RedoArrows /></Round>, name: "One redo a day", text: "Changed your mind? Open your song and tap the arrows on its cover. It gets sucked away and you pick another, once a day." },
       { icon: <Round><CalendarIcon /></Round>, name: "Your archive", text: "At midnight your song moves into your core, sorted into a playlist for each month." },
       { icon: <Half><CoreIcon on /></Half>, name: "Saved", text: "Songs you saved from friends, kept in your core." },

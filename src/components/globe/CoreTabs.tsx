@@ -441,6 +441,93 @@ export function SongsPane({
   );
 }
 
+// --- Tracks -----------------------------------------------------------------------------
+
+// Your own core: the songs you saved from friends, the songs you crowned, and
+// your own songs by day. Someone else's core shows only their songs: what
+// they saved and crowned is theirs alone.
+type TrackView = "saved" | "crowned" | "mine";
+
+export function TracksPane({
+  posts,
+  today,
+  picks,
+  feels,
+  saved,
+  crowned,
+  first,
+  mine,
+  onToday,
+}: {
+  posts: Post[] | null;
+  today: string;
+  picks: Record<string, number>;
+  feels: Record<string, number>;
+  saved?: SavedSong[] | null;
+  crowned?: SavedSong[] | null;
+  first: string;
+  mine: boolean;
+  onToday?: () => void;
+}) {
+  const [view, setView] = useState<TrackView>("saved");
+  const [open, setOpen] = useState<string | null>(null);
+  const songs = posts ? (
+    <SongsPane posts={posts} today={today} picks={picks} feels={feels} first={first} mine={mine} onToday={onToday} />
+  ) : (
+    <p className="text-sm text-muted">Loading…</p>
+  );
+  if (!mine) return songs;
+  const views: [TrackView, string][] = [
+    ["saved", "Saved"],
+    ["crowned", "Crowned"],
+    ["mine", "Your songs"],
+  ];
+  const list = view === "saved" ? saved : view === "crowned" ? crowned : null;
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div className="flex gap-1 self-start rounded-[13px] p-[3px]" style={{ background: WASH }} role="group" aria-label="Which songs">
+        {views.map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+            className="rounded-[10px] px-3 py-1.5 text-xs font-semibold"
+            style={view === v ? { background: "#FFFDF6", color: INK, boxShadow: `0 0 0 1.5px ${INK}` } : { color: "#6A7380" }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "mine" ? (
+        songs
+      ) : list === undefined || list === null ? (
+        <p className="text-sm text-muted">Loading…</p>
+      ) : list.length ? (
+        <Playlist
+          l={
+            view === "saved"
+              ? { key: "saved", name: "Saved from friends", songs: list, disc: GREEN }
+              : { key: "crowned", name: "Songs you crowned", songs: list, disc: GOLD }
+          }
+          first={first}
+          mine
+          open={open}
+          setOpen={setOpen}
+          picks={{}}
+          feels={{}}
+        />
+      ) : (
+        <p className="text-sm text-muted">
+          {view === "saved"
+            ? "Songs you save from friends land here. Tap the bookmark on any song."
+            : "Each day, crown your favourite song on your globe. They collect here."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Calendar({
   month,
   today,
