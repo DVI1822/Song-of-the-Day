@@ -309,13 +309,15 @@ export function CoreView({
         type="button"
         onClick={onClose}
         aria-label="Back to the daily Globe"
-        className="pointer-events-auto absolute right-0 z-[4] box-border flex h-[104px] w-[38px] flex-col items-center justify-center gap-2 rounded-l-[18px] border-[2.5px] border-r-0 border-[#1D2433] bg-accent text-white active:translate-x-[2px]"
+        className="pointer-events-auto absolute right-0 z-[4] box-border flex w-[38px] flex-col items-center gap-2 rounded-l-[18px] py-3 border-[2.5px] border-r-0 border-[#1D2433] bg-accent text-white active:translate-x-[2px]"
         style={{ top: tabTop + 224 }}
       >
         <TabIcon name="globe" />
         <span className="whitespace-nowrap text-[11px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">
           Daily Globe
         </span>
+        {/* as tall as the icon and its gap, so the words sit in the middle */}
+        <span aria-hidden className="h-[17px] flex-none" />
       </button>
     </div>
   );
