@@ -312,6 +312,7 @@ function newEls() {
     featCard: null as HTMLDivElement | null,
     prof: null as HTMLDivElement | null,
     globeLayer: null as HTMLDivElement | null,
+    recenterCore: null as HTMLDivElement | HTMLButtonElement | null,
     launch: null as HTMLDivElement | null,
   };
 }
@@ -1592,6 +1593,24 @@ function Globe({
           >
           </button>
         </div>
+        {/* on a globe of people: recenter just stands the globe back upright (nothing to gather) */}
+        {coreOpen && (
+          <button
+            ref={(el) => void (R.current.recenterCore = el)}
+            type="button"
+            onClick={() => {
+              const s = m.current;
+              s.pvel = 0;
+              s.target = { yaw: s.yaw, pitch: -0.3 };
+            }}
+            aria-label="Recenter the globe"
+            title="Recenter the globe"
+            className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
+            style={{ left: L.cx + L.R * 0.8 - 20, top: L.cy + L.R * 0.8 - 20, ...glass(darkOn), opacity: 0 }}
+          >
+            <RecenterIcon />
+          </button>
+        )}
         </div>
         {/* the weather and seasons nearer than the globe's middle */}
         <canvas ref={(el) => void (R.current.wxFront = el)} className="pointer-events-none absolute inset-0 z-[2] h-full w-full" />
@@ -2259,6 +2278,10 @@ sim: TileSim,
     put(r.featBack, "opacity", s.fp.toFixed(3));
   }
   if (r.featCard) put(r.featCard, "opacity", (1 - Math.pow(1 - s.fp, 3)).toFixed(3));
+  if (r.recenterCore) {
+    put(r.recenterCore, "opacity", s.uiCore.toFixed(3));
+    put(r.recenterCore, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
+  }
   if (r.prof) {
     put(r.prof, "opacity", s.uiCore.toFixed(3));
     put(r.prof, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
