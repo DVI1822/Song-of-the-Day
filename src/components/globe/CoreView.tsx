@@ -7,7 +7,6 @@ import type { CoreExtras, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import type { GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
 import { PeoplePane, Shelf, TastePane, TracksPane } from "./CoreTabs";
-import { PeopleGlobe, type Face } from "./PeopleGlobe";
 import { Safety } from "./Safety";
 import { PanelSwipe } from "./pull";
 import { BackIcon, GearIcon, glass, TabIcon } from "./ui";
@@ -29,13 +28,10 @@ export function CoreView({
   posts,
   saved,
   crowned,
-  faces,
   mine,
   night,
   ink,
   muted,
-  cy,
-  R,
   tabTop,
   w,
   h,
@@ -58,13 +54,10 @@ export function CoreView({
   posts: Post[] | null; // null while loading
   saved?: SavedSong[] | null; // your own core: the songs you saved
   crowned?: SavedSong[] | null; // your own core: the songs you crowned
-  faces?: Face[]; // your own core: everyone on your globe right now
   mine: boolean;
   night: boolean;
   ink: string; // lettering that reads on the sky behind
   muted: string;
-  cy: number; // the daily Globe's middle, where this globe sits too
-  R: number;
   tabTop: number;
   w: number;
   h: number;
@@ -156,10 +149,7 @@ export function CoreView({
     { n: posts ? String(bestStreak(days)) : "–", label: "best streak" },
   ];
 
-  // whose faces make up the globe: yours live, anyone else's once loaded
-  const people: Face[] =
-    faces ?? (extras?.following ?? []).map((p) => ({ id: p.id, name: p.display_name, url: p.avatar_url ?? null, profile: p }));
-  const count = mine && globe ? globe.people : people.length;
+  const count = mine && globe ? globe.people : (extras?.following.length ?? 0);
 
   const panelTop = Math.max(96, tabTop - 50);
   const panelW = Math.max(240, w - 58);
@@ -168,17 +158,6 @@ export function CoreView({
 
   return (
     <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ translate: "-115vw 0" }}>
-      <PeopleGlobe
-        faces={people}
-        covers={list.map((p) => p.artwork_url)}
-        cy={cy}
-        R={R}
-        night={night}
-        onPick={(pid) => {
-          const p = people.find((f) => f.id === pid)?.profile;
-          if (p) onPerson?.(p);
-        }}
-      />
 
       <div className="pointer-events-auto absolute left-[18px] right-3 top-[max(26px,env(safe-area-inset-top))] flex items-center gap-2">
         {onHome && (
@@ -211,8 +190,13 @@ export function CoreView({
 
       {/* who it is */}
       <div className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
-        <div className="display max-w-full truncate text-[28px] leading-tight" style={{ color: ink }}>
-          {profile?.display_name}
+        <div className="flex max-w-full items-center gap-2.5">
+          <div className="pointer-events-auto flex-none">
+            <Avatar url={profile?.avatar_url ?? null} name={profile?.display_name ?? ""} onPick={mine ? onAvatar : undefined} />
+          </div>
+          <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
+            {profile?.display_name}
+          </div>
         </div>
         <div className="text-[12.5px]" style={{ color: muted }}>
           @{profile?.username}
@@ -220,10 +204,6 @@ export function CoreView({
         </div>
       </div>
 
-      {/* their picture, in the middle of the ball */}
-      <div className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ top: cy }}>
-        <Avatar url={profile?.avatar_url ?? null} name={profile?.display_name ?? ""} onPick={mine ? onAvatar : undefined} />
-      </div>
 
       {/* the tabs, down the left like the daily Globe's */}
       <div className="pointer-events-auto absolute left-0 z-[3] flex flex-col gap-2" style={{ top: tabTop }}>
@@ -324,15 +304,17 @@ export function CoreView({
         </PanelSwipe>
       )}
 
-      {/* back to the daily Globe, which swipes in from the right */}
+      {/* back to the daily Globe: a red tab low on the right edge, the Globe swipes back in from that side */}
       <button
         type="button"
         onClick={onClose}
         aria-label="Back to the daily Globe"
-        className="pointer-events-auto absolute bottom-[calc(26px+env(safe-area-inset-bottom))] right-3 z-[4] flex h-[46px] items-center gap-1.5 rounded-full border-[2.5px] border-[#1D2433] bg-accent pl-3 pr-4 text-[14.5px] font-semibold text-white shadow-[3px_4px_0_#1D2433] active:translate-x-[2px] active:translate-y-[3px] active:shadow-[1px_1px_0_#1D2433]"
+        className="pointer-events-auto absolute bottom-[calc(26px+env(safe-area-inset-bottom))] right-0 z-[4] box-border flex h-[126px] w-[40px] flex-col items-center justify-center gap-2 rounded-l-[18px] border-[2.5px] border-r-0 border-[#1D2433] bg-accent text-white shadow-[-3px_4px_0_#1D2433] active:translate-y-[2px] active:shadow-[-1px_1px_0_#1D2433]"
       >
         <TabIcon name="globe" />
-        Daily Globe
+        <span className="whitespace-nowrap text-[11.5px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">
+          Daily Globe
+        </span>
       </button>
     </div>
   );
@@ -419,11 +401,11 @@ function Avatar({
   if (url && url !== shown && !busy) setShown(url);
   const face = (
     <span
-      className="relative flex h-[88px] w-[88px] items-center justify-center overflow-hidden rounded-full text-[28px] font-semibold"
+      className="relative flex h-[40px] w-[40px] items-center justify-center overflow-hidden rounded-full text-[15px] font-semibold"
       style={{
         background: shown ? `center / cover no-repeat url("${shown}")` : "linear-gradient(135deg, #FFE1D6, #F6A9A0)",
         color: "#8A2A22",
-        boxShadow: "0 0 0 3px rgba(255,255,255,0.85), 0 0 34px 6px rgba(255,255,255,0.28)",
+        boxShadow: "0 0 0 2px #1D2433",
       }}
     >
       {!shown && initials(name)}
@@ -441,8 +423,8 @@ function Avatar({
         disabled={busy}
       >
         {face}
-        <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
-          <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+          <svg aria-hidden width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
             <circle cx="12" cy="13" r="3.5" />
           </svg>
