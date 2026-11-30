@@ -247,9 +247,17 @@ const demoApi: GlobeApi = {
       .filter((p) => p.mutuals.length)
       .sort((a, b) => b.mutuals.length - a.mutuals.length);
   },
-  async matchContacts(emails) {
-    // pretend the first picked contact is already here
-    return emails.slice(0, 1).map((email, j) => ({ ...profile(100 + j, POOL[j]), email, following: false }));
+  async matchContacts(emails, phones) {
+    await new Promise((r) => setTimeout(r, 400));
+    // pretend the first two contacts are already here
+    return { matches: [...emails, ...phones].slice(0, 2).map((key, j) => ({ ...profile(100 + j, POOL[j]), keys: [key], following: false })) };
+  },
+  async findMe() {
+    return { phoneHint: null, findable: true };
+  },
+  async saveFindMe({ phone }) {
+    await new Promise((r) => setTimeout(r, 400));
+    return { me: { phoneHint: phone ? phone.replace(/\D/g, "").slice(-2) : null, findable: true } };
   },
   async report() {
     await new Promise((r) => setTimeout(r, 500));

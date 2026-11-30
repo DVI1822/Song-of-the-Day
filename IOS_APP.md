@@ -15,6 +15,12 @@ What the app adds over the website:
 - **Stay signed in.** Each sign-in is also kept in the phone's own storage
   (`src/components/AppBoot.tsx`). If iOS ever drops the web view's cookies, it
   signs straight back in.
+- **Friends from contacts.** With the `@capacitor-community/contacts` plugin
+  (builds from December 2026 on), the Globe tab's "Add to my globe" reads the
+  address book once allowed, sends only SHA-256 fingerprints of emails and
+  numbers (`src/lib/contactKey.ts`) and shows who's here
+  (`src/components/globe/Contacts.tsx`). Older builds don't have the plugin,
+  so the section simply doesn't show there.
 - **Opens fresh.** Coming back on a new day, or after 3 hours, reloads today's globe.
 - The crowned Globe icon and a paper splash screen (the opening animation's
   first frame, so it hands over to the site seamlessly), an offline screen, and no

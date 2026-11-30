@@ -6,7 +6,8 @@ import { formatDay, formatTime, todayIn } from "@/lib/day";
 import type { Activity, AddedMe, Friend, MayKnow, Post, Profile } from "@/lib/types";
 import type { GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
-import { InviteButton, InviteCard } from "./Invite";
+import { FromContacts } from "./Contacts";
+import { InviteButton } from "./Invite";
 import { SignalCore } from "./SignalCore";
 import { SongPlayer, usePreview } from "./Preview";
 import { LevelsIcon } from "./Reactions";
@@ -122,6 +123,7 @@ function GlobeList({
 
 export function GlobeTab({
   api,
+  me,
   friends,
   addedMe,
   seenBefore,
@@ -133,6 +135,7 @@ export function GlobeTab({
   onHide,
 }: {
   api: GlobeApi;
+  me: Profile;
   friends: Friend[];
   addedMe: AddedMe[];
   seenBefore: number;
@@ -262,6 +265,7 @@ export function GlobeTab({
         onToggle={() => setAddOpen(!addOpen)}
         boxRef={addRef}
         api={api}
+        me={me}
         friends={friends}
         addedMe={addedMe}
         onAddBack={onAddBack}
@@ -449,6 +453,7 @@ function AddToGlobe({
   onToggle,
   boxRef,
   api,
+  me,
   friends,
   addedMe,
   onAddBack,
@@ -460,6 +465,7 @@ function AddToGlobe({
   onToggle(): void;
   boxRef: React.Ref<HTMLDivElement>;
   api: GlobeApi;
+  me: Profile;
   friends: Friend[];
   addedMe: AddedMe[];
   onAddBack(p: AddedMe): Promise<string | null>;
@@ -563,6 +569,14 @@ function AddToGlobe({
                 )}
               </div>
             )}
+            <FromContacts
+              api={api}
+              username={me.username}
+              firstName={me.display_name.split(" ")[0]}
+              friends={friends}
+              row={row}
+              className={searching ? "hidden" : ""}
+            />
           </>
         )}
       </div>
@@ -921,7 +935,7 @@ function PersonRow({
 // search by username. Then likes and notes on your song, "Added you" (people
 // who want to be your friend), who's posted today (folds up), "You may know"
 // (people who know someone on your globe, most shared friends first; tap a
-// name to see who you share), picking contacts to invite (Android only; the
+// name to see who you share), friends from your contacts (Contacts.tsx; the
 // Invite button beside the header shares your link everywhere), and
 // whose songs you've hidden. Searching swaps all of that for the results.
 // ---------------------------------------------------------------------------
@@ -1095,12 +1109,12 @@ export function FriendsTab({
               )}
             </div>
             <div className="-mx-2.5 pb-2">
-              <InviteCard
+              <FromContacts
                 api={api}
                 username={me.username}
                 firstName={me.display_name.split(" ")[0]}
                 friends={friends}
-                onFollowed={onFollowed}
+                row={row}
               />
             </div>
             {hidden.length > 0 && <Hidden people={hidden} onShow={onShow} onCore={onCore} />}

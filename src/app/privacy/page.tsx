@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy · TopTrack" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="November 24, 2026">
+    <LegalPage title="Privacy policy" updated="December 1, 2026">
       <p>
         TopTrack is a small site and iPhone app for sharing one song a day with friends. This page says what it keeps
         about you, why, and how to get rid of it. It covers the website (www.mytoptrack.io) and the TopTrack app, which
@@ -15,6 +15,10 @@ export default function PrivacyPage() {
       <h2>What we keep</h2>
       <ul>
         <li>Your email address, so you can sign in.</li>
+        <li>
+          Your phone number, only if you add one so friends can find you. We keep a one-way fingerprint of it and its
+          last two digits, not the number itself.
+        </li>
         <li>
           Your name, username, timezone and profile picture if you add one. The timezone decides when your day ends at
           midnight.
@@ -36,6 +40,17 @@ export default function PrivacyPage() {
       <p>
         Songs play as 30-second samples, and whole songs open in your own music app. TopTrack doesn&apos;t connect to your
         Spotify or any other music account, and doesn&apos;t read your playlists, library or listening history.
+      </p>
+
+      <h2>Your contacts</h2>
+      <p>
+        If you connect your contacts in the app, TopTrack reads them on your phone and turns each email address and
+        phone number into a one-way fingerprint before anything leaves the phone. Only those fingerprints are sent, to
+        see which belong to people already on TopTrack, and they&apos;re thrown away straight after. We never store
+        your contacts, their names or their numbers, and never message them. Inviting someone opens your own Messages
+        or Mail with a link, and you choose whether to send it. You can turn contacts off any time in your
+        phone&apos;s Settings. If you don&apos;t want friends to find you from their contacts, turn off{" "}
+        <strong>Friends can find me from their contacts</strong> in Settings.
       </p>
 
       <h2>Weather</h2>
