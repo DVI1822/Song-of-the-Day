@@ -29,7 +29,7 @@ import { Wordmark } from "./Wordmark";
 import { halloween } from "./halloween";
 import { drawTurkey, thanksgiving } from "./thanksgiving";
 import { coreLight, drawSignalCore, drawSignalStream } from "./signal";
-import { CHALK, CORAL, INK, boil, css, drawInkGlobe, inkMode, wobbly } from "./ink";
+import { CHALK, CORAL, INK, bodyCover, boil, css, drawInkGlobe, inkBody, inkMode, wobbly } from "./ink";
 import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { BoardTab, Leaderboard } from "./Ranks";
@@ -2028,6 +2028,7 @@ sim: TileSim,
   const hv = [Lc[0], Lc[1], Lc[2] + 1],
     hl = Math.hypot(hv[0], hv[1], hv[2]) || 1;
   const visibleZ = (s.zoom * Rb) / PERSPECTIVE - 0.05;
+  const solidBall = inkMode() && bodyCover(inkBody()) >= 0.8;
   for (const k of keys) {
     const te = tileEls.get(k);
     if (!te?.box) continue;
@@ -2084,6 +2085,8 @@ sim: TileSim,
     // its faint back shows): hide them outright, so the phone stops moving
     // and compositing nine layers it was never going to show
     if (te.face) put(te.face, "visibility", ez[2] < visibleZ - 0.3 ? "hidden" : "");
+    // a solid ball hides the songs round the back
+    if (solidBall && !flat) put(te.box, "visibility", ez[2] < visibleZ - 0.25 || nearFade <= 0 || unborn ? "hidden" : "");
     if (nearFade <= 0 || ez[2] < visibleZ) continue; // facing away: nothing to light
 
     const ex = camV([clo, 0, -slo], cam),

@@ -85,6 +85,93 @@ export function wobbly(g: CanvasRenderingContext2D, pts: [number, number][], see
   g.stroke();
 }
 
+// What the ball is made of. "glass" is see-through (as it's been since the
+// frost went); the others give it a body. ?body=tint|wash|hatch|solid tries one
+// on this device (remembered), ?body=glass goes back.
+export type InkBody = "glass" | "tint" | "wash" | "hatch" | "solid";
+const BODY_KEY = "tt-body";
+let body: InkBody | null = null;
+export function inkBody(): InkBody {
+  if (body) return body;
+  if (typeof window === "undefined") return "glass";
+  const ok = (v: string | null): v is InkBody => v === "glass" || v === "tint" || v === "wash" || v === "hatch" || v === "solid";
+  const q = new URLSearchParams(window.location.search).get("body");
+  try {
+    if (ok(q)) localStorage.setItem(BODY_KEY, q);
+    const v = localStorage.getItem(BODY_KEY);
+    body = ok(v) ? v : "glass";
+  } catch {
+    body = ok(q) ? q : "glass";
+  }
+  return body;
+}
+// how much of what's behind the ball it hides (the far side's songs go with it)
+export const bodyCover = (b: InkBody) => (b === "glass" ? 0 : b === "tint" ? 0.7 : b === "hatch" ? 0.72 : b === "wash" ? 0.9 : 1);
+
+const PAPER: V3 = [251, 248, 240];
+const NIGHT_PAPER: V3 = [26, 32, 46];
+
+// the watercolor ball, painted once and kept until its size, light or the
+// night changes: a pale wash, pooled darker round the edge the way paint dries,
+// a few blooms of pigment, and the paper left bare where the sun hits
+let washCache: { key: string; cv: HTMLCanvasElement } | null = null;
+function washBall(R: number, sa: number, night: boolean, dpr: number) {
+  const key = `${Math.round(R)}|${Math.round(sa * 12)}|${night ? 1 : 0}|${dpr}`;
+  if (washCache?.key === key) return washCache.cv;
+  const S = Math.ceil((R + 2) * 2 * dpr);
+  const cv = washCache?.cv ?? document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d")!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, S, S);
+  const c = R + 2;
+  g.save();
+  g.beginPath();
+  g.arc(c, c, R - 0.5, 0, TAU);
+  g.clip();
+  const base: V3 = night ? [30, 40, 60] : [226, 234, 238];
+  const pig: V3 = night ? [12, 18, 32] : [150, 176, 196];
+  g.fillStyle = css(base, 0.9);
+  g.fillRect(0, 0, c * 2, c * 2);
+  // light from the sun's side, shade round the far side
+  const lx = c + Math.cos(sa) * R * 0.45,
+    ly = c + Math.sin(sa) * R * 0.45;
+  const lg = g.createRadialGradient(lx, ly, R * 0.05, lx, ly, R * 1.5);
+  lg.addColorStop(0, css(night ? [70, 84, 112] : [255, 253, 246], 0.85));
+  lg.addColorStop(0.45, css(night ? [70, 84, 112] : [255, 253, 246], 0));
+  lg.addColorStop(1, css(pig, 0.5));
+  g.fillStyle = lg;
+  g.fillRect(0, 0, c * 2, c * 2);
+  // blooms
+  let n = 7;
+  for (let i = 0; i < 14; i++) {
+    n = (n * 9301 + 49297) % 233280;
+    const a = (n / 233280) * TAU;
+    n = (n * 9301 + 49297) % 233280;
+    const d = Math.sqrt(n / 233280) * R * 0.9;
+    n = (n * 9301 + 49297) % 233280;
+    const r = R * (0.12 + 0.22 * (n / 233280));
+    const x = c + Math.cos(a) * d,
+      y = c + Math.sin(a) * d;
+    const bg = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+    bg.addColorStop(0, css(pig, 0));
+    bg.addColorStop(0.8, css(pig, 0.1));
+    bg.addColorStop(1, css(pig, 0));
+    g.fillStyle = bg;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // the edge, where the paint pooled as it dried
+  const eg = g.createRadialGradient(c, c, R * 0.8, c, c, R);
+  eg.addColorStop(0, css(pig, 0));
+  eg.addColorStop(0.85, css(pig, 0.25));
+  eg.addColorStop(1, css(pig, 0.6));
+  g.fillStyle = eg;
+  g.fillRect(0, 0, c * 2, c * 2);
+  g.restore();
+  washCache = { key, cv };
+  return cv;
+}
+
 export type InkGlobeFrame = {
   w: number;
   h: number;
@@ -117,6 +204,71 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
   const night = f.dk > 0.6;
   const ink = night ? CHALK : INK;
   const b = boil(f.t);
+  const kind = inkBody();
+  const R = f.R * f.zoom;
+  const sa = Math.atan2(f.sun[1], f.sun[0]);
+
+  // the ball's body, behind everything else on it
+  if (kind !== "glass") {
+    const paper = night ? NIGHT_PAPER : PAPER;
+    if (kind === "wash") {
+      const cv2 = washBall(R, sa, night, dpr);
+      g.drawImage(cv2, f.cx - R - 2, f.cy - R - 2, cv2.width / dpr, cv2.height / dpr);
+    } else {
+      g.beginPath();
+      g.arc(f.cx, f.cy, R - 0.5, 0, TAU);
+      g.fillStyle = css(paper, bodyCover(kind));
+      g.fill();
+    }
+    if (kind === "solid") {
+      // a solid ball: lit on the sun's side, shaded round the other
+      const lx = f.cx + Math.cos(sa) * R * 0.5,
+        ly = f.cy + Math.sin(sa) * R * 0.5;
+      const lg = g.createRadialGradient(lx, ly, R * 0.1, lx, ly, R * 1.6);
+      lg.addColorStop(0, css(night ? [60, 72, 98] : [255, 255, 255], 0.7));
+      lg.addColorStop(0.4, css(night ? [60, 72, 98] : [255, 255, 255], 0));
+      lg.addColorStop(1, css(night ? [0, 0, 0] : [13, 42, 63], night ? 0.45 : 0.34));
+      g.beginPath();
+      g.arc(f.cx, f.cy, R - 0.5, 0, TAU);
+      g.fillStyle = lg;
+      g.fill();
+    }
+    if (kind === "hatch") {
+      // ink hatching on the side away from the sun, like a pen drawing of a ball
+      g.save();
+      g.beginPath();
+      g.arc(f.cx, f.cy, R - 1, 0, TAU);
+      g.clip();
+      const ox = f.cx + Math.cos(sa) * R * 0.42,
+        oy = f.cy + Math.sin(sa) * R * 0.42;
+      const inLit = (x: number, y: number) => Math.hypot(x - ox, y - oy) < R * 1.02;
+      const ha = sa + Math.PI / 2 + 0.6; // the strokes' slant
+      const dx = Math.cos(ha),
+        dy = Math.sin(ha);
+      const step = 7;
+      g.strokeStyle = css(ink, 0.32);
+      g.lineWidth = 1.1;
+      for (let o = -R; o <= R; o += step) {
+        // a line across the ball, kept where it's out of the light
+        const px = f.cx - dy * o,
+          py = f.cy + dx * o;
+        let run: [number, number][] = [];
+        const out = () => {
+          if (run.length > 1) wobbly(g, run, 31 + o + b, 0.7);
+          run = [];
+        };
+        for (let t = -R; t <= R; t += 4) {
+          const x = px + dx * t,
+            y = py + dy * t;
+          if (Math.hypot(x - f.cx, y - f.cy) < R && !inLit(x, y)) run.push([x, y]);
+          else out();
+        }
+        out();
+      }
+      g.restore();
+    }
+  }
+  const seeThrough = bodyCover(kind) < 0.8;
 
   // lines of latitude and longitude, turning with the songs; the far side
   // faint and broken, seen through the glass
@@ -148,7 +300,7 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
   }
   curves.forEach((c, ci) => {
     const pts = c.map(proj);
-    for (const front of [false, true]) {
+    for (const front of seeThrough ? [false, true] : [true]) {
       let run: [number, number][] = [];
       const flush = () => {
         if (run.length > 1) {
@@ -170,7 +322,6 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
 
   // the outline of the ball, drawn twice the way a quick sketch overlaps
   // itself where the pen comes round
-  const R = f.R * f.zoom;
   const ring = (r: number, a0: number, a1: number, seed: number) => {
     const pts: [number, number][] = [];
     for (let i = 0; i <= 120; i++) {
@@ -183,7 +334,6 @@ export function drawInkGlobe(cv: HTMLCanvasElement | null, f: InkGlobeFrame) {
   g.lineWidth = 2.2;
   ring(R, -2.2, -2.2 + TAU + 0.18, 3 + b);
   // a few shine marks on the side facing the sun
-  const sa = Math.atan2(f.sun[1], f.sun[0]);
   const shine = night ? 0.35 : 0.75 * (0.4 + 0.6 * f.day);
   g.strokeStyle = css(night ? CHALK : [255, 255, 255], shine);
   g.lineWidth = 3;
