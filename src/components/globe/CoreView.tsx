@@ -8,6 +8,7 @@ import { BIO_MAX, type GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
 import { PeoplePane, Shelf, TastePane, TracksPane } from "./CoreTabs";
 import { Safety } from "./Safety";
+import { Person } from "./Person";
 import { PanelSwipe } from "./pull";
 import { BackIcon, GearIcon, glass, TabIcon } from "./ui";
 
@@ -159,6 +160,8 @@ export function CoreView({
   const pick = (t: Tab) => setTab((now) => (now === t ? null : t));
   // tell the Globe where the header ends (it grows with a bio), so it sits below
   const headRef = useRef<HTMLDivElement>(null);
+  // their picture, enlarged: where the small one was when it was tapped
+  const [big, setBig] = useState<DOMRect | null>(null);
   const onHeaderRef = useRef(onHeader);
   useEffect(() => void (onHeaderRef.current = onHeader));
   useEffect(() => {
@@ -173,6 +176,7 @@ export function CoreView({
 
   return (
     <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ opacity: 0 }}>
+      {big && profile && <Person key={profile.id} person={profile} from={big} api={api} onClose={() => setBig(null)} />}
 
       <div className="pointer-events-auto absolute left-[18px] right-3 top-[max(26px,env(safe-area-inset-top))] flex items-center gap-2">
         {onHome && (
@@ -207,7 +211,12 @@ export function CoreView({
       <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
         <div className="flex max-w-full items-center gap-3">
           <div className="pointer-events-auto flex-none">
-            <Avatar url={profile?.avatar_url ?? null} name={profile?.display_name ?? ""} onPick={mine ? onAvatar : undefined} />
+            <Avatar
+              url={profile?.avatar_url ?? null}
+              name={profile?.display_name ?? ""}
+              onPick={mine ? onAvatar : undefined}
+              onOpen={profile ? (r) => setBig(r) : undefined}
+            />
           </div>
           <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
             {profile?.display_name}
@@ -408,10 +417,13 @@ function Avatar({
   url,
   name,
   onPick,
+  onOpen,
 }: {
   url: string | null;
   name: string;
   onPick?: (file: File) => Promise<string | { error: string }>;
+  // tap the picture to see it big
+  onOpen?: (at: DOMRect) => void;
 }) {
   const [shown, setShown] = useState(url);
   const [busy, setBusy] = useState(false);
@@ -438,31 +450,50 @@ function Avatar({
       {busy && <span className="absolute inset-0 animate-pulse bg-white/40" />}
     </span>
   );
-  if (!onPick) return face;
+  if (!onPick)
+    return onOpen ? (
+      <button type="button" aria-label={`See ${name}'s picture`} onClick={(e) => onOpen(e.currentTarget.getBoundingClientRect())} className="block active:scale-95">
+        {face}
+      </button>
+    ) : (
+      face
+    );
   return (
     <>
-      <button
-        type="button"
-        onClick={() => input.current?.click()}
-        aria-label={shown ? "Change your picture" : "Add a picture"}
-        className="relative"
-        disabled={busy}
-      >
-        {face}
-        {shown ? (
-          <span className="absolute -bottom-1.5 -right-1.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
-            <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-              <circle cx="12" cy="13" r="3.5" />
-            </svg>
-          </span>
-        ) : (
-          // no picture yet: a pencil, so you know to add one
-          <span className="absolute -bottom-1.5 -left-1.5 flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white text-[#1D2433]">
-            <PencilIcon size={10} />
-          </span>
+      <div className="relative">
+        {/* your picture: tap it to see it big (or to add one); the camera changes it */}
+        <button
+          type="button"
+          onClick={(e) => (shown && onOpen ? onOpen(e.currentTarget.getBoundingClientRect()) : input.current?.click())}
+          aria-label={shown && onOpen ? "See your picture" : shown ? "Change your picture" : "Add a picture"}
+          className="relative block active:scale-95"
+          disabled={busy}
+        >
+          {face}
+          {!shown && (
+            // no picture yet: a pencil, so you know to add one
+            <span className="absolute -bottom-1.5 -left-1.5 flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white text-[#1D2433]">
+              <PencilIcon size={10} />
+            </span>
+          )}
+        </button>
+        {shown && (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            aria-label="Change your picture"
+            disabled={busy}
+            className="absolute -bottom-2.5 -right-2.5 flex h-[32px] w-[32px] items-center justify-center"
+          >
+            <span className="flex h-[24px] w-[24px] items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+              <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+            </span>
+          </button>
         )}
-      </button>
+      </div>
       <input
         ref={input}
         type="file"
