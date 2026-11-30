@@ -1236,5 +1236,7 @@ return{
   resize(w,h){if(w===SIZE.w&&h===SIZE.h&&ready)return;SIZE={w,h};applyMood(true);ready=true},
   frame(dt,t){if(!ready||!built)return;acc+=Math.max(0,dt);if(acc<STEP)return;const d=Math.min(.1,acc);acc=0;frame(d,t)},
   scene(){return SCENE},
+  // the camera cutting sideways: the scene slides px across (+: to the right)
+  pan(px){off-=px},
 };
 }

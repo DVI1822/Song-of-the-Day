@@ -156,9 +156,9 @@ const PAGES: Page[] = [
     tab: "My Globe",
     title: "My Globe",
     rows: [
-      { icon: <Tab><TabIcon name="globe" /></Tab>, name: "My Globe", text: "The red tab on the left, under Chat. The Globe stays put, its songs fly off and the people on it slam down in their place, their pictures as tiles, and the tabs turn into Taste, TopTracks and Friends. Tap a picture to open their globe, and the arrow at the top to come back to yours. A number on the tab means someone added you or liked your song." },
+      { icon: <Tab><TabIcon name="globe" /></Tab>, name: "My Globe", text: "The red tab on the left, under Chat. The daily Globe swipes off to the right and your own globe swipes in from the left, its tiles the people on it, and the tabs turn into Taste, TopTracks and Friends. Tap a picture to open their globe, and the arrow at the top to come back to yours. A number on the tab means someone added you or liked your song." },
       { icon: <Tab><TabIcon name="songs" /></Tab>, name: "Taste, TopTracks, Friends", text: "The tabs on the left of My Globe. Taste is your Taste Overview and what you spin. TopTracks is the songs you saved and crowned, and your own songs by day. Friends is everyone on your globe, who added you and who you may know. Tap a tab to pull it out, scroll through it, and tap it again or swipe it left to put it away." },
-      { icon: <Tab><TabIcon name="globe" /></Tab>, name: "Daily Globe", text: "The red tab on the right of My Globe, straight across from My Globe. The faces fly off and today’s songs slam back down." },
+      { icon: <Tab><TabIcon name="globe" /></Tab>, name: "Daily Globe", text: "The red tab on the right of My Globe, straight across from My Globe. Swipes the daily Globe back in from the right." },
       { icon: <Round><RedoArrows /></Round>, name: "One redo a day", text: "Changed your mind? Open your song and tap the arrows on its cover. It gets sucked away and you pick another, once a day." },
       { icon: <Round><CalendarIcon /></Round>, name: "Your archive", text: "At midnight your song moves into your core, sorted into a playlist for each month." },
       { icon: <Half><CoreIcon on /></Half>, name: "Saved", text: "Songs you saved from friends, kept in your core." },
