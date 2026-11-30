@@ -2194,7 +2194,12 @@ sim: TileSim,
     put(te.box, "transformStyle", flat ? "flat" : "");
     put(te.box, "backfaceVisibility", flat ? "hidden" : "");
     put(te.box, "webkitBackfaceVisibility", flat ? "hidden" : "");
-    put(te.box, "opacity", flat ? (k !== s.lens ? 1 - 0.88 * lensP : 1 - s.fp).toFixed(3) : "");
+    // The song itself hides under its card while the card comes in. Once the
+    // card is let go (swiped or closed) it's solid straight away, so the card
+    // shrinks and fades onto a whole cover, not a see-through one showing the
+    // scenery and its own seams.
+    const lensOp = s.featOpen ? 1 - s.fp : 1;
+    put(te.box, "opacity", flat ? (k !== s.lens ? 1 - 0.88 * lensP : lensOp).toFixed(3) : "");
     // riding the water: up and down, and rocked a little
     const fl = sim.float(k);
     put(te.box, "transform", `rotateY(${lon.toFixed(4)}rad) rotateX(${lat.toFixed(4)}rad) translateZ(${(Rb + fl.h + lift).toFixed(2)}px) ` +
