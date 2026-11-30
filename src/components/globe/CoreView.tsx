@@ -40,6 +40,7 @@ export function CoreView({
   onAdd,
   onMessage,
   onHome,
+  onHeader,
   api,
   onBlocked,
   rootRef,
@@ -66,6 +67,7 @@ export function CoreView({
   onAdd?: () => Promise<string | null>; // for someone not on your globe yet
   onMessage?: () => void; // for someone you can message
   onHome?: () => void; // someone else's core: back to your own
+  onHeader?: (bottom: number) => void; // where the name, picture and bio end, so the globe sits clear below
   api: GlobeApi;
   onBlocked(): void;
   rootRef: Ref<HTMLDivElement>;
@@ -155,6 +157,19 @@ export function CoreView({
   const panelW = Math.max(240, w - 58);
   const panelH = Math.max(260, h - panelTop - 100);
   const pick = (t: Tab) => setTab((now) => (now === t ? null : t));
+  // tell the Globe where the header ends (it grows with a bio), so it sits below
+  const headRef = useRef<HTMLDivElement>(null);
+  const onHeaderRef = useRef(onHeader);
+  useEffect(() => void (onHeaderRef.current = onHeader));
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const tell = () => onHeaderRef.current?.(el.getBoundingClientRect().bottom);
+    tell();
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ opacity: 0 }}>
@@ -189,7 +204,7 @@ export function CoreView({
       </div>
 
       {/* who it is */}
-      <div className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
+      <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
         <div className="flex max-w-full items-center gap-2.5">
           <div className="pointer-events-auto flex-none">
             <Avatar url={profile?.avatar_url ?? null} name={profile?.display_name ?? ""} onPick={mine ? onAvatar : undefined} />
@@ -202,7 +217,7 @@ export function CoreView({
           @{profile?.username}
           {count > 0 && ` · ${count} ${count === 1 ? "person" : "people"} on ${mine ? "your" : "their"} globe`}
         </div>
-        {profile && <Bio key={profile.id} api={api} userId={profile.id} mine={mine} ink={ink} muted={muted} night={night} />}
+        {profile && <Bio key={profile.id} api={api} userId={profile.id} mine={mine} muted={muted} night={night} />}
       </div>
 
 
@@ -480,7 +495,7 @@ function PencilIcon({ size }: { size: number }) {
 
 // A short line about them under their name, up to 50 characters. On your own
 // globe it says Add bio until you write one, and you tap it to change it.
-function Bio({ api, userId, mine, ink, muted, night }: { api: GlobeApi; userId: string; mine: boolean; ink: string; muted: string; night: boolean }) {
+function Bio({ api, userId, mine, muted, night }: { api: GlobeApi; userId: string; mine: boolean; muted: string; night: boolean }) {
   const [bio, setBio] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
@@ -538,10 +553,11 @@ function Bio({ api, userId, mine, ink, muted, night }: { api: GlobeApi; userId: 
       </form>
     );
 
-  // on a little paper pill, so it reads over the globe's tiles
+  // plain lettering, black by day and white at night, so it stands out
+  const color = night ? "#FFFFFF" : "#000000";
   if (!mine)
     return (
-      <div className="mt-1 max-w-[300px] rounded-full px-3 py-1 text-[13px] leading-snug" style={{ ...glass(night), color: ink }}>
+      <div className="mt-1 max-w-[300px] text-[14px] font-medium leading-snug" style={{ color }}>
         {bio}
       </div>
     );
@@ -553,7 +569,7 @@ function Bio({ api, userId, mine, ink, muted, night }: { api: GlobeApi; userId: 
         className="pointer-events-auto mt-1 flex max-w-[300px] items-center leading-snug"
         aria-label={bio ? `Your bio: ${bio}. Edit` : "Add bio"}
       >
-        <span className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] ${bio ? "" : "font-semibold"}`} style={{ ...glass(night), color: ink }}>
+        <span className={`flex items-center gap-1.5 text-[14px] ${bio ? "font-medium" : "font-semibold"}`} style={{ color }}>
           {!bio && <PencilIcon size={12} />}
           {bio ?? "Add bio"}
         </span>
