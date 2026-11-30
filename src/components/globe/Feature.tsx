@@ -295,10 +295,13 @@ export function Feature({
     leave(`translateX(${-dir * w * 1.05}px) rotate(${-dir * 12}deg)`, 240, "cubic-bezier(.4,0,.8,.6)");
     return true;
   };
-  // dir: -1 swiped up, 1 swiped down; either way it shrinks back into its spot
+  // dir: -1 swiped up, 1 swiped down; either way it goes back into its spot.
+  // The card settles onto its song and melts away quickly; the song (solid,
+  // right under it) is what then shrinks back into the Globe as the camera
+  // pulls out, so there's only ever one cover moving, never two.
   const push = (dir: 1 | -1 = -1) => {
     if (gone.current || !onPush) return;
-    leave(`translateY(${dir * 10}px) scale(0.18)`, 380, "cubic-bezier(.5,0,.75,.4)");
+    leave(`translateY(${dir * 6}px) scale(0.94)`, 200, "cubic-bezier(.3,0,.6,1)");
     onPush();
   };
   const down = (e: React.PointerEvent) => {
