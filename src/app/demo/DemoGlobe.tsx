@@ -133,6 +133,7 @@ const NOTE_LINES = [
 ];
 const reactions = new Map<string, Reactions>();
 // Songs you saved to your core: two to start, plus whatever you save.
+const BIOS = new Map<string, string | null>();
 const SAVED: SavedSong[] = FRIENDS.filter((f) => f.post)
   .slice(3, 5)
   .map((f, j) => ({ ...f.post!, by: f, saved_at: new Date(now.getTime() - (j + 1) * 86_400_000).toISOString() }));
@@ -277,6 +278,13 @@ const demoApi: GlobeApi = {
   async saved() {
     await new Promise((r) => setTimeout(r, 200));
     return [...SAVED];
+  },
+  async bio(userId) {
+    return BIOS.get(userId) ?? (userId === ME.id ? null : "always on the hunt for a new B-side");
+  },
+  async setBio(userId, bio) {
+    BIOS.set(userId, bio.trim() || null);
+    return {};
   },
   async crowned() {
     await new Promise((r) => setTimeout(r, 200));

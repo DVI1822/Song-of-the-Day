@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { addDays, initials, streak, todayIn } from "@/lib/day";
 import type { CoreExtras, Post, Profile, SavedSong, Taste } from "@/lib/types";
-import type { GlobeApi } from "./api";
+import { BIO_MAX, type GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
 import { PeoplePane, Shelf, TastePane, TracksPane } from "./CoreTabs";
 import { Safety } from "./Safety";
@@ -40,6 +40,7 @@ export function CoreView({
   onAdd,
   onMessage,
   onHome,
+  onHeader,
   api,
   onBlocked,
   rootRef,
@@ -66,6 +67,7 @@ export function CoreView({
   onAdd?: () => Promise<string | null>; // for someone not on your globe yet
   onMessage?: () => void; // for someone you can message
   onHome?: () => void; // someone else's core: back to your own
+  onHeader?: (bottom: number) => void; // where the name, picture and bio end, so the globe sits clear below
   api: GlobeApi;
   onBlocked(): void;
   rootRef: Ref<HTMLDivElement>;
@@ -155,6 +157,19 @@ export function CoreView({
   const panelW = Math.max(240, w - 58);
   const panelH = Math.max(260, h - panelTop - 100);
   const pick = (t: Tab) => setTab((now) => (now === t ? null : t));
+  // tell the Globe where the header ends (it grows with a bio), so it sits below
+  const headRef = useRef<HTMLDivElement>(null);
+  const onHeaderRef = useRef(onHeader);
+  useEffect(() => void (onHeaderRef.current = onHeader));
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const tell = () => onHeaderRef.current?.(el.getBoundingClientRect().bottom);
+    tell();
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ opacity: 0 }}>
@@ -189,7 +204,7 @@ export function CoreView({
       </div>
 
       {/* who it is */}
-      <div className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
+      <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
         <div className="flex max-w-full items-center gap-2.5">
           <div className="pointer-events-auto flex-none">
             <Avatar url={profile?.avatar_url ?? null} name={profile?.display_name ?? ""} onPick={mine ? onAvatar : undefined} />
@@ -202,6 +217,7 @@ export function CoreView({
           @{profile?.username}
           {count > 0 && ` · ${count} ${count === 1 ? "person" : "people"} on ${mine ? "your" : "their"} globe`}
         </div>
+        {profile && <Bio key={profile.id} api={api} userId={profile.id} mine={mine} muted={muted} night={night} />}
       </div>
 
 
@@ -410,7 +426,7 @@ function Avatar({
   }
   const face = (
     <span
-      className="relative flex h-[40px] w-[40px] items-center justify-center overflow-hidden rounded-full text-[15px] font-semibold"
+      className="relative flex h-[56px] w-[56px] items-center justify-center overflow-hidden rounded-full text-[20px] font-semibold"
       style={{
         background: shown ? `center / cover no-repeat url("${shown}")` : "linear-gradient(135deg, #FFE1D6, #F6A9A0)",
         color: "#8A2A22",
@@ -432,12 +448,19 @@ function Avatar({
         disabled={busy}
       >
         {face}
-        <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
-          <svg aria-hidden width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-            <circle cx="12" cy="13" r="3.5" />
-          </svg>
-        </span>
+        {shown ? (
+          <span className="absolute -bottom-1 -right-1 flex h-[20px] w-[20px] items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+            <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+          </span>
+        ) : (
+          // no picture yet: a pencil, so you know to add one
+          <span className="absolute -bottom-0.5 -left-0.5 flex h-[20px] w-[20px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white text-[#1D2433]">
+            <PencilIcon size={10} />
+          </span>
+        )}
       </button>
       <input
         ref={input}
@@ -457,6 +480,101 @@ function Avatar({
         }}
       />
       {error && <p className="text-xs text-red-300">{error}</p>}
+    </>
+  );
+}
+
+function PencilIcon({ size }: { size: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20l4-1L19 8l-3-3L5 16z" />
+      <path d="M14 7l3 3" />
+    </svg>
+  );
+}
+
+// A short line about them under their name, up to 50 characters. On your own
+// globe it says Add bio until you write one, and you tap it to change it.
+function Bio({ api, userId, mine, muted, night }: { api: GlobeApi; userId: string; mine: boolean; muted: string; night: boolean }) {
+  const [bio, setBio] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    (api.bio?.(userId) ?? Promise.resolve(null)).then((b) => {
+      if (!on) return;
+      setBio(b);
+      setLoaded(true);
+    });
+    return () => {
+      on = false;
+    };
+  }, [api, userId]);
+  if (!loaded || (!mine && !bio)) return null;
+
+  const save = async () => {
+    if (draft === null) return;
+    const text = draft.trim().slice(0, BIO_MAX);
+    setDraft(null);
+    if (text === (bio ?? "")) return;
+    const was = bio;
+    setBio(text || null);
+    const r = await api.setBio?.(userId, text);
+    if (r?.error) {
+      setBio(was);
+      setError(r.error);
+    } else setError(null);
+  };
+
+  if (draft !== null)
+    return (
+      <form
+        className="pointer-events-auto mt-1 flex w-full max-w-[300px] items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <input
+          autoFocus
+          value={draft}
+          maxLength={BIO_MAX}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => void save()}
+          onKeyDown={(e) => e.key === "Escape" && setDraft(null)}
+          placeholder="A line about you"
+          aria-label="Your bio"
+          className="h-9 min-w-0 flex-1 rounded-full border-2 border-[#1D2433] bg-white px-3.5 text-[13.5px] text-[#1D2433] outline-none"
+        />
+        <span className="w-[34px] flex-none text-right text-[11px] tabular-nums" style={{ color: muted }}>
+          {BIO_MAX - draft.length}
+        </span>
+      </form>
+    );
+
+  // plain lettering, black by day and white at night, so it stands out
+  const color = night ? "#FFFFFF" : "#000000";
+  if (!mine)
+    return (
+      <div className="mt-1 max-w-[300px] text-[14px] font-medium leading-snug" style={{ color }}>
+        {bio}
+      </div>
+    );
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setDraft(bio ?? "")}
+        className="pointer-events-auto mt-1 flex max-w-[300px] items-center leading-snug"
+        aria-label={bio ? `Your bio: ${bio}. Edit` : "Add bio"}
+      >
+        <span className={`flex items-center gap-1.5 text-[14px] ${bio ? "font-medium" : "font-semibold"}`} style={{ color }}>
+          {!bio && <PencilIcon size={12} />}
+          {bio ?? "Add bio"}
+        </span>
+      </button>
+      {error && <p className="text-xs text-red-400">{error}</p>}
     </>
   );
 }

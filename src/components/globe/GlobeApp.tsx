@@ -241,6 +241,8 @@ function newMotion(posted: boolean) {
     bgPan: 0, // backdrop pan to apply this frame, in px
     uiDaily: 1, // the daily Globe's tabs and buttons, faded in
     uiCore: 0, // a people globe's, faded in
+    headBottom: 0, // where a people globe's header ends, px from the top
+    gy: 0, // the globe nudged down, px, to clear that header
     dk: 0,
     darkOn: false,
     haunt: false, // a Halloween look is on
@@ -1958,6 +1960,7 @@ function Globe({
             )
           }
           rootRef={(el) => void (R.current.prof = el)}
+          onHeader={(b) => void (m.current.headBottom = b)}
         />
       )}
     </div>
@@ -2240,7 +2243,12 @@ sim: TileSim,
       put(el, "pointerEvents", off ? "none" : "");
     }
   // swapping globes, the globe swipes across like the camera cut sideways
-  if (r.globeLayer) put(r.globeLayer, "translate", Math.abs(s.slide) > 0.001 ? `${(s.slide * L.w * 1.15).toFixed(1)}px 0` : "");
+  // on a globe of people the globe sits a little lower, clear of the name,
+  // picture and bio above it (tiles ride a bit above the sphere's edge)
+  const gyGoal = s.faces ? Math.max(0, Math.min(L.h * 0.12, s.headBottom + 14 - (L.cy - L.R * 1.12))) : 0;
+  s.gy = Math.abs(gyGoal - s.gy) < 0.5 ? gyGoal : s.gy + (gyGoal - s.gy) * 0.2;
+  const gx = Math.abs(s.slide) > 0.001 ? s.slide * L.w * 1.15 : 0;
+  if (r.globeLayer) put(r.globeLayer, "translate", gx || s.gy ? `${gx.toFixed(1)}px ${s.gy.toFixed(1)}px` : "");
 
   // the song card and the core fade with the camera
   // the world stays there behind a song, softly blurred
