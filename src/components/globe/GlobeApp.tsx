@@ -37,6 +37,7 @@ import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
 import { beatOf, type Beat } from "./beat";
+import { Person } from "./Person";
 import { BackIcon, coverRadius, glass, RecenterIcon, TabIcon } from "./ui";
 import { prefetchReactions } from "./Reactions";
 import { coverAt } from "@/lib/cover";
@@ -382,6 +383,9 @@ function Globe({
   const [compose, setCompose] = useState(false);
   // whose core we're in (null: yours), and their tile if they're on the globe
   const [coreFor, setCoreFor] = useState<{ who: Profile | null; k: number | null } | null>(null);
+  // a person's card, opened from their picture on a globe of people
+  const [person, setPerson] = useState<{ p: Profile; art: string; gy: number } | null>(null);
+  const [myAvatar, setMyAvatar] = useState(me.avatar_url ?? null);
   const [coreOpen, setCoreOpen] = useState(false);
   const [friendCore, setFriendCore] = useState<{ id: string; profile: Profile; posts: Post[] } | null>(null);
   const [darkOn, setDarkOn] = useState(false);
@@ -598,6 +602,26 @@ function Globe({
       setFocus(null);
       setFlipped(false);
       setFeatEnter(0);
+      setPerson(null);
+      closePanel();
+    },
+    [closePanel],
+  );
+
+  // On a globe of people: turn their picture to face you and fly in until
+  // it's as big as a card, the way a song opens. The globe stays theirs.
+  const flyFace = useCallback(
+    (k: number, p: Profile, art: string) => {
+      const s = m.current;
+      s.vel = 0;
+      s.target = aim(sim.current.pos(k), s.yaw, true);
+      s.zoomTarget = live.current.zFeat;
+      s.featFly = k;
+      s.lens = k;
+      setPerson({ p, art, gy: s.gy });
+      setFocus(null);
+      setFlipped(false);
+      setFeatEnter(0);
       closePanel();
     },
     [closePanel],
@@ -688,12 +712,12 @@ function Globe({
   const pick = useCallback(
     (k: number, wait: boolean) => {
       if (m.current.moved) return;
-      // on someone's globe, a picture opens that person's globe
+      // on a globe of people, a picture opens that person's card
       if (m.current.faces) {
-        const who = k === ME ? null : theirPeople ? theirPeople.list[k] : live.current.friends[k];
+        const who = k === ME ? (coreFor?.who ?? { ...me, avatar_url: myAvatar }) : theirPeople ? theirPeople.list[k] : live.current.friends[k];
         if (!who) return;
         sim.current.dip(k);
-        setTimeout(() => openCore(null, who), 180);
+        setTimeout(() => flyFace(k, who, faceArt(who.avatar_url ?? null, who.display_name, who.id)), 220);
         return;
       }
       if (k === ME && wait) openCompose();
@@ -705,7 +729,7 @@ function Globe({
         setTimeout(() => fly(k), 220);
       }
     },
-    [fly, openCompose, spinTo, warmCard, myPost, theirPeople, openCore],
+    [fly, flyFace, openCompose, spinTo, warmCard, myPost, theirPeople, coreFor, me, myAvatar],
   );
 
   // Swiping an open song sideways: the next song someone posted (or the one
@@ -760,7 +784,6 @@ function Globe({
     };
   }, [coreWho, api]);
   // your picture, changed from your core
-  const [myAvatar, setMyAvatar] = useState(me.avatar_url ?? null);
   const meNow = useMemo(() => ({ ...me, avatar_url: myAvatar }), [me, myAvatar]);
   const onAvatar = useCallback(
     async (file: File) => {
@@ -1384,7 +1407,7 @@ function Globe({
           // someone's globe: the people on it, its owner as your own spot
           const p = k === ME ? (coreWho ?? meNow) : coreWho ? theirPeople?.list[k] : friends[k];
           if (!p) return { k, wait: true, art: "", label: "" };
-          return { k, wait: false, art: faceArt(p.avatar_url ?? null, p.display_name, p.id), label: `${p.display_name}. Open their globe` };
+          return { k, wait: false, art: faceArt(p.avatar_url ?? null, p.display_name, p.id), label: `${p.display_name}. Open` };
         }
         if (k === ME) {
           const wait = !landed || !myPost;
@@ -1871,7 +1894,26 @@ function Globe({
         />
       </BoardTab>
 
-      {feat !== null && featPost && (
+      {feat !== null && person && (
+        <Person
+          key={person.p.id}
+          person={person.p}
+          art={person.art}
+          you={person.p.id === me.id}
+          here={(coreWho?.id ?? me.id) === person.p.id}
+          cover={L.cover}
+          left={L.cx - L.cover / 2}
+          top={L.cy - L.cover / 2 - 42 + person.gy}
+          api={api}
+          onClose={closeFeat}
+          onGlobe={() => openCore(null, person.p)}
+          rootRef={(el) => void (R.current.feat = el)}
+          backdropRef={(el) => void (R.current.featBack = el)}
+          cardRef={(el) => void (R.current.featCard = el)}
+        />
+      )}
+
+      {feat !== null && !person && featPost && (
         <Feature
           key={featPost.id}
           post={featPost}
@@ -2278,13 +2320,15 @@ sim: TileSim,
     put(r.featBack, "opacity", s.fp.toFixed(3));
   }
   if (r.featCard) put(r.featCard, "opacity", (1 - Math.pow(1 - s.fp, 3)).toFixed(3));
+  // a globe of people's own tabs and buttons fade while a person's card opens
+  const coreUi = Math.min(s.uiCore, 1 - s.fp, 1 - lensP);
   if (r.recenterCore) {
-    put(r.recenterCore, "opacity", s.uiCore.toFixed(3));
-    put(r.recenterCore, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
+    put(r.recenterCore, "opacity", coreUi.toFixed(3));
+    put(r.recenterCore, "pointerEvents", coreUi > 0.5 ? "" : "none");
   }
   if (r.prof) {
-    put(r.prof, "opacity", s.uiCore.toFixed(3));
-    put(r.prof, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
+    put(r.prof, "opacity", coreUi.toFixed(3));
+    put(r.prof, "pointerEvents", coreUi > 0.5 ? "" : "none");
   }
 
   // your song dropping into the globe
