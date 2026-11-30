@@ -1,109 +1,124 @@
 "use client";
 
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { initials } from "@/lib/day";
 import type { Profile } from "@/lib/types";
 import type { GlobeApi } from "./api";
-import { CloseIcon, coverRadius } from "./ui";
+import { CloseIcon } from "./ui";
 
-// A person, big, after the camera flies to their picture on a globe of
-// people: the same card a song opens into, with their picture where the cover
-// goes and their name and bio where the song's title goes. From here, open
-// their globe.
+// Someone's picture, big: tap the small one next to their name on their globe
+// and it grows out of that spot into a card with their name and bio. Tap
+// anywhere (or the X) and it shrinks back into place.
 export function Person({
   person,
-  art,
-  you,
-  here,
-  cover,
-  left,
-  top,
+  from,
   api,
   onClose,
-  onGlobe,
-  rootRef,
-  backdropRef,
-  cardRef,
 }: {
   person: Profile;
-  // the tile's own picture (their photo, or their initials on their colour)
-  art: string;
-  you: boolean;
-  // this is already their globe
-  here: boolean;
-  cover: number;
-  left: number;
-  top: number;
+  // where the small picture sits on screen, so the big one grows out of it
+  from: DOMRect | null;
   api: GlobeApi;
   onClose(): void;
-  onGlobe(): void;
-  rootRef: Ref<HTMLDivElement>;
-  backdropRef: Ref<HTMLDivElement>;
-  cardRef: Ref<HTMLDivElement>;
 }) {
   const [bio, setBio] = useState<string | null>(null);
   useEffect(() => {
     let on = true;
-    api.bio?.(person.id).then((b) => on && setBio(b?.trim() || null)).catch(() => {});
+    api
+      .bio?.(person.id)
+      .then((b) => on && setBio(b?.trim() || null))
+      .catch(() => {});
     return () => {
       on = false;
     };
   }, [api, person.id]);
 
-  // the card never runs off the bottom of a short screen
-  const lift = Math.max(0, Math.min(top - 12, top + 42 + cover + 14 + 150 + 24 - (typeof window === "undefined" ? 9999 : window.innerHeight)));
+  const pic = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const wash = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
 
+  // from the small picture to the big one, and the rest of the card fading up
+  const grow = (back: boolean) => {
+    const el = pic.current;
+    const anims: Animation[] = [];
+    if (el?.animate && from) {
+      const to = el.getBoundingClientRect();
+      const dx = from.left + from.width / 2 - (to.left + to.width / 2),
+        dy = from.top + from.height / 2 - (to.top + to.height / 2),
+        k = from.width / to.width;
+      const small = { transform: `translate(${dx}px, ${dy}px) scale(${k})` },
+        big = { transform: "none" };
+      anims.push(
+        el.animate(back ? [big, small] : [small, big], {
+          duration: back ? 260 : 420,
+          easing: back ? "cubic-bezier(.5,0,.75,.4)" : "cubic-bezier(.2,.8,.25,1)",
+          fill: "forwards",
+        }),
+      );
+    }
+    for (const [r, o] of [
+      [card, 1],
+      [wash, 1],
+    ] as const) {
+      const e = r.current;
+      if (e?.animate)
+        anims.push(
+          e.animate(back ? [{ opacity: o }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: o }], {
+            duration: back ? 200 : 300,
+            easing: "ease-out",
+            fill: "forwards",
+          }),
+        );
+    }
+    return anims;
+  };
+  useLayoutEffect(() => {
+    grow(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    const a = grow(true);
+    if (a.length) Promise.all(a.map((x) => x.finished)).then(onClose, onClose);
+    else onClose();
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  const size = "min(calc(100vw - 64px), 340px)";
   return (
-    <div ref={rootRef} className="fixed inset-0 z-[480]">
-      <div ref={backdropRef} className="absolute inset-0" style={{ opacity: 0 }} />
-      <button type="button" onClick={onClose} aria-label="Back to the globe" className="absolute inset-0 cursor-default touch-none" />
-      <div
-        ref={cardRef}
-        className="absolute flex flex-col gap-3.5"
-        style={{ left, top: top - lift, width: cover, opacity: 0, transformOrigin: `${cover / 2}px ${42 + cover / 2}px` }}
-      >
+    <div className="pointer-events-auto fixed inset-0 z-[540] flex items-center justify-center px-8" role="dialog" aria-label={person.display_name}>
+      <div ref={wash} className="absolute inset-0 bg-[rgba(8,14,26,0.45)]" onClick={close} />
+      <div className="relative flex flex-col items-center gap-4" style={{ width: size }} onClick={close}>
         <div
-          aria-hidden
-          className="absolute -inset-x-3.5 -bottom-4 -top-2 rounded-[30px] border border-white/50 bg-white/95"
-          style={{ boxShadow: "0 30px 80px -30px rgba(13,42,63,0.45)" }}
-        />
-        <div className="relative flex h-7 items-center justify-between">
-          <div className="min-w-0 truncate text-xs text-muted">@{person.username}</div>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2.5 flex h-11 w-11 items-center justify-center text-card-ink">
-            <CloseIcon size={20} />
-          </button>
-        </div>
-        {/* their picture, the same rounded square as their tile on the globe */}
-        <div
-          role="img"
-          aria-label={person.display_name}
-          className="relative"
+          ref={pic}
+          className="relative flex items-center justify-center overflow-hidden font-semibold"
           style={{
-            width: cover,
-            height: cover,
-            borderRadius: coverRadius(cover),
-            background: `center / cover no-repeat ${art}`,
-            boxShadow: "0 40px 90px -30px rgba(13,42,63,0.55), inset 0 0 0 2.5px #1D2433",
+            width: size,
+            height: size,
+            // the same rounded square as their tile on the globe
+            borderRadius: "26%",
+            background: person.avatar_url ? `center / cover no-repeat url("${person.avatar_url}")` : "linear-gradient(135deg, #FFE1D6, #F6A9A0)",
+            color: "#8A2A22",
+            fontSize: 110,
+            boxShadow: "0 0 0 3px #1D2433, 0 40px 90px -30px rgba(0,0,0,0.6)",
           }}
-        />
-        <div className="relative flex flex-col gap-1">
-          <div className="display line-clamp-2 break-words text-[26px] leading-tight text-card-ink">
-            {you ? `${person.display_name} (you)` : person.display_name}
-          </div>
-          {bio && <div className="text-[15px] leading-snug text-card-ink">{bio}</div>}
+        >
+          {!person.avatar_url && initials(person.display_name)}
         </div>
-        {!here && (
-          <button
-            type="button"
-            onClick={onGlobe}
-            className="relative flex h-11 items-center justify-center gap-2 self-start rounded-full border-[2.5px] border-[#1D2433] bg-accent px-5 text-[15px] font-semibold text-white active:translate-y-[1px]"
-          >
-            <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" />
-            </svg>
-            {you ? "My Globe" : `${person.display_name.split(/\s+/)[0]}'s globe`}
+        <div ref={card} className="relative w-full rounded-[26px] bg-white px-5 py-4 text-left" style={{ boxShadow: "0 0 0 2.5px #1D2433" }}>
+          <button type="button" onClick={close} aria-label="Close" className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center text-card-ink">
+            <CloseIcon size={18} />
           </button>
-        )}
+          <div className="display pr-10 text-[26px] leading-tight text-card-ink">{person.display_name}</div>
+          <div className="text-[13px] text-card-muted">@{person.username}</div>
+          {bio && <div className="mt-2 text-[16px] leading-snug text-card-ink">{bio}</div>}
+        </div>
       </div>
     </div>
   );
