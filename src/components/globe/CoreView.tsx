@@ -205,11 +205,11 @@ export function CoreView({
 
       {/* who it is */}
       <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
-        <div className="flex max-w-full items-center gap-2.5">
+        <div className="flex max-w-full flex-col items-center gap-1.5">
           <div className="pointer-events-auto flex-none">
             <Avatar url={profile?.avatar_url ?? null} name={profile?.display_name ?? ""} onPick={mine ? onAvatar : undefined} />
           </div>
-          <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
+          <div className="display max-w-full truncate text-[28px] leading-tight" style={{ color: ink }}>
             {profile?.display_name}
           </div>
         </div>
@@ -426,8 +426,9 @@ function Avatar({
   }
   const face = (
     <span
-      className="relative flex h-[56px] w-[56px] items-center justify-center overflow-hidden rounded-full text-[20px] font-semibold"
+      className="relative flex h-[84px] w-[84px] items-center justify-center overflow-hidden text-[30px] font-semibold"
       style={{
+        borderRadius: "26%", // the same rounded square as the tiles on the globe
         background: shown ? `center / cover no-repeat url("${shown}")` : "linear-gradient(135deg, #FFE1D6, #F6A9A0)",
         color: "#8A2A22",
         boxShadow: "0 0 0 2px #1D2433",
@@ -449,7 +450,7 @@ function Avatar({
       >
         {face}
         {shown ? (
-          <span className="absolute -bottom-1 -right-1 flex h-[20px] w-[20px] items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+          <span className="absolute -bottom-1.5 -right-1.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-accent text-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
             <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
               <circle cx="12" cy="13" r="3.5" />
@@ -457,7 +458,7 @@ function Avatar({
           </span>
         ) : (
           // no picture yet: a pencil, so you know to add one
-          <span className="absolute -bottom-0.5 -left-0.5 flex h-[20px] w-[20px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white text-[#1D2433]">
+          <span className="absolute -bottom-1.5 -left-1.5 flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-[#1D2433] bg-white text-[#1D2433]">
             <PencilIcon size={10} />
           </span>
         )}
