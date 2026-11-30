@@ -29,10 +29,15 @@ import type { ResolvedSong } from "@/lib/songs";
 import type { News } from "@/lib/data";
 import type { Core, CoreExtras, Friend, MayKnow, Message, Note, Post, Profile, Reactions, SavedSong, Score, Taste } from "@/lib/types";
 
+export const BIO_MAX = 50;
+
 // Everything the Globe asks the server for. The demo swaps in fakes.
 export type GlobeApi = {
   previewSong(url: string): Promise<{ song?: ResolvedSong; error?: string }>;
   setAvatar?(userId: string, photo: Blob): Promise<{ url?: string; error?: string }>;
+  // the short bio under someone's name on their globe, and setting your own
+  bio?(userId: string): Promise<string | null>;
+  setBio?(userId: string, bio: string): Promise<{ error?: string }>;
   uploadPhoto(userId: string, photo: Blob): Promise<{ url?: string; error?: string }>;
   createPost(input: NewPost): Promise<{ post?: Post; error?: string }>;
   deleteTodayPost(postId: string): Promise<{ error?: string } | undefined>;
@@ -255,6 +260,15 @@ export const serverApi: GlobeApi = {
   async savePush(sub) {
     const { error } = await createClient().rpc("save_push", { sub_endpoint: sub.endpoint, sub_p256dh: sub.p256dh, sub_auth: sub.auth });
     if (error) throw new Error(error.message);
+  },
+  async bio(userId) {
+    const { data, error } = await createClient().from("profiles").select("bio").eq("id", userId).maybeSingle<{ bio: string | null }>();
+    return error ? null : (data?.bio ?? null);
+  },
+  async setBio(userId, bio) {
+    const text = bio.trim().slice(0, BIO_MAX);
+    const { error } = await createClient().from("profiles").update({ bio: text || null }).eq("id", userId);
+    return error ? { error: "Couldn't save your bio. Try again." } : {};
   },
   // Your picture lives in its own folder beside your one-day photos, so the
   // daily sweep (data.ts) leaves it be; the one before it is removed.
