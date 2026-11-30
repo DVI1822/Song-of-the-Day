@@ -171,7 +171,8 @@ export type Motion = ReturnType<typeof newMotion>;
 // looking down on the globe's north pole, where the core's rings are circles
 const CORE_PITCH = Math.PI / 2;
 // the swipe between the daily Globe and a core, in seconds
-const SWIPE = 0.9;
+const SWAP_OUT = 0.4, // the old tiles flying off
+  SWAP_IN = 0.6; // the new ones slamming down
 // a person's tile: their picture, or their initials on a colour of their own
 const FACE_HUES = ["#FF5E57", "#5FAF6B", "#5B8DEF", "#F2B632", "#B77DE8", "#2FB5A8", "#EF7FB0", "#E8894A"];
 function faceArt(url: string | null, name: string, id: string) {
@@ -183,9 +184,8 @@ function faceArt(url: string | null, name: string, id: string) {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='${bg}'/><text x='50' y='64' font-family='system-ui,sans-serif' font-size='42' font-weight='700' fill='white' text-anchor='middle'>${ini.replace(/[<>&'"]/g, "")}</text></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
-// Swap the globe for another without moving it: its tiles flip over edge on,
-// in a wave, mid turns them into the next globe's while they're edge on, and
-// they flip back showing it. inCore: which tabs and buttons go with it.
+// Swap the globe for another without moving it: its tiles fly off, mid turns
+// them into the next globe's while they're gone, and those slam down. inCore: which tabs and buttons go with it.
 function swap(s: { slideP: number; swapMid: null | (() => void); inCore: boolean }, inCore: boolean, mid: () => void) {
   s.swapMid = mid;
   s.slideP = 0;
@@ -219,12 +219,13 @@ function newMotion(posted: boolean) {
     rollHold: 0,
     pendingCore: false,
     coreOn: false,
-    // a globe of people: the same globe, its tiles flipped over to faces
+    // a globe of people: the same globe, its tiles turned into faces
     faces: false, // the tiles show the people, not their songs
     globeOf: null as string | null, // whose globe that is (null: yours)
     inCore: false, // headed for (or on) a globe of people: its tabs, not the daily ones
-    slideP: 1, // how far through this half of the flip, 0 to 1
-    swapMid: null as null | (() => void), // what happens once the tiles are edge on
+    slideP: 1, // how far through this half of the swap, 0 to 1
+    swapMid: null as null | (() => void), // what happens once the old tiles have flown off
+    swapLanded: new Set<number>(), // the new tiles that have slammed down so far
     uiDaily: 1, // the daily Globe's tabs and buttons, faded in
     uiCore: 0, // a people globe's, faded in
     dk: 0,
@@ -608,7 +609,7 @@ function Globe({
       s.featFly = null;
       setFocus(null);
       closePanel();
-      // someone else's globe: who's on it, before the tiles flip
+      // someone else's globe: who's on it, before the tiles go
       const people = who ? ((await api.coreExtras?.(who.id))?.following ?? []) : null;
       if (s.swapMid) return;
       swap(s, true, () => {
@@ -623,7 +624,7 @@ function Globe({
     [closePanel, friends, me.id, api],
   );
 
-  // and back: the faces flip back over to songs
+  // and back: the faces fly off and the songs slam back down
   const closeCore = useCallback(() => {
     const s = m.current;
     if (!s.faces || s.swapMid) return;
@@ -888,8 +889,8 @@ function Globe({
         setDarkOn(s.darkOn);
       }
       if (s.slideP < 1) {
-        // the tiles flip edge on, turn into the other globe's, and flip back
-        s.slideP = Math.min(1, s.slideP + dt / (SWIPE / 2));
+        // the tiles fly off, turn into the other globe's, and slam back down
+        s.slideP = Math.min(1, s.slideP + dt / (s.swapMid ? SWAP_OUT : SWAP_IN));
         if (s.slideP >= 1 && s.swapMid) {
           const mid = s.swapMid;
           s.swapMid = null;
@@ -897,8 +898,8 @@ function Globe({
           s.slideP = 0;
         }
       }
-      // the tabs and buttons: the old ones fade as the tiles flip away, the
-      // new ones come in as they flip back
+      // the tabs and buttons: the old ones fade as the tiles fly off, the
+      // new ones come in as they land
       const uiK = Math.min(1, dt * 9);
       s.uiDaily += ((!s.inCore && !s.faces ? 1 : 0) - s.uiDaily) * uiK;
       s.uiCore += ((s.inCore && s.faces ? 1 : 0) - s.uiCore) * uiK;
@@ -1696,7 +1697,7 @@ function Globe({
         ))}
       </div>
 
-      {/* My Globe: a red tab under Chat; the Globe's tiles flip over to the people on it */}
+      {/* My Globe: a red tab under Chat; the songs fly off and the people on it slam down */}
       <button
         ref={(el) => void (R.current.chrome[10] = el)}
         type="button"
@@ -2052,16 +2053,29 @@ sim: TileSim,
     put(te.box, "opacity", flat ? (k !== s.lens ? 1 - 0.88 * lensP : 1 - s.fp).toFixed(3) : "");
     // riding the water: up and down, and rocked a little
     const fl = sim.float(k);
-    // swapping globes: each tile flips over edge on, a little after the last
-    let flip = 0;
-    if (s.slideP < 1) {
+    // swapping globes: the old tiles fly off, faster and faster, a few at a
+    // time; the new ones slam down from up high and splash where they land
+    if (s.slideP < 1 || s.swapLanded.size) {
       const delay = (((k * 2654435761) >>> 0) % 1000) / 1000;
-      const a = clamp01((s.slideP - delay * 0.4) / 0.6);
-      const e = a * a * (3 - 2 * a);
-      flip = (s.swapMid ? e : 1 - e) * (Math.PI / 2);
+      const a = s.slideP < 1 ? clamp01((s.slideP - delay * 0.35) / 0.65) : 1;
+      const H = Math.min(DROP_HEIGHT, PERSPECTIVE * 0.58 - Rb) * (s.swapMid ? 0.8 : 0.45);
+      if (s.swapMid) {
+        lift += a * a * H;
+        put(te.box, "opacity", (1 - a * a * a).toFixed(3));
+      } else {
+        lift += (1 - a * a) * H;
+        put(te.box, "opacity", a >= 1 ? "" : clamp01(a * 6).toFixed(3));
+        if (a >= 1 && !s.swapLanded.has(k)) {
+          s.swapLanded.add(k);
+          fl.hv -= 240;
+          fl.av += (Math.random() - 0.5) * 2;
+          fl.bv += (Math.random() - 0.5) * 2;
+        }
+      }
+      if (s.slideP >= 1 && !s.swapMid) s.swapLanded.clear();
     }
     put(te.box, "transform", `rotateY(${lon.toFixed(4)}rad) rotateX(${lat.toFixed(4)}rad) translateZ(${(Rb + fl.h + lift).toFixed(2)}px) ` +
-      `rotateX(${fl.a.toFixed(4)}rad) rotateY(${(fl.b + flip).toFixed(4)}rad) scale(${(grow * (s.size.get(k) ?? 1)).toFixed(3)})`);
+      `rotateX(${fl.a.toFixed(4)}rad) rotateY(${fl.b.toFixed(4)}rad) scale(${(grow * (s.size.get(k) ?? 1)).toFixed(3)})`);
     // well round the far side, the cover's facets are all turned away (only
     // its faint back shows): hide them outright, so the phone stops moving
     // and compositing nine layers it was never going to show
