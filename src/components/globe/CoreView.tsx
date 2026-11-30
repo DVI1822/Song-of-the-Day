@@ -401,7 +401,13 @@ function Avatar({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  if (url && url !== shown && !busy) setShown(url);
+  // follow the picture we're given, including none: moving from your globe to
+  // someone with no picture must not leave yours showing
+  const [was, setWas] = useState(url);
+  if (url !== was && !busy) {
+    setWas(url);
+    setShown(url);
+  }
   const face = (
     <span
       className="relative flex h-[40px] w-[40px] items-center justify-center overflow-hidden rounded-full text-[15px] font-semibold"
