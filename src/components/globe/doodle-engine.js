@@ -1234,7 +1234,6 @@ const roadAt=(e,p)=>stripXY(e.x0+e.v*p*e.dur,-e.lane);
 function wheel(c,x,y,r,spin){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#3b3a40';c.fill();inkStroke(c,1.1);c.beginPath();c.arc(x,y,r*.42,0,7);c.fillStyle='#d9d3e3';c.fill();inkStroke(c,.8);
   if(spin!=null){c.beginPath();c.moveTo(x+Math.cos(spin)*r*.42,y+Math.sin(spin)*r*.42);c.lineTo(x+Math.cos(spin)*r*.85,y+Math.sin(spin)*r*.85);c.strokeStyle='#8a8494';c.lineWidth=1;c.stroke()}}
 function glowDot(c,x,y,col,r,on){if(!on)return;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
-const LEAFC={fall:['#c8553d','#e9b949','#d9773a','#b5576b','#c98b3c'],summer:['#7f9468','#9fb38a','#6b8f73'],spring:['#9fb38a','#b5c98a','#7f9468']};
 Object.assign(EVDEF,{
   helicopter:{name:'Helicopter',layer:'sky',dur:17,w:m=>severe(m.kind)||m.kind==='fog'?0:1.3,
     init(e){e.s=rs();e.y=GYc-rr(560,660);e.night=isDark(M);e.layer=e.night?'top':'sky';e.col=['#c8553d','#3b3f6e','#e9b949'][Math.floor(rr(0,3))]},
@@ -1358,12 +1357,6 @@ Object.assign(EVDEF,{
       c.beginPath();c.moveTo(-12,-3);c.quadraticCurveTo(-10,2,0,2);c.quadraticCurveTo(10,2,11,-4);c.quadraticCurveTo(6,-11,-4,-9);c.lineTo(-14,-10);c.closePath();c.fillStyle=big?'#a8876a':'#f6d77a';c.fill();inkStroke(c,1.2);
       c.beginPath();c.arc(8,-12,5,0,7);c.fillStyle=big?'#6f8f5a':'#f6d77a';c.fill();inkStroke(c,1.1);c.beginPath();c.moveTo(12,-12);c.lineTo(17,-10.5);c.lineTo(12,-9.5);c.closePath();c.fillStyle='#e39a3b';c.fill();inkStroke(c,.8);
       c.beginPath();c.arc(9,-13,1,0,7);c.fillStyle=INKC;c.fill();if(big){c.beginPath();c.moveTo(-6,-6);c.quadraticCurveTo(0,-3,5,-6);inkStroke(c,.9)}c.restore()}}},
-  leaves:{name:'Falling leaves',layer:'top',dur:13,w:m=>isDay(m)&&!isRain(m.kind)&&!isSnow(m.kind)?({fall:2.4,summer:.5,spring:.4}[evSeason()]||0):0,
-    init(e){e.s=rs();const cols=LEAFC[evSeason()]||LEAFC.fall;e.l=[];for(let i=0;i<24;i++)e.l.push({y:rr(GYc-700,GYc-120),d:rr(0,.45),sp:rr(.8,1.2),ph:rr(0,6),r:rr(.8,1.2),col:cols[Math.floor(rr(0,cols.length))]})},
-    draw(c,e,p,t){for(const l of e.l){const q=(p-l.d)/(1-l.d)*l.sp;if(q<0||q>1)continue;const x=across(e.s,q,60)+Math.sin(t*2+l.ph)*24,y=l.y+q*220+Math.sin(t*3+l.ph)*16;
-      c.save();c.translate(x,y);c.rotate(t*2.5*e.s+l.ph);c.scale(l.r*1.7,l.r*Math.cos(t*3+l.ph)*1.7);c.beginPath();c.moveTo(-9,0);c.quadraticCurveTo(0,-7,9,0);c.quadraticCurveTo(0,7,-9,0);c.closePath();c.fillStyle=l.col;c.fill();inkStroke(c,1);
-      c.beginPath();c.moveTo(-11,0);c.lineTo(7,0);inkStroke(c,.7);c.restore()}
-      c.globalAlpha=envl(p,4)*.5;for(let i=0;i<3;i++){const gx=across(e.s,Math.min(1,p*1.1+i*.05),100),gy=GYc-520+i*110;c.beginPath();c.moveTo(gx-e.s*70,gy);c.quadraticCurveTo(gx-e.s*20,gy-14,gx+e.s*10,gy-4);c.arc(gx+e.s*10,gy-12,8,Math.PI/2,Math.PI*(e.s>0?2:-1),e.s<0);inkStroke(c,1.2)}c.globalAlpha=1}},
   owl:{name:'Owl',layer:'top',dur:10,w:m=>isDark(m)&&!severe(m.kind)?1.5:0,
     init(e){e.s=rs();e.y=GYc-rr(520,620)},
     draw(c,e,p,t){const s=e.s,x=across(s,p,80),y=e.y+Math.sin(p*Math.PI*2)*40,fl=(p*10)%2<.7?Math.sin(t*9):.3;c.save();c.translate(x,y);c.scale(1.3,1.3);
@@ -1401,7 +1394,7 @@ const SETS={
   farm:['cropDuster','train','balloon','geese','crows','fireflies','shootingStar','ufo'],
   suburbs:['iceCream','kites','plane','partyBalloons','paperPlane','snowplow','fireworks','ufo'],
   desert:['tumbleweed','dustDevil','train','vultures','roadrunner','balloon','shootingStar','ufo'],
-  woods:['fishJump','ducks','deer','leaves','eagle','owl','fireflies','ufo'],
+  woods:['fishJump','ducks','deer','bear','eagle','owl','fireflies','ufo'],
 };
 for(const d of Object.values(EVDEF))d.scenes=[];for(const[s,ks]of Object.entries(SETS))for(const k of ks)EVDEF[k].scenes.push(s);
 const BUILDERS={city:[buildCity,buildFront,buildBack],mountain:[buildMountainMain,buildMountainFront,buildMountainBack],
@@ -1435,7 +1428,7 @@ return{
   scene(){return SCENE},
   // previews: play one moment now / the moments this scene can have
   play(k){const d=EVDEF[k];if(!d||!(d.w(M)>0))return false;EVS=[];startEvent(k);nextEv=clock+evDur(EVS[0])+rr(35,80);return true},
-  moments(){return SETS[SCENE]||[]},
+  moments(){return(SETS[SCENE]||[]).map(k=>({k,name:EVDEF[k].name}))},
   // the camera cutting sideways: the scene slides px across (+: to the right)
   pan(px){off-=px},
 };
