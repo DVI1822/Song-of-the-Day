@@ -2044,6 +2044,7 @@ function Globe({
           api={api}
           me={me}
           friends={friends}
+          mySongs={mySongs}
           open={boardOn}
           tick={rankTick}
           onCore={(p) => {
