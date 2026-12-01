@@ -249,8 +249,8 @@ const demoApi: GlobeApi = {
   },
   async matchContacts(emails, phones) {
     await new Promise((r) => setTimeout(r, 400));
-    // pretend the first two contacts are already here
-    return { matches: [...emails, ...phones].slice(0, 2).map((key, j) => ({ ...profile(100 + j, POOL[j]), keys: [key], following: false })) };
+    // pretend a few contacts are already here: one who added you, two you may know
+    return { matches: [...emails, ...phones].slice(0, 3).map((key, j) => ({ ...profile(100 + [1, 4, 9][j], POOL[[1, 4, 9][j]]), keys: [key], following: false })) };
   },
   async findMe() {
     return { phoneHint: null, findable: true };

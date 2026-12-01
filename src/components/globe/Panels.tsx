@@ -6,7 +6,8 @@ import { formatDay, formatTime, todayIn } from "@/lib/day";
 import type { Activity, AddedMe, Friend, MayKnow, Post, Profile } from "@/lib/types";
 import type { GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
-import { FromContacts } from "./Contacts";
+import { ConnectContacts, FindMeNudge, InviteContacts, fromContacts, useContacts, type ContactsState } from "./Contacts";
+import { Tabs } from "./CoreTabs";
 import { InviteButton } from "./Invite";
 import { SignalCore } from "./SignalCore";
 import { SongPlayer, usePreview } from "./Preview";
@@ -503,7 +504,11 @@ function AddToGlobe({
   const onGlobe = new Set(friends.map((f) => f.id));
   const asked = new Map(addedMe.map((p) => [p.id, p]));
   const shared = new Map(known.map((p) => [p.id, p.mutuals]));
-  const mayKnow = known.filter((p) => !onGlobe.has(p.id) && !asked.has(p.id)).slice(0, 5);
+  const contacts = useContacts(api);
+  // everyone from your contacts, then a few friends of friends
+  const suggestions = peopleYouMayKnow(known, contacts, onGlobe, asked);
+  const fromC = suggestions.filter((x) => contacts.matches.has(x.p.id)).length;
+  const mayKnow = suggestions.slice(0, Math.max(5, fromC + 3));
   const results = found?.filter((p) => !p.following && !onGlobe.has(p.id));
 
   const add = async (p: Profile) => {
@@ -527,7 +532,7 @@ function AddToGlobe({
     />
   );
 
-  const suggest = !searching && (addedMe.length > 0 || mayKnow.length > 0);
+  const suggest = !searching && (addedMe.length > 0 || mayKnow.length > 0 || contacts.connected);
 
   return (
     <>
@@ -561,7 +566,10 @@ function AddToGlobe({
             {error && <p className="px-3 pt-2 text-xs text-accent-deep">{error}</p>}
             {searching && (
               <div className="pt-1.5">
-                {results?.map((p) => row(p, asked.has(p.id) ? `@${p.username} · added you` : `@${p.username}`))}
+                {results?.map((p) => {
+                  const c = contacts.matches.get(p.id);
+                  return row(p, c ? fromContacts(c.savedAs) : asked.has(p.id) ? `@${p.username} · added you` : `@${p.username}`);
+                })}
                 {results && !results.length && (
                   <div className="px-2.5 py-[18px] text-[13px] text-muted">
                     {found?.length ? "They're already on your globe" : "No one by that name yet"}
@@ -569,14 +577,7 @@ function AddToGlobe({
                 )}
               </div>
             )}
-            <FromContacts
-              api={api}
-              username={me.username}
-              firstName={me.display_name.split(" ")[0]}
-              friends={friends}
-              row={row}
-              className={searching ? "hidden" : ""}
-            />
+            {!searching && <ConnectContacts c={contacts} className="mt-2.5" />}
           </>
         )}
       </div>
@@ -600,15 +601,20 @@ function AddToGlobe({
               {addedMe.length > 0 && (
                 <>
                   <Kicker>Added you · {addedMe.length}</Kicker>
-                  {addedMe.map((p) => row(p, `@${p.username}`))}
+                  {addedMe.map((p) => {
+                    const c = contacts.matches.get(p.id);
+                    return row(p, c ? fromContacts(c.savedAs) : `@${p.username}`);
+                  })}
                 </>
               )}
               {mayKnow.length > 0 && (
                 <>
                   {addedMe.length > 0 && <Kicker>You may know</Kicker>}
-                  {mayKnow.map((p) => row(p, mutualText(p.mutuals.length)))}
+                  {mayKnow.map(({ p, line }) => row(p, line))}
                 </>
               )}
+              <FindMeNudge api={api} c={contacts} />
+              <InviteContacts c={contacts} username={me.username} firstName={me.display_name.split(" ")[0]} />
             </div>
           )}
         </div>
@@ -930,14 +936,13 @@ function PersonRow({
 }
 
 // ---------------------------------------------------------------------------
-// Friends: in My Core's People tab (your own core), the people on your globe
-// and finding more. On top, a
-// search by username. Then likes and notes on your song, "Added you" (people
-// who want to be your friend), who's posted today (folds up), "You may know"
-// (people who know someone on your globe, most shared friends first; tap a
-// name to see who you share), friends from your contacts (Contacts.tsx; the
-// Invite button beside the header shares your link everywhere), and
-// whose songs you've hidden. Searching swaps all of that for the results.
+// Friends: in My Globe's Friends tab (your own globe), two sub-tabs.
+//   Friends: likes and notes on your song, then everyone on your globe (who has
+//     posted today and who hasn't), and anyone whose songs you've hidden.
+//   Add: a search by name or username, Connect contacts, then People you may
+//     know: who added you, people from your contacts (marked as such, with the
+//     name you saved them under), and friends of friends. Below that, the
+//     contacts who aren't here yet, to invite.
 // ---------------------------------------------------------------------------
 
 export function FriendsTab({
@@ -967,13 +972,15 @@ export function FriendsTab({
   onAddBack(p: AddedMe): Promise<string | null>;
   onFollowed(f: Friend): void;
   onCore(p: Profile): void;
-  inline?: boolean; // inside My Core's People tab, which scrolls itself
+  inline?: boolean; // inside My Globe's tab, which scrolls itself
 }) {
+  const [sub, setSub] = useState<"friends" | "add">("friends");
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
   const [known, setKnown] = useState<MayKnow[] | null>(api.mayKnow ? null : []);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const contacts = useContacts(api);
   const isNew = (at: string) => Date.parse(at) > seenBefore;
   const searching = Boolean(q.trim());
 
@@ -1001,8 +1008,7 @@ export function FriendsTab({
   const hidden = friends.filter((f) => f.hidden).sort((a, b) => a.display_name.localeCompare(b.display_name));
   const asked = new Map(addedMe.map((p) => [p.id, p]));
   const shared = new Map((known ?? []).map((p) => [p.id, p.mutuals]));
-  // people who added you are listed above, so "You may know" skips them
-  const mayKnow = (known ?? []).filter((p) => !onGlobe.has(p.id) && !asked.has(p.id));
+  const suggestions = peopleYouMayKnow(known ?? [], contacts, onGlobe, asked);
   const results = found?.filter((p) => !p.following && !onGlobe.has(p.id));
 
   const add = async (p: Profile) => {
@@ -1021,11 +1027,11 @@ export function FriendsTab({
     else setError(r.error ?? "Couldn't add them. Try again.");
   };
 
-  const row = (p: Profile, sub: string) => (
+  const row = (p: Profile, line: string) => (
     <PersonRow
       key={p.id}
       p={p}
-      sub={sub}
+      sub={line}
       mutuals={shared.get(p.id)}
       dot={asked.has(p.id) && isNew(asked.get(p.id)!.added_at)}
       addLabel={asked.has(p.id) ? "Add back" : "Add"}
@@ -1038,91 +1044,134 @@ export function FriendsTab({
     const n = shared.get(id)?.length ?? 0;
     return n ? `${first} · ${mutualText(n)}` : first;
   };
+  const addedLine = (p: AddedMe) => {
+    const c = contacts.matches.get(p.id);
+    if (c) return fromContacts(c.savedAs);
+    // the header already says they added you, so the line says who you share
+    const n = shared.get(p.id)?.length ?? 0;
+    return n ? mutualText(n) : `added you ${formatDay(p.added_at.slice(0, 10))}`;
+  };
+  const freshAdds = addedMe.filter((p) => isNew(p.added_at)).length;
 
   return (
     <>
       <div className={inline ? "pb-2.5" : "px-3.5 pb-2.5 pt-1"}>
-        {inline && (
-          <div className="flex items-center justify-between pb-2.5">
-            <span className="text-xs text-muted">Find friends, or send your link</span>
-            <InviteButton username={me.username} />
-          </div>
-        )}
-        <label className="flex h-[46px] items-center gap-2 rounded-[23px] border border-card-ink/12 bg-card-ink/[0.04] px-3.5">
-          <SearchIcon />
-          <span className="text-[15px] text-muted">@</span>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="username"
-            aria-label="Search by username"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted/70"
-          />
-        </label>
-        {error && <p className="px-2 pt-2 text-xs text-accent-deep">{error}</p>}
+        <Tabs<"friends" | "add">
+          tabs={[
+            ["friends", `Friends · ${friends.length}`],
+            ["add", freshAdds ? `Add · ${freshAdds} new` : "Add"],
+          ]}
+          on={sub}
+          set={setSub}
+        />
       </div>
-      <div className={inline ? "-mx-2" : "flex-1 overflow-y-auto px-2.5 pb-4"}>
-        {searching ? (
-          <>
-            {results?.map((p) =>
-              row(p, withMutuals(asked.has(p.id) ? `@${p.username} · added you` : `@${p.username}`, p.id)),
-            )}
-            {results && !results.length && (
-              <div className="px-2.5 py-[18px] text-[13px] text-muted">
-                {found?.length ? "They're already on your globe" : "No one by that name yet"}
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            {activity.length > 0 && <OnYourSong activity={activity} isNew={isNew} onMine={onMine} />}
-            {addedMe.length > 0 && (
-              <div className="pb-2.5">
-                <Kicker>Added you · {addedMe.length}</Kicker>
-                {addedMe.map((p) => {
-                  // the header already says they added you, so the line says who you share
-                  const n = shared.get(p.id)?.length ?? 0;
-                  return row(p, n ? mutualText(n) : `added you ${formatDay(p.added_at.slice(0, 10))}`);
-                })}
-              </div>
-            )}
-            {friends.length ? (
-              <GlobeList friends={friends} seenBefore={seenBefore} onOpen={onOpen} onCore={onCore} />
-            ) : (
-              <div className="px-2 pb-2 pt-1 text-[13px] text-muted">No one on your globe yet. Search above, or tap Invite to send your link.</div>
-            )}
-            <div className="pb-2.5">
-              <Kicker>You may know{mayKnow.length ? ` · ${mayKnow.length}` : ""}</Kicker>
-              {known === null ? (
-                <div className="px-2 py-3 text-[13px] text-muted">Looking…</div>
-              ) : mayKnow.length ? (
-                mayKnow.map((p) => row(p, mutualText(p.mutuals.length)))
-              ) : (
-                <div className="px-2 pb-2 pt-1 text-[13px] leading-snug text-muted">
-                  {friends.length
-                    ? "No one yet. When your friends add people, they'll show up here."
-                    : "Add a friend, and the people they know show up here."}
-                </div>
-              )}
+
+      {sub === "friends" ? (
+        <div className={inline ? "-mx-2" : "flex-1 overflow-y-auto px-2.5 pb-4"}>
+          {activity.length > 0 && <OnYourSong activity={activity} isNew={isNew} onMine={onMine} />}
+          {friends.length ? (
+            <GlobeList friends={friends} seenBefore={seenBefore} onOpen={onOpen} onCore={onCore} />
+          ) : (
+            <div className="px-2 pb-2 pt-1 text-[13px] leading-snug text-muted">
+              No one on your globe yet.{" "}
+              <button type="button" onClick={() => setSub("add")} className="font-semibold text-accent-deep">
+                Add friends
+              </button>
             </div>
-            <div className="-mx-2.5 pb-2">
-              <FromContacts
-                api={api}
-                username={me.username}
-                firstName={me.display_name.split(" ")[0]}
-                friends={friends}
-                row={row}
+          )}
+          {hidden.length > 0 && <Hidden people={hidden} onShow={onShow} onCore={onCore} />}
+        </div>
+      ) : (
+        <>
+          <div className={inline ? "pb-2.5" : "px-3.5 pb-2.5"}>
+            <div className="flex items-center justify-between pb-2.5">
+              <span className="text-xs text-muted">Find friends, or send your link</span>
+              <InviteButton username={me.username} />
+            </div>
+            <label className="flex h-[46px] items-center gap-2 rounded-[23px] border border-card-ink/12 bg-card-ink/[0.04] px-3.5">
+              <SearchIcon />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Name or @username"
+                aria-label="Look people up by name or username"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted/70"
               />
-            </div>
-            {hidden.length > 0 && <Hidden people={hidden} onShow={onShow} onCore={onCore} />}
-          </>
-        )}
-      </div>
+            </label>
+            {error && <p className="px-2 pt-2 text-xs text-accent-deep">{error}</p>}
+          </div>
+          <div className={inline ? "-mx-2" : "flex-1 overflow-y-auto px-2.5 pb-4"}>
+            {searching ? (
+              <>
+                {results?.map((p) => {
+                  const c = contacts.matches.get(p.id);
+                  return row(p, c ? fromContacts(c.savedAs) : withMutuals(asked.has(p.id) ? `@${p.username} · added you` : `@${p.username}`, p.id));
+                })}
+                {results && !results.length && (
+                  <div className="px-2.5 py-[18px] text-[13px] text-muted">
+                    {found?.length ? "They're already on your globe" : "No one by that name yet"}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <ConnectContacts c={contacts} className="mb-1" />
+                {addedMe.length > 0 && (
+                  <div className="pb-1">
+                    <Kicker>Added you · {addedMe.length}</Kicker>
+                    {addedMe.map((p) => row(p, addedLine(p)))}
+                  </div>
+                )}
+                <div className="pb-2.5">
+                  <Kicker>People you may know{suggestions.length ? ` · ${suggestions.length}` : ""}</Kicker>
+                  {known === null ? (
+                    <div className="px-2 py-3 text-[13px] text-muted">Looking…</div>
+                  ) : suggestions.length ? (
+                    suggestions.map(({ p, line }) => row(p, line))
+                  ) : (
+                    <div className="px-2 pb-2 pt-1 text-[13px] leading-snug text-muted">
+                      {contacts.connected
+                        ? "No one new yet. Invite a few friends below."
+                        : friends.length
+                          ? "No one yet. When your friends add people, they'll show up here."
+                          : "Add a friend, and the people they know show up here."}
+                    </div>
+                  )}
+                </div>
+                <FindMeNudge api={api} c={contacts} />
+                <InviteContacts c={contacts} username={me.username} firstName={me.display_name.split(" ")[0]} />
+              </>
+            )}
+          </div>
+        </>
+      )}
     </>
   );
+}
+
+// People you may know: first anyone from your contacts (marked so, with the
+// name you saved them under), then friends of friends, most shared first.
+// Nobody already on your globe, and nobody who added you (they're listed
+// above with Add back).
+function peopleYouMayKnow(known: MayKnow[], c: ContactsState, onGlobe: Set<string>, asked: Map<string, AddedMe>) {
+  const out: { p: Profile; line: string }[] = [];
+  const seen = new Set<string>();
+  const skip = (id: string) => onGlobe.has(id) || asked.has(id) || seen.has(id);
+  const fromC = [...c.matches.values()].sort((a, b) => a.p.display_name.localeCompare(b.p.display_name));
+  for (const { p, savedAs } of fromC) {
+    if (skip(p.id)) continue;
+    seen.add(p.id);
+    out.push({ p, line: fromContacts(savedAs) });
+  }
+  for (const p of known) {
+    if (skip(p.id)) continue;
+    seen.add(p.id);
+    out.push({ p, line: mutualText(p.mutuals.length) });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

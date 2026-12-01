@@ -7,7 +7,6 @@ import type { ContactMatch, FindMe } from "@/app/actions";
 import { emailKey, fingerprint, phoneKey } from "@/lib/contactKey";
 import { initials } from "@/lib/day";
 import { inviteUrl } from "@/lib/invite";
-import type { Friend, Profile } from "@/lib/types";
 import type { GlobeApi } from "./api";
 
 // Find friends from your contacts. In the iPhone app (a build with the
@@ -104,189 +103,188 @@ async function match(api: GlobeApi, raw: Person[]): Promise<Found> {
 
 const inviteMessage = (link: string) => `Come put your top track on my globe: ${link}`;
 
-export function FromContacts({
-  api,
-  username,
-  firstName,
-  friends,
-  row,
-  className = "",
-}: {
-  api: GlobeApi;
-  username: string;
-  firstName: string;
-  friends: Friend[];
-  row(p: Profile, sub: string): React.ReactNode; // the same person row as the rest of the tab
-  className?: string;
-}) {
-  const from = useSource();
-  const [found, setFound] = useState<Found | null>(kept);
-  const [state, setState] = useState<"idle" | "busy" | "off" | "error">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [more, setMore] = useState(8);
-  const [findMe, setFindMe] = useState<FindMe | null>(null);
+// ---- one shared state, so connecting in one tab fills every list ------------
 
-  const run = async (read: () => Promise<Person[]>) => {
-    setState("busy");
-    setError(null);
-    try {
-      const people = await read();
-      if (!people.length) {
-        setState("idle");
-        return;
-      }
-      const f = await match(api, people);
-      kept = f;
-      setFound(f);
-      setState("idle");
-    } catch (e) {
-      setError(e instanceof Error && e.message.length < 60 ? e.message : "Couldn't check your contacts. Try again.");
-      setState("error");
-    }
-  };
+type State = { found: Found | null; status: "idle" | "busy" | "off" | "error"; error: string | null };
+let state: State = { found: kept, status: "idle", error: null };
+const heard = new Set<() => void>();
+const setState = (next: Partial<State>) => {
+  state = { ...state, ...next };
+  heard.forEach((f) => f());
+};
+const store = {
+  subscribe: (f: () => void) => (heard.add(f), () => void heard.delete(f)),
+  get: () => state,
+};
+let checked = false;
+
+async function run(api: GlobeApi, read: () => Promise<Person[]>) {
+  if (state.status === "busy") return;
+  setState({ status: "busy", error: null });
+  try {
+    const people = await read();
+    if (!people.length) return setState({ status: "idle" });
+    const f = await match(api, people);
+    kept = f;
+    setState({ found: f, status: "idle" });
+  } catch (e) {
+    setState({
+      status: "error",
+      error: e instanceof Error && e.message.length < 60 ? e.message : "Couldn't check your contacts. Try again.",
+    });
+  }
+}
+
+export type ContactsState = {
+  from: Source; // null: no contacts here (Safari, desktop, older app builds)
+  connected: boolean;
+  status: State["status"];
+  error: string | null;
+  connect(): void;
+  // the people here who are in your contacts, by id, with how you saved them
+  matches: Map<string, { p: ContactMatch; savedAs: string | null }>;
+  people: Person[];
+};
+
+export function useContacts(api: GlobeApi): ContactsState {
+  const from = useSource();
+  const s = useSyncExternalStore(store.subscribe, store.get, store.get);
 
   // In the app, once contacts are allowed they're simply there: no button.
   useEffect(() => {
-    if (from !== "app") return;
-    let live = true;
+    if (from !== "app" || checked) return;
+    checked = true;
     Contacts.checkPermissions()
       .then(({ contacts }) => {
-        if (!live) return;
-        if (contacts === "denied") setState("off");
-        else if ((contacts === "granted" || contacts === "limited") && !(kept && Date.now() - kept.at < FRESH)) run(readAddressBook);
+        if (contacts === "denied") setState({ status: "off" });
+        else if ((contacts === "granted" || contacts === "limited") && !(kept && Date.now() - kept.at < FRESH))
+          run(api, readAddressBook);
       })
       .catch(() => {});
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from]);
-
-  // whether you've given a number friends can find you by
-  useEffect(() => {
-    if (!found || !api.findMe) return;
-    let live = true;
-    api.findMe().then((m) => live && setFindMe(m)).catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [found, api]);
-
-  if (!from) return null;
+  }, [from, api]);
 
   const connect = async () => {
-    if (from === "picker") return run(pickFromBrowser);
+    if (from === "picker") return run(api, pickFromBrowser);
     const { contacts } = await Contacts.requestPermissions().catch(() => ({ contacts: "denied" as const }));
-    if (contacts === "granted" || contacts === "limited") run(readAddressBook);
-    else setState("off");
+    if (contacts === "granted" || contacts === "limited") run(api, readAddressBook);
+    else setState({ status: "off" });
   };
 
-  const onGlobe = new Set(friends.map((f) => f.id));
   const nameFor = new Map<string, string>();
-  for (const p of found?.people ?? []) for (const k of p.keys) if (!nameFor.has(k)) nameFor.set(k, p.name);
-  const here = (found?.matches ?? []).filter((m) => !onGlobe.has(m.id)).sort((a, b) => a.display_name.localeCompare(b.display_name));
-  const already = (found?.matches ?? []).length - here.length;
-  const matchedKeys = new Set((found?.matches ?? []).flatMap((m) => m.keys));
-  const toInvite = (found?.people ?? [])
+  for (const p of s.found?.people ?? []) for (const k of p.keys) if (!nameFor.has(k)) nameFor.set(k, p.name);
+  const matches = new Map(
+    (s.found?.matches ?? []).map((m) => {
+      const n = m.keys.map((k) => nameFor.get(k)).find(Boolean);
+      return [m.id, { p: m, savedAs: n && n.toLowerCase() !== m.display_name.toLowerCase() ? n : null }] as const;
+    }),
+  );
+  return {
+    from,
+    connected: Boolean(s.found),
+    status: s.status,
+    error: s.error,
+    connect,
+    matches,
+    people: s.found?.people ?? [],
+  };
+}
+
+// The line under someone who's in your contacts.
+export const fromContacts = (savedAs: string | null) => (savedAs ? `From contacts · ${savedAs}` : "From your contacts");
+
+const pill = "flex h-9 flex-none items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold";
+
+// "Connect contacts": shows until they're connected. Afterwards, in Chrome on
+// Android (where you pick contacts each time), a small "Pick more".
+export function ConnectContacts({ c, className = "" }: { c: ContactsState; className?: string }) {
+  if (!c.from) return null;
+  if (c.connected)
+    return c.from === "picker" ? (
+      <button type="button" onClick={c.connect} className={`mx-2 mt-1 text-xs font-semibold text-accent-deep ${className}`}>
+        Pick more contacts
+      </button>
+    ) : null;
+  return (
+    <div className={`mx-1 flex items-center gap-3 rounded-[18px] border border-card-ink/12 px-3 py-2.5 ${className}`}>
+      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-card-ink/[0.06] text-card-ink">
+        <PeopleIcon />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-sm font-semibold leading-tight">Connect contacts</span>
+        <span className="text-[11px] leading-snug text-muted">
+          {c.status === "off"
+            ? "Contacts are off for TopTrack. Turn them on in your iPhone's Settings, under TopTrack."
+            : c.status === "error"
+              ? c.error
+              : "See who's already here. Checked, never saved."}
+        </span>
+      </div>
+      {c.status !== "off" && (
+        <button
+          type="button"
+          onClick={c.connect}
+          disabled={c.status === "busy"}
+          className={`${pill} bg-accent text-white active:scale-95 disabled:opacity-60`}
+        >
+          {c.status === "busy" ? "Looking…" : c.status === "error" ? "Try again" : "Connect"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Everyone in your contacts who isn't here yet, to invite by text or email.
+export function InviteContacts({ c, username, firstName }: { c: ContactsState; username: string; firstName: string }) {
+  const [more, setMore] = useState(8);
+  if (!c.connected) return null;
+  const matchedKeys = new Set([...c.matches.values()].flatMap((m) => m.p.keys));
+  const toInvite = c.people
     .filter((p) => !p.keys.some((k) => matchedKeys.has(k)) && (p.tel || p.email))
     .sort((a, b) => a.name.localeCompare(b.name));
-
+  if (!toInvite.length) return null;
   const link = inviteUrl(typeof window === "undefined" ? "" : window.location.origin, username);
   const message = inviteMessage(link);
   const inviteHref = (p: Person) =>
     p.tel
       ? `sms:${p.tel.replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(message)}`
       : `mailto:${p.email}?subject=${encodeURIComponent(`${firstName} invited you to TopTrack`)}&body=${encodeURIComponent(message)}`;
-  const savedAs = (m: ContactMatch) => {
-    const n = m.keys.map((k) => nameFor.get(k)).find(Boolean);
-    return n && n.toLowerCase() !== m.display_name.toLowerCase() ? `Saved as ${n}` : "In your contacts";
-  };
-
-  const pill = "flex h-9 flex-none items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold";
-
-  if (!found) {
-    return (
-      <div className={`mx-1 mt-2.5 flex items-center gap-3 rounded-[18px] border border-card-ink/12 px-3 py-2.5 ${className}`}>
-        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-card-ink/[0.06] text-card-ink">
-          <PeopleIcon />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-sm font-semibold leading-tight">Friends from contacts</span>
-          <span className="text-[11px] leading-snug text-muted">
-            {state === "off"
-              ? "Contacts are off for TopTrack. Turn them on in your iPhone's Settings, under TopTrack."
-              : state === "error"
-                ? error
-                : "See who's already here. Checked, never saved."}
-          </span>
-        </div>
-        {state !== "off" && (
-          <button
-            type="button"
-            onClick={connect}
-            disabled={state === "busy"}
-            className={`${pill} bg-accent text-white active:scale-95 disabled:opacity-60`}
-          >
-            {state === "busy" ? "Looking…" : state === "error" ? "Try again" : "Connect"}
-          </button>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className={`pt-2 ${className}`}>
-      <Kicker>
-        From your contacts · {here.length}
-        {from === "picker" && (
-          <button type="button" onClick={connect} className="ml-2 font-semibold normal-case tracking-normal text-accent-deep">
-            Pick more
-          </button>
-        )}
-      </Kicker>
-      {here.map((m) => row(m, savedAs(m)))}
-      {!here.length && (
-        <div className="px-2 pb-1 text-[13px] leading-snug text-muted">
-          {already ? "Everyone from your contacts who's here is on your globe." : "None of your contacts are here yet. Invite a few below."}
+    <div className="pt-1">
+      <Kicker>Invite from contacts · {toInvite.length}</Kicker>
+      {toInvite.slice(0, more).map((p, i) => (
+        <div key={`${p.name}-${i}`} className="flex h-[50px] items-center gap-2.5 px-2">
+          <div className="box-border flex h-9 w-9 flex-none items-center justify-center rounded-full border border-dashed border-muted text-[10px] font-semibold text-muted">
+            {initials(p.name)}
+          </div>
+          <div className="min-w-0 flex-1 truncate pl-1 text-sm">{p.name}</div>
+          <a href={inviteHref(p)} className={`${pill} border border-card-ink/20`}>
+            Invite
+          </a>
         </div>
-      )}
-      {here.length > 0 && already > 0 && (
-        <div className="px-2 pb-1 text-[11px] text-muted">
-          {already} more {already === 1 ? "is" : "are"} already on your globe.
-        </div>
-      )}
-
-      {findMe && !findMe.phoneHint && findMe.findable && api.saveFindMe && (
-        <PhoneNudge onSave={(phone) => api.saveFindMe!({ phone })} onSaved={setFindMe} />
-      )}
-
-      {toInvite.length > 0 && (
-        <>
-          <Kicker>Invite · {toInvite.length}</Kicker>
-          {toInvite.slice(0, more).map((p, i) => (
-            <div key={`${p.name}-${i}`} className="flex h-[50px] items-center gap-2.5 px-2">
-              <div className="box-border flex h-9 w-9 flex-none items-center justify-center rounded-full border border-dashed border-muted text-[10px] font-semibold text-muted">
-                {initials(p.name)}
-              </div>
-              <div className="min-w-0 flex-1 truncate pl-1 text-sm">{p.name}</div>
-              <a href={inviteHref(p)} className={`${pill} border border-card-ink/20`}>
-                Invite
-              </a>
-            </div>
-          ))}
-          {toInvite.length > more && (
-            <button
-              type="button"
-              onClick={() => setMore(more + 30)}
-              className="mx-2 mt-1 text-xs font-semibold text-accent-deep"
-            >
-              Show more
-            </button>
-          )}
-        </>
+      ))}
+      {toInvite.length > more && (
+        <button type="button" onClick={() => setMore(more + 30)} className="mx-2 mt-1 text-xs font-semibold text-accent-deep">
+          Show more
+        </button>
       )}
     </div>
   );
+}
+
+// "Let friends find you too", once your contacts are connected and you
+// haven't given a number.
+export function FindMeNudge({ api, c }: { api: GlobeApi; c: ContactsState }) {
+  const [me, setMe] = useState<FindMe | null>(null);
+  useEffect(() => {
+    if (!c.connected || !api.findMe) return;
+    let live = true;
+    api.findMe().then((m) => live && setMe(m)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [c.connected, api]);
+  if (!me || me.phoneHint || !me.findable || !api.saveFindMe) return null;
+  return <PhoneNudge onSave={(phone) => api.saveFindMe!({ phone })} onSaved={setMe} />;
 }
 
 // "Add your number so friends can find you": the number itself is never
