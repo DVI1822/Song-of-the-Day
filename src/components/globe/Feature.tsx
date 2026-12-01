@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
-import { formatTime } from "@/lib/day";
+import { formatTime, initials } from "@/lib/day";
 import type { Post, Profile } from "@/lib/types";
-import { SignalCore } from "./SignalCore";
 import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
@@ -24,10 +23,17 @@ import { PhotoButton } from "./PostPhoto";
 // Swipe the card up or down and it's pushed back into the Globe; swipe it left
 // or right and it slides away for the next (or last) song someone posted,
 // which starts playing as it comes in. Arrow keys do the same on a computer.
+// Above the cover: who posted it, their picture and name, one button that
+// opens their globe.
+
+// how far the cover sits below the card's top: the poster row, then a gap
+export const FEATURE_HEAD = 44 + 14;
+
 export function Feature({
   post,
   me,
   who,
+  avatar,
   timeZone,
   cover,
   dark,
@@ -55,6 +61,8 @@ export function Feature({
   post: Post;
   me: Profile;
   who: string;
+  // the poster's picture, if they have one
+  avatar: string | null;
   timeZone: string;
   cover: number;
   dark: boolean;
@@ -70,6 +78,7 @@ export function Feature({
   onSwipe?: (dir: 1 | -1) => boolean;
   // which side this card came in from, after a swipe (1: from the right)
   enter?: 1 | -1 | 0;
+  // open the poster's globe
   onCore(): void;
   api: GlobeApi;
   onBlocked(): void;
@@ -164,7 +173,7 @@ export function Feature({
     if (!el) return;
     // the cover, its header and the gaps above are fixed; this part grows
     const fit = () =>
-      setLift(Math.max(0, Math.min(top - 12, top + 42 + cover + 14 + el.offsetHeight + 24 - window.innerHeight)));
+      setLift(Math.max(0, Math.min(top - 12, top + FEATURE_HEAD + cover + 14 + el.offsetHeight + 24 - window.innerHeight)));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -247,7 +256,7 @@ export function Feature({
     [cardRef],
   );
   // the card's pivot: the middle of the cover, so it shrinks into its own spot
-  const origin = `${cover / 2}px ${42 + cover / 2}px`;
+  const origin = `${cover / 2}px ${FEATURE_HEAD + cover / 2}px`;
   // after a swipe: slide in from that side
   useLayoutEffect(() => {
     const el = cardEl.current;
@@ -399,7 +408,7 @@ export function Feature({
       >
         <div
           aria-hidden
-          className={`absolute -inset-x-3.5 -bottom-4 -top-2 rounded-[30px] border border-white/50 backdrop-blur-none ${dark ? "bg-white/95" : "bg-white/90"}`}
+          className={`absolute -inset-x-3.5 -bottom-4 -top-3.5 rounded-[30px] border border-white/50 backdrop-blur-none ${dark ? "bg-white/95" : "bg-white/90"}`}
           style={{
             // on Halloween the card glows in the look's colour (halloween.ts)
             boxShadow: `0 30px 80px -30px rgba(13,42,63,0.45)${hw ? `, 0 0 0 1.5px rgba(${hw.accentRgb},0.55), 0 0 60px -8px rgba(${hw.accentRgb},0.7)` : ""}`,
@@ -407,12 +416,34 @@ export function Feature({
         />
         {/* your TopTrack: a gold crown floats above the card, off it */}
         {crown?.on && !flagging && <CoverCrown burst={crownBurst} fall={cover + 330} top={-14} />}
-        <div className="relative flex h-7 items-center justify-between">
-          <div className="min-w-0 truncate text-xs text-muted">
-            {time} · {who}
-            {post.place && ` · ${post.place}`}
-          </div>
-          <div className="-mr-2.5 flex">
+        <div className="relative flex h-11 items-center justify-between gap-2">
+          {/* who posted it: their picture and name, tap for their globe */}
+          <button
+            type="button"
+            onClick={onCore}
+            aria-label={mine ? "Open your globe" : `Open ${who}'s globe`}
+            className="flex min-w-0 items-center gap-2.5 text-left active:scale-[0.97]"
+          >
+            <span
+              className="relative flex h-11 w-11 flex-none items-center justify-center overflow-hidden text-[16px] font-semibold"
+              style={{
+                borderRadius: "26%", // the same rounded square as the tiles on the globe
+                background: avatar ? `center / cover no-repeat url("${avatar}")` : "linear-gradient(135deg, #FFE1D6, #F6A9A0)",
+                color: "#8A2A22",
+                boxShadow: "0 0 0 1.5px #1D2433",
+              }}
+            >
+              {!avatar && initials(mine ? me.display_name : who)}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="display truncate text-[20px] leading-tight text-card-ink">{who}</span>
+              <span className="truncate text-xs text-muted">
+                {time}
+                {post.place && ` · ${post.place}`}
+              </span>
+            </span>
+          </button>
+          <div className="-mr-2.5 flex flex-none">
             {mine && (
               <button
                 type="button"
@@ -540,7 +571,7 @@ export function Feature({
         </div>
         {/* "Added to core", a moment over the bottom of the cover */}
         {toast > 0 && (
-          <div className="pointer-events-none absolute inset-x-0 z-10 flex justify-center" style={{ top: 42 + cover - 54 }}>
+          <div className="pointer-events-none absolute inset-x-0 z-10 flex justify-center" style={{ top: FEATURE_HEAD + cover - 54 }}>
             <div
               key={toast}
               role="status"
@@ -584,20 +615,7 @@ export function Feature({
             )}
           </div>
           <div className="relative">
-            <SongPlayer
-              post={post}
-              big
-              extra={
-                <button
-                  type="button"
-                  onClick={onCore}
-                  aria-label={who === "You" ? "View your core" : `View ${who}'s core`}
-                  className="flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full border border-card-ink/20"
-                >
-                  <SignalCore className="h-5 w-5 drop-shadow-[0_1px_4px_rgba(60,90,110,0.45)]" />
-                </button>
-              }
-            />
+            <SongPlayer post={post} big />
           </div>
         </div>
       </div>

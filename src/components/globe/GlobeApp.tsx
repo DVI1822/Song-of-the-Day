@@ -18,7 +18,7 @@ import { NotifyCard } from "./Notify";
 import { LocateCard } from "./Locate";
 import { SceneWheel, SCENE_EVENT } from "./SceneWheel";
 import { CoreView } from "./CoreView";
-import { Feature } from "./Feature";
+import { FEATURE_HEAD, Feature } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { skyNow } from "./storyVideo";
 import { HalloweenScene } from "./HalloweenScene";
@@ -1971,11 +1971,12 @@ function Globe({
           post={featPost}
           me={me}
           who={featWho}
+          avatar={(feat === ME ? me.avatar_url : feat !== null ? friends[feat]?.avatar_url : null) ?? null}
           timeZone={featTz}
           cover={L.cover}
           dark={darkOn}
           left={L.cx - L.cover / 2}
-          top={L.cy - L.cover / 2 - 42}
+          top={L.cy - L.cover / 2 - FEATURE_HEAD}
           flipped={flipped}
           onFlip={() => setFlipped((f) => !f)}
           onClose={closeFeat}
