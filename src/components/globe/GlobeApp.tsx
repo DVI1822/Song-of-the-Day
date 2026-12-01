@@ -18,7 +18,7 @@ import { NotifyCard } from "./Notify";
 import { LocateCard } from "./Locate";
 import { SceneWheel, SCENE_EVENT } from "./SceneWheel";
 import { CoreView } from "./CoreView";
-import { FEATURE_HEAD, Feature } from "./Feature";
+import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { skyNow } from "./storyVideo";
 import { HalloweenScene } from "./HalloweenScene";
@@ -228,6 +228,23 @@ function newMotion(posted: boolean) {
     featOpen: false,
     swing: false, // turning under an open card to the next song (a swipe)
     fp: 0,
+    // letting go of a card: when the real tile takes over from its cover
+    handoff: null as null | { at: number; el: HTMLElement | null },
+    pullOut: false,
+    // ...and then the Globe is shifted and scaled so that tile sits exactly
+    // where the cover was, easing back to normal as the camera pulls out
+    off: null as null | {
+      x: number;
+      y: number;
+      p0: number;
+      z1: number; // the zoom it started from
+      ax: number; // where the cover (and so the tile) was, on screen
+      ay: number;
+      ox: number; // the middle of the view, that the tile shrinks towards
+      oy: number;
+      sc: number; // how much the card itself was shrunk by the drag
+      el: HTMLElement; // the cover, which rides along on top a moment, fading
+    },
     lens: null as null | number,
     rollHold: 0,
     pendingCore: false,
@@ -603,6 +620,8 @@ function Globe({
       s.zoomTarget = live.current.zFeat;
       s.featFly = k;
       s.lens = k;
+      s.handoff = null; // a card let go a moment ago: done with it
+      s.off = null;
       s.coreOn = false;
       s.pendingCore = false;
       s.faces = false;
@@ -761,12 +780,17 @@ function Globe({
     },
     [feat, friends, myPost, landed, pv, warmCard],
   );
-  // Swiping it up: pushed back into the Globe, with a splash
-  const pushFeat = useCallback(() => {
-    const k = m.current.lens;
-    closeFeat();
-    if (k !== null) setTimeout(() => sim.current.dip(k), 280);
-  }, [closeFeat]);
+  // Let go (a swipe up or down, the X, a tap outside): back into the Globe,
+  // with a splash. The card's cover turns into the song's tile first
+  // (Feature: push); then, in the frame loop, the real tile takes its place.
+  const pushFeat = useCallback(
+    (cover: HTMLElement | null) => {
+      const s = m.current;
+      if (s.lens === null || !cover) return closeFeat();
+      s.handoff = { at: s.t + HANDOFF_MS / 1000, el: cover };
+    },
+    [closeFeat],
+  );
 
   // Load the archive of whoever's core we're flying into.
   const coreWho = coreFor?.who ?? null;
@@ -972,6 +996,61 @@ function Globe({
       s.uiDaily += ((!s.inCore && !s.faces ? 1 : 0) - s.uiDaily) * uiK;
       s.uiCore += ((s.inCore && s.faces ? 1 : 0) - s.uiCore) * uiK;
 
+      if (s.pullOut) {
+        s.pullOut = false;
+        s.zoomTarget = 1;
+      }
+      // the cover has turned into the tile: swap in the real one, right where
+      // the cover is (same middle, same size), and let the camera pull out
+      if (s.handoff && s.t >= s.handoff.at) {
+        const h = s.handoff;
+        s.handoff = null;
+        const k = s.lens;
+        const r = R.current;
+        const te = k !== null ? els.current.get(k) : undefined;
+        const a = h.el?.getBoundingClientRect();
+        const lay = r.globeLayer?.getBoundingClientRect();
+        let u: null | { l: number; t: number; r: number; b: number } = null;
+        for (const f of te?.facets ?? []) {
+          if (!f) continue;
+          const q = f.getBoundingClientRect();
+          u = u ? { l: Math.min(u.l, q.left), t: Math.min(u.t, q.top), r: Math.max(u.r, q.right), b: Math.max(u.b, q.bottom) } : { l: q.left, t: q.top, r: q.right, b: q.bottom };
+        }
+        const { zFeat, L: Lh, Rb } = live.current;
+        if (a && u && lay && a.width > 0 && u.r > u.l && s.zoom > 1.05) {
+          // the tile's size on screen goes as z·P/(P − z·Rb) with the camera's
+          // zoom z: zoom so it's exactly the cover's size (scaling the layer
+          // instead made the phone draw the tile coarse)
+          const k = a.width / (u.r - u.l);
+          const q = (k * s.zoom) / (PERSPECTIVE - s.zoom * Rb);
+          const z1 = Math.max(1.05, (q * PERSPECTIVE) / (1 + q * Rb));
+          const kk = (z1 / (PERSPECTIVE - z1 * Rb)) / (s.zoom / (PERSPECTIVE - s.zoom * Rb));
+          s.zoom = z1;
+          // ...which moves it towards the middle by the same amount
+          const ox = lay.left + Lh.cx,
+            oy = lay.top + Lh.cy;
+          const cx = ox + ((u.l + u.r) / 2 - ox) * kk,
+            cy = oy + ((u.t + u.b) / 2 - oy) * kk;
+          s.off = {
+            x: a.left + a.width / 2 - cx,
+            y: a.top + a.height / 2 - cy,
+            p0: clamp01((z1 - 1) / (zFeat - 1)),
+            z1,
+            ax: a.left + a.width / 2,
+            ay: a.top + a.height / 2,
+            ox,
+            oy,
+            sc: a.width / Math.max(1, h.el!.offsetWidth),
+            el: h.el!,
+          };
+        } else if (r.featCard) put(r.featCard, "visibility", "hidden");
+        s.featOpen = false;
+        // the camera starts pulling out next frame: this one shows the tile
+        // exactly where it was measured, right where the cover was
+        s.pullOut = true;
+        setFlipped(false);
+        if (k !== null) setTimeout(() => sim.current.dip(k), 200);
+      }
       if (s.featOn) {
         const goal = s.featOpen ? 1 : 0;
         const nf = s.fp + (goal - s.fp) * ease(0.12, dt);
@@ -1003,6 +1082,9 @@ function Globe({
         }
       }
 
+      // a song open: the camera stays on it while the Globe turns, so when the
+      // card's let go its tile is right there under the cover, upright
+      if (s.featOn && s.featOpen && s.lens !== null && !s.swing && !s.drag) s.target = aim(sim.current.pos(s.lens), s.yaw, true);
       const t = s.target;
       if (!s.drag && t) {
         const dy = t.yaw - s.yaw,
@@ -2005,6 +2087,8 @@ function Globe({
           rootRef={(el) => void (R.current.feat = el)}
           backdropRef={(el) => void (R.current.featBack = el)}
           cardRef={(el) => void (R.current.featCard = el)}
+          tileW={half * 2}
+          inked={inkMode()}
         />
       )}
 
@@ -2123,18 +2207,22 @@ sim: TileSim,
 
   const reveal = s.lens !== null ? 0 : clamp01((s.zoom - 1.4) / 1.2);
   const lensP = s.lens !== null ? clamp01((s.zoom - 1) / (zFeat - 1)) : 0;
+  // how far into the hand-off from a card we still are (1: just swapped in)
+  const offF = s.off ? (s.lens === null ? 0 : clamp01(lensP / s.off.p0)) : 0;
   const cam: Camera = { yaw: s.yaw, pitch: s.pitch, roll: 0 };
   s.cam = cam;
   // the tilt leaves a centred tile leaning; roll the camera so the song lands upright
+  // (kept up to date while a card is open too, so its tile stays upright under it)
   if (s.lens !== null) {
-    if (!s.featOn || s.swing) {
-      const { lat, lon } = latLon(sim.pos(s.lens));
-      const e = camV([Math.sin(lat) * Math.sin(lon), Math.cos(lat), Math.sin(lat) * Math.cos(lon)], cam, true);
-      const goal = Math.atan2(e[0], e[1]);
-      // turning to the next song under an open card: ease round, no snap
-      s.rollHold = s.swing ? s.rollHold + wrapPi(goal - s.rollHold) * 0.12 : goal;
-    }
-    cam.roll = s.rollHold * lensP;
+    const { lat, lon } = latLon(sim.pos(s.lens));
+    const e = camV([Math.sin(lat) * Math.sin(lon), Math.cos(lat), Math.sin(lat) * Math.cos(lon)], cam, true);
+    const goal = Math.atan2(e[0], e[1]);
+    // turning to the next song under an open card: ease round, no snap
+    s.rollHold = s.swing ? s.rollHold + wrapPi(goal - s.rollHold) * 0.12 : goal;
+    // (just handed over from a card: upright like the card was until its
+    // cover has faded into it, then easing)
+    const hold = clamp01((offF - 0.25) / 0.45);
+    cam.roll = s.rollHold * Math.max(lensP, hold * hold * (3 - 2 * hold));
   }
 
   if (r.world) {
@@ -2207,7 +2295,10 @@ sim: TileSim,
     // shrinks and fades onto a whole cover, not a see-through one showing the
     // scenery and its own seams.
     const lensOp = s.featOpen ? 1 - s.fp : 1;
-    put(te.box, "opacity", flat ? (k !== s.lens ? 1 - 0.88 * lensP : lensOp).toFixed(3) : "");
+    // the other songs: gone while the camera's in close (blown up that big
+    // they swept across the screen as huge see-through shapes), back as it
+    // pulls out
+    put(te.box, "opacity", flat ? (k !== s.lens ? Math.pow(1 - lensP, 3) : lensOp).toFixed(3) : "");
     // riding the water: up and down, and rocked a little
     const fl = sim.float(k);
     put(te.box, "transform", `rotateY(${lon.toFixed(4)}rad) rotateX(${lat.toFixed(4)}rad) translateZ(${(Rb + fl.h + lift).toFixed(2)}px) ` +
@@ -2281,7 +2372,12 @@ sim: TileSim,
           layers += `linear-gradient(${c},${c}), `;
         }
         const sh = te.shades[i];
-        if (sh) put(sh, "background", layers + amb);
+        if (sh) {
+          put(sh, "background", layers + amb);
+          // the song just handed over from its card: unlit, like the card's
+          // cover was, the Globe's light coming onto it as it goes home
+          put(sh, "opacity", s.off && k === s.lens ? ((inkMode() ? 0.45 : 1) * (1 - offF)).toFixed(3) : "");
+        }
         put(f, "opacity", (fadeOp * lockE).toFixed(3));
       }
     }
@@ -2364,7 +2460,8 @@ sim: TileSim,
 
   // chrome fades away while flying to a song, and for a globe of people,
   // whose own tabs and buttons fade in in its place
-  const chrome = Math.min(s.uiDaily, 1 - s.fp, 1 - reveal, 1 - lensP);
+  // (squared: they wait until the song is nearly home, never showing through the card)
+  const chrome = Math.min(s.uiDaily, 1 - s.fp, 1 - reveal, (1 - lensP) * (1 - lensP));
   const off = s.inCore || s.faces || s.fp > 0.3 || reveal > 0.3 || lensP > 0.3;
   for (const el of r.chrome)
     if (el) {
@@ -2377,7 +2474,37 @@ sim: TileSim,
   const gyGoal = s.faces ? Math.max(0, Math.min(L.h * 0.12, s.headBottom + 14 - (L.cy - L.R * 1.12))) : 0;
   s.gy = Math.abs(gyGoal - s.gy) < 0.5 ? gyGoal : s.gy + (gyGoal - s.gy) * 0.2;
   const gx = Math.abs(s.slide) > 0.001 ? s.slide * L.w * 1.15 : 0;
-  if (r.globeLayer) put(r.globeLayer, "translate", gx || s.gy ? `${gx.toFixed(1)}px ${s.gy.toFixed(1)}px` : "");
+  // just let go of a card: the Globe sits shifted so its song is
+  // where the cover was, and comes back to normal as the camera pulls out
+  let ox = 0,
+    oy = 0;
+  if (s.off) {
+    const o = s.off;
+    if (offF <= 0.001) s.off = null;
+    else {
+      ox = o.x * offF;
+      oy = o.y * offF;
+      // The card's cover rides on top of its tile a moment longer, shrinking
+      // and moving with it exactly, and fades into it: the tile drawn on the
+      // Globe is softer up close than the cover, so the cover hands over
+      // gradually instead of the picture going soft in one frame.
+      const sz = (z: number) => z / (PERSPECTIVE - z * Rb);
+      const rr = sz(s.zoom) / sz(o.z1);
+      const tx = o.ox + (o.ax - o.x - o.ox) * rr + ox,
+        ty = o.oy + (o.ay - o.y - o.oy) * rr + oy;
+      const fade = clamp01((offF - 0.72) / 0.25);
+      put(o.el, "transform", `translate(${((tx - o.ax) / o.sc).toFixed(2)}px, ${((ty - o.ay) / o.sc).toFixed(2)}px) scale(${rr.toFixed(4)})`);
+      // faded face by face: fading the cover as a whole flattens its 3D flip,
+      // and its back (the caption side) showed through
+      for (const f of Array.from(o.el.querySelector(".preserve-3d")?.children ?? [])) put(f as HTMLElement, "opacity", fade.toFixed(3));
+      if (fade <= 0 && r.featCard) put(r.featCard, "visibility", "hidden");
+    }
+  }
+  if (r.globeLayer) {
+    const tx = gx + ox,
+      ty = s.gy + oy;
+    put(r.globeLayer, "translate", tx || ty ? `${tx.toFixed(1)}px ${ty.toFixed(1)}px` : "");
+  }
 
   // the song card and the core fade with the camera
   // the world stays there behind a song, softly blurred
@@ -2387,7 +2514,7 @@ sim: TileSim,
     put(r.featBack, "background", `rgba(${dk > 0.5 ? "8,14,26" : "248,250,252"},0.18)`);
     put(r.featBack, "opacity", s.fp.toFixed(3));
   }
-  if (r.featCard) put(r.featCard, "opacity", (1 - Math.pow(1 - s.fp, 3)).toFixed(3));
+  if (r.featCard) put(r.featCard, "opacity", s.off || s.handoff ? "1" : (1 - Math.pow(1 - s.fp, 3)).toFixed(3));
   if (r.recenterCore) {
     put(r.recenterCore, "opacity", s.uiCore.toFixed(3));
     put(r.recenterCore, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
