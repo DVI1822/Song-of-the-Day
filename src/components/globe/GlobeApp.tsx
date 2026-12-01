@@ -1798,7 +1798,7 @@ function Globe({
       <div ref={(el) => void (R.current.chrome[2] = el)} className="absolute left-0 z-[430] flex flex-col gap-2" style={{ top: tabTop }}>
         {(
           [
-            ["friends", "Globe", 104],
+            ["friends", "TopTracks", 104],
           ] as const
         ).map(([name, label, height]) => (
           <PullTab
@@ -1870,7 +1870,7 @@ function Globe({
         >
           <div className="flex items-center py-1.5 pl-[18px] pr-1.5 pt-3">
             <h2 className="display text-lg">
-              Globe
+              TopTracks
             </h2>
             <span className="ml-3">
               <InviteButton username={me.username} />
@@ -1901,7 +1901,7 @@ function Globe({
         </PanelSwipe>
       )}
 
-      {/* the chat, pulled out from the left under Globe */}
+      {/* the chat, pulled out from the left under TopTracks */}
       <Chat
         api={api}
         me={me}

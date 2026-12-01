@@ -27,7 +27,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { ResolvedSong } from "@/lib/songs";
 import type { News } from "@/lib/data";
-import type { Core, CoreExtras, Friend, MayKnow, Message, Note, Post, Profile, Reactions, SavedSong, Score, Taste } from "@/lib/types";
+import type { Core, CoreExtras, CrownedBy, Friend, MayKnow, Message, Note, Post, Profile, Reactions, SavedSong, Score, Taste } from "@/lib/types";
 
 export const BIO_MAX = 50;
 
@@ -63,6 +63,8 @@ export type GlobeApi = {
   saved(): Promise<SavedSong[]>;
   // the songs you've crowned, newest day first (your own picks are only yours to see)
   crowned?(): Promise<SavedSong[]>;
+  // who crowned your own songs, once each day is over (only you see this)
+  crownedBy?(): Promise<CrownedBy[]>;
   addNote(postId: string, body: string): Promise<{ note?: Note; error?: string }>;
   deleteNote(noteId: string): Promise<{ error?: string }>;
   chat: ChatApi;
@@ -239,6 +241,19 @@ export const serverApi: GlobeApi = {
   feel: feelSong,
   save: saveSong,
   saved: loadSaved,
+  async crownedBy() {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc("my_crowns");
+    if (error) return [];
+    const rows = (data ?? []) as { post_id: string; voter_id: string; day: string }[];
+    const ids = [...new Set(rows.map((r) => r.voter_id))];
+    const people = new Map<string, Profile>();
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: ps } = await supabase.from("profiles").select(PERSON).in("id", ids.slice(i, i + 200));
+      for (const p of (ps ?? []) as Profile[]) people.set(p.id, p);
+    }
+    return rows.flatMap((r) => (people.has(r.voter_id) ? [{ post_id: r.post_id, day: r.day, by: people.get(r.voter_id)! }] : []));
+  },
   async crowned() {
     const { data } = await createClient()
       .from("votes")
