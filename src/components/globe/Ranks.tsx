@@ -11,7 +11,8 @@ import { CloseIcon, Face, glass } from "./ui";
 // under a friend's song. A gold crown then lands above the card, off it,
 // shakes, and confetti rains down over the song. Each crown is a point for
 // that friend. The Leaderboard tab on the right adds them up for the month,
-// taking in each day's crowns the next morning. Who crowned whom is never shown.
+// taking in each day's crowns the next morning. Only you see who crowned your
+// own songs (My Globe, Taste, the crowns chip); everyone else sees totals.
 
 const INK = "#0d2a3f";
 const CORAL = "#ff5e57";
@@ -303,7 +304,7 @@ export function Leaderboard({
             </button>
           ))}
           <p className="px-2 pt-2 text-[11px] leading-snug text-muted">
-            Each time someone crowns your song their TopTrack, you get a point. Points land each morning for the day before. Nobody sees who crowned whom.
+            Each time someone crowns your song their TopTrack, you get a point. Points land each morning for the day before. Only you see who crowned your songs: tap your crowns on My Globe.
           </p>
         </>
       )}

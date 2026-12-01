@@ -294,6 +294,16 @@ const demoApi: GlobeApi = {
     BIOS.set(userId, bio.trim() || null);
     return {};
   },
+  async crownedBy() {
+    await new Promise((r) => setTimeout(r, 200));
+    const ex = await demoApi.coreExtras!(ME.id);
+    return MY_SONGS.flatMap((p) =>
+      Array.from({ length: ex?.picks[p.id] ?? 0 }, (_, k) => {
+        const f = FRIENDS[(p.id.length * 7 + k * 5 + Number(p.day.slice(8))) % FRIENDS.length];
+        return { post_id: p.id, day: p.day, by: f };
+      }),
+    );
+  },
   async crowned() {
     await new Promise((r) => setTimeout(r, 200));
     return FRIENDS.filter((f, i) => f.post && i % 3 === 0).map((f) => ({ ...f.post!, by: f, saved_at: f.post!.created_at }));
