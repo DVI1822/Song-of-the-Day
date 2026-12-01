@@ -22,7 +22,7 @@ import { FEATURE_HEAD, Feature } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { skyNow } from "./storyVideo";
 import { HalloweenScene } from "./HalloweenScene";
-import { SettingScene, settingFor } from "./setting";
+import { SettingScene, lastSetting, settingFor } from "./setting";
 import { Doodle } from "./doodle";
 import { settingOverride, type SettingKind } from "@/lib/setting";
 import { Wordmark } from "./Wordmark";
@@ -85,7 +85,7 @@ const ME = 99; // your own tile's slot; friends take 0..89
 // someone who hasn't posted yet: their spot is a third the size of a song
 const WAIT_SIZE = 1 / 3;
 // longest the opening paper waits on the backdrop being built, ms
-const LAUNCH_WAIT = 2500;
+const LAUNCH_WAIT = 1200;
 type PanelName = "friends";
 type TileInfo = { k: number; wait: boolean; art: string; label: string };
 type TileEls = {
@@ -436,6 +436,12 @@ function Globe({
     if (inkMode()) document.documentElement.dataset.ink = "";
   }, []);
   useEffect(() => {
+    // last visit's place, so the backdrop starts building at once (setting.ts)
+    const last = lastSetting();
+    if (last && !setting.current.auto) {
+      setting.current.auto = last;
+      setting.current.known = true;
+    }
     const apply = () => {
       const o = settingOverride();
       setting.current.kind = o ? (o === "off" ? null : o) : setting.current.auto;

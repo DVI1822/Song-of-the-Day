@@ -1306,6 +1306,19 @@ export class SettingScene {
 const CACHE = "sotd-setting";
 const WEEK = 7 * 24 * 3600_000;
 
+// The kind of place you were in last time, straight away: the Globe opens
+// with it instead of waiting on the phone's location and a lookup (that
+// wait held the opening animation on blank paper for seconds). If you've
+// moved, the lookup swaps it when it lands.
+export function lastSetting(): SettingKind | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE) ?? "null") as { kind?: SettingKind | null } | null;
+    return c?.kind ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // The kind of place at (lat, lon), from the server, remembered for a week.
 export async function settingFor(lat: number, lon: number): Promise<SettingKind | null> {
   const at = `${lat.toFixed(1)},${lon.toFixed(1)}`;
