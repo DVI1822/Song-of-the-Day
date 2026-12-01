@@ -74,16 +74,21 @@ export function CrownedByCard({
   list,
   posts,
   onPerson,
+  month,
+  title = "Who crowned you",
 }: {
   list: CrownedBy[] | null;
   posts: Post[];
   onPerson?: (p: Profile) => void;
+  month?: string; // YYYY-MM: only that month's crowns (the leaderboard's month)
+  title?: string;
 }) {
   const byId = useMemo(() => new Map(posts.map((p) => [p.id, p])), [posts]);
   const songs = useMemo(() => {
     const out: { id: string; day: string; post: Post | undefined; by: Profile[] }[] = [];
     const at = new Map<string, number>();
     for (const c of list ?? []) {
+      if (month && monthKey(c.day) !== month) continue;
       if (!at.has(c.post_id)) {
         at.set(c.post_id, out.length);
         out.push({ id: c.post_id, day: c.day, post: byId.get(c.post_id), by: [] });
@@ -91,15 +96,17 @@ export function CrownedByCard({
       out[at.get(c.post_id)!].by.push(c.by);
     }
     return out.sort((a, b) => b.day.localeCompare(a.day));
-  }, [list, byId]);
+  }, [list, byId, month]);
   return (
     <div className={`${card} rise-in flex flex-col gap-1`}>
-      <div className={hand}>Who crowned you</div>
+      <div className={hand}>{title}</div>
       <p className="pb-1 text-[11px] text-muted">Only you can see this. A day&apos;s crowns show up the next morning.</p>
       {list === null ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : songs.length === 0 ? (
-        <p className="text-sm text-muted">No crowns yet. When a friend crowns your song, they show up here.</p>
+        <p className="text-sm text-muted">
+          {month ? "No crowns yet this month." : "No crowns yet."} When a friend crowns your song, they show up here.
+        </p>
       ) : (
         songs.map((s, j) => (
           <div key={s.id} className={`flex flex-col gap-2 py-2.5 ${j ? "border-t border-card-ink/[0.08]" : ""}`}>

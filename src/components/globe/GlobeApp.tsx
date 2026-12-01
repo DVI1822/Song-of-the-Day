@@ -87,7 +87,8 @@ const WAIT_SIZE = 1 / 3;
 // longest the opening paper waits on the backdrop being built, ms
 const LAUNCH_WAIT = 1200;
 type PanelName = "friends";
-type TileInfo = { k: number; wait: boolean; art: string; label: string };
+// gold: the leaderboard's #1 this month (TileLayer draws the glow and crown)
+type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean };
 type TileEls = {
   box: HTMLDivElement | null;
   face: HTMLButtonElement | null; // the cover's facets, hidden round the far side
@@ -393,6 +394,24 @@ function Globe({
   // the song you crowned your TopTrack today (Ranks.tsx); rankTick fetches the board again
   const [myPick, setMyPick] = useState<string | null>(null);
   const [rankTick, setRankTick] = useState(0);
+  // whoever is #1 on the leaderboard this month (more than one on a tie):
+  // their song gets the gold glow and the crown on the Globe
+  const [leaderIds, setLeaderIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!api.ranks) return;
+    let on = true;
+    api.ranks
+      .board()
+      .then((b) => {
+        if (!on) return;
+        const top = Math.max(0, ...b.map((x) => x.month));
+        setLeaderIds(top > 0 ? b.filter((x) => x.month === top).map((x) => x.who) : []);
+      })
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, [api, rankTick]);
   const welcomeSeen = useWelcomeSeen();
   const [help, setHelp] = useState(false);
   const [keyOn, setKeyOn] = useState(false); // the key: what every button does
@@ -1567,22 +1586,26 @@ function Globe({
         }
         if (k === ME) {
           const wait = !landed || !myPost;
+          const gold = !wait && leaderIds.includes(me.id);
           return {
             k,
             wait,
+            gold,
             art: myPost ? coverBackground(myPost.artwork_url, myPost.title) : "",
-            label: wait ? "Your spot. Add today's song" : `Your song, ${myPost!.title}. Open`,
+            label: wait ? "Your spot. Add today's song" : `Your song, ${myPost!.title}. Open${gold ? ". Number one on the leaderboard" : ""}`,
           };
         }
         const f = friends[k];
+        const gold = !!f.post && leaderIds.includes(f.id);
         return {
           k,
           wait: !f.post,
+          gold,
           art: f.post ? coverBackground(f.post.artwork_url, f.post.title) : "",
-          label: f.post ? `${f.display_name}, ${f.post.title}. Open` : `${f.display_name} hasn't posted yet`,
+          label: f.post ? `${f.display_name}, ${f.post.title}. Open${gold ? ". Number one on the leaderboard" : ""}` : `${f.display_name} hasn't posted yet`,
         };
       }),
-    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow],
+    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, me.id],
   );
 
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
@@ -2044,6 +2067,7 @@ function Globe({
           api={api}
           me={me}
           friends={friends}
+          mySongs={mySongs}
           open={boardOn}
           tick={rankTick}
           onCore={(p) => {
@@ -2762,6 +2786,9 @@ function drawRipples(s: Motion, cv: HTMLCanvasElement | null, sim: TileSim, { Rb
 // Each one is a 3×3 grid of facets bent to the sphere's curve.
 // ---------------------------------------------------------------------------
 
+const GOLD_RIM = "#F2B632";
+const CROWN_PATH = "M4.6 18.6 3.4 8.3l5 4.1L12 5.6l3.6 6.8 5-4.1-1.2 10.3Z";
+
 const TileLayer = memo(function TileLayer({
   tiles,
   half,
@@ -2783,7 +2810,19 @@ const TileLayer = memo(function TileLayer({
   const W = half * 2,
     fs = W / 3,
     r0 = Math.round(0.26 * W);
-  return tiles.map(({ k, wait, art, label }) => {
+  // the leader's gold rim: a band along the tile's outer edge with a thin ink
+  // line inside it, drawn on the edge facets so it bends with the tile
+  const rim = Math.max(2, W * 0.042);
+  const rimShadow = (row: number, col: number) => {
+    const out: string[] = [];
+    const add = (x: number, y: number) => out.push(`inset ${x * rim}px ${y * rim}px 0 ${GOLD_RIM}`, `inset ${x * (rim + 1)}px ${y * (rim + 1)}px 0 rgba(29,36,51,0.6)`);
+    if (row === 0) add(0, 1);
+    if (row === 2) add(0, -1);
+    if (col === 0) add(1, 0);
+    if (col === 2) add(-1, 0);
+    return out.join(", ") || undefined;
+  };
+  return tiles.map(({ k, wait, art, label, gold }) => {
     if (!els.current.has(k)) els.current.set(k, { box: null, face: null, facets: [], shades: [] });
     const te = els.current.get(k)!;
     const facets = [];
@@ -2818,6 +2857,7 @@ const TileLayer = memo(function TileLayer({
             width: fw,
             height: fh,
             transform: `translate(${-ox}px,${-oy}px) translateZ(${-Rb}px) rotateY(${(ox / Rb).toFixed(4)}rad) rotateX(${(-oy / Rb).toFixed(4)}rad) translateZ(${Rb}px)`,
+            boxShadow: gold && !wait ? rimShadow(row, col) : undefined,
             ...(wait
               ? {
                   borderTop: row === 0 ? edge : undefined,
@@ -2856,6 +2896,36 @@ const TileLayer = memo(function TileLayer({
           className="backface-hidden absolute inset-0 opacity-60"
           style={{ transform: "rotateY(180deg)", background: "rgba(13,42,63,0.05)", borderRadius: "26%" }}
         />
+        {gold && !wait && (
+          <>
+            {/* a warm gold glow behind the tile, and the logo's crown on its top edge */}
+            <div
+              aria-hidden
+              className="backface-hidden pointer-events-none absolute"
+              style={{
+                inset: -W * 0.28,
+                borderRadius: "40%",
+                transform: `translateZ(${(-W * 0.15).toFixed(1)}px)`,
+                background: "radial-gradient(closest-side, rgba(255,214,100,0.95), rgba(255,201,74,0.55) 55%, rgba(255,201,74,0) 100%)",
+              }}
+            />
+            <svg
+              aria-hidden
+              width={W * 0.5}
+              height={W * 0.38}
+              viewBox="2 3.4 20 16"
+              className="backface-hidden pointer-events-none absolute overflow-visible"
+              style={{ left: W * 0.25, top: -W * 0.34, transform: "translateZ(4px) rotate(-8deg)" }}
+            >
+              <path d={CROWN_PATH} fill="#ffc94a" stroke="#0d2a3f" strokeWidth={1} strokeLinejoin="round" />
+              <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
+              <path d="M5.2 16h13.6" stroke="#0d2a3f" strokeWidth={0.85} strokeLinecap="round" />
+              {[3.4, 12, 20.6].map((x, j) => (
+                <circle key={x} cx={x} cy={j === 1 ? 4.4 : 7.2} r={1.25} fill="#ff5e57" stroke="#0d2a3f" strokeWidth={0.8} />
+              ))}
+            </svg>
+          </>
+        )}
         {focus === k && (
           <div
             className="pointer-events-none absolute inset-0"

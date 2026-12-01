@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type Ref } from "react";
-import type { Friend, Profile, Score } from "@/lib/types";
+import { addDays, monthKey, monthName, todayIn } from "@/lib/day";
+import type { CrownedBy, Friend, Post, Profile, Score } from "@/lib/types";
 import type { GlobeApi } from "./api";
+import { CrownedByCard } from "./CoreTabs";
 import { PullTab, useSwipeAway } from "./pull";
 import { CloseIcon, Face, glass } from "./ui";
 
@@ -213,8 +215,10 @@ export function BoardTab({
 }
 
 // ---------------------------------------------------------------------------
-// The Leaderboard itself: a plain list, most points first. Only the one at
-// the very top wears the little crown.
+// The Leaderboard itself: the month up top, then Rank, Name and Points
+// columns, most points first. Only the one at the very top wears the little
+// crown. Your own row opens to show who crowned you this month, and on which
+// songs; anyone else's row takes you to their globe.
 // ---------------------------------------------------------------------------
 
 type Row = { p: Profile; month: number; last: number };
@@ -223,6 +227,7 @@ export function Leaderboard({
   api,
   me,
   friends,
+  mySongs,
   open,
   tick,
   onCore,
@@ -230,13 +235,17 @@ export function Leaderboard({
   api: GlobeApi;
   me: Profile;
   friends: Friend[];
+  mySongs: Post[];
   open: boolean;
   tick: number; // goes up when your crown moves, to fetch again
   onCore(p: Profile): void;
 }) {
   const [scores, setScores] = useState<Score[] | null>(api.ranks ? null : []);
   // the board covers finished days, so on the 1st it still shows last month
-  const [month] = useState(() => new Date(Date.now() - 86_400_000).toLocaleString(undefined, { month: "long" }));
+  const [month] = useState(() => monthKey(addDays(todayIn(me.timezone), -1)));
+  // your own row, opened: who crowned you this month
+  const [mineOpen, setMineOpen] = useState(false);
+  const [crownedBy, setCrownedBy] = useState<CrownedBy[] | null>(null);
 
   // fetched on open, after your own crowning, and every 20s while open
   useEffect(() => {
@@ -250,6 +259,16 @@ export function Leaderboard({
       clearInterval(t);
     };
   }, [open, tick, api]);
+
+  // who crowned you: fetched when your row opens, and again each time the board does
+  useEffect(() => {
+    if (!open || !mineOpen || !api.crownedBy) return;
+    let on = true;
+    api.crownedBy().then((l) => on && setCrownedBy(l)).catch(() => on && setCrownedBy([]));
+    return () => {
+      on = false;
+    };
+  }, [open, mineOpen, tick, api]);
 
   const byId = new Map((scores ?? []).map((s) => [s.who, s]));
   const people: Row[] = [
@@ -266,48 +285,91 @@ export function Leaderboard({
     return j + 1;
   };
   const top = rows[0]?.month ?? 0;
+  const col = "text-[10px] font-semibold uppercase tracking-[0.12em] text-muted";
 
   return (
-    <div className="flex-1 overflow-y-auto px-2.5 pb-4">
-      <div className="px-2 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{month}</div>
-      {scores === null ? (
-        <div className="px-2 py-3 text-[13px] text-muted">Counting…</div>
-      ) : (
-        <>
-          {top === 0 && (
-            <div className="px-2 pb-2 text-[13px] leading-snug text-muted">No points yet this month. Today&apos;s crowns count tomorrow morning.</div>
-          )}
-          {rows.map((r, i) => (
-            <button
-              key={r.p.id}
-              type="button"
-              onClick={() => onCore(r.p)}
-              aria-label={`${r.p.id === me.id ? "You" : r.p.display_name}, ${r.month} points this month`}
-              className={`flex h-[54px] w-full items-center gap-2.5 rounded-[14px] px-2 text-left ${r.p.id === me.id ? "bg-coral/10" : ""}`}
-            >
-              <span className="w-6 flex-none text-center font-bubble text-[15px] font-semibold tabular-nums text-muted">
-                {r.month > 0 ? place(i) : "–"}
-              </span>
-              <span className="relative flex-none">
-                <Face p={r.p} size={32} />
-                {i === 0 && r.month > 0 && (
-                  <svg aria-hidden width="20" height="15" viewBox="2 3.4 20 16" className="absolute -top-[11px] left-1/2 -translate-x-1/2 -rotate-[8deg] overflow-visible">
-                    <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
-                  </svg>
-                )}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold">{r.p.id === me.id ? "You" : r.p.display_name}</span>
-                {r.last > 0 && <span className="text-[11px] font-semibold leading-tight tabular-nums text-accent">+{r.last} yesterday</span>}
-              </span>
-              <span className="w-9 flex-none text-right font-bubble text-[17px] font-semibold tabular-nums">{r.month}</span>
-            </button>
-          ))}
-          <p className="px-2 pt-2 text-[11px] leading-snug text-muted">
-            Each time someone crowns your song their TopTrack, you get a point. Points land each morning for the day before. Only you see who crowned your songs: tap your crowns on My Globe.
-          </p>
-        </>
-      )}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex-none px-[18px] pb-2">
+        <div className="display text-[26px] leading-none">{monthName(month, false)}</div>
+        <div className="pt-1 text-[11px] text-muted">
+          {month.slice(0, 4)} · {month === monthKey(todayIn(me.timezone)) ? "points through yesterday" : "final points"}
+        </div>
+      </div>
+      <div className="flex flex-none items-center gap-2.5 border-b border-current/10 px-[18px] pb-1.5" aria-hidden>
+        <span className={`${col} w-6 text-center`}>Rank</span>
+        <span className={`${col} flex-1 pl-[42px]`}>Name</span>
+        <span className={`${col} text-right`}>Points</span>
+      </div>
+      <div className="flex-1 overflow-y-auto px-2.5 pb-4 pt-1">
+        {scores === null ? (
+          <div className="px-2 py-3 text-[13px] text-muted">Counting…</div>
+        ) : (
+          <>
+            {top === 0 && (
+              <div className="px-2 pb-2 pt-1 text-[13px] leading-snug text-muted">No points yet this month. Today&apos;s crowns count tomorrow morning.</div>
+            )}
+            {rows.map((r, i) => {
+              const mine = r.p.id === me.id;
+              return (
+                <div key={r.p.id} className={mine ? "rounded-[14px] bg-coral/10" : ""}>
+                  {/* a hairline between rows, left out next to your own highlighted row */}
+                  {i > 0 && !mine && rows[i - 1].p.id !== me.id && <div aria-hidden className="mx-2 h-px bg-current opacity-[0.07]" />}
+                  <button
+                    type="button"
+                    onClick={() => (mine ? setMineOpen((o) => !o) : onCore(r.p))}
+                    aria-expanded={mine ? mineOpen : undefined}
+                    aria-label={
+                      mine
+                        ? `You, ${r.month} points this month. ${mineOpen ? "Hide" : "See"} who crowned you`
+                        : `${r.p.display_name}, ${r.month} points this month`
+                    }
+                    className="flex h-[54px] w-full items-center gap-2.5 rounded-[14px] px-2 text-left"
+                  >
+                    <span className="w-6 flex-none text-center font-bubble text-[15px] font-semibold tabular-nums text-muted">
+                      {r.month > 0 ? place(i) : "–"}
+                    </span>
+                    <span className="relative flex-none">
+                      <Face p={r.p} size={32} />
+                      {i === 0 && r.month > 0 && (
+                        <svg aria-hidden width="20" height="15" viewBox="2 3.4 20 16" className="absolute -top-[11px] left-1/2 -translate-x-1/2 -rotate-[8deg] overflow-visible">
+                          <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                        {mine ? "You" : r.p.display_name}
+                        {mine && (
+                          <span
+                            aria-hidden
+                            className="h-[6px] w-[6px] flex-none border-b-2 border-r-2 border-current opacity-60 transition-transform duration-300"
+                            style={{ transform: mineOpen ? "translateY(1px) rotate(-135deg)" : "translateY(-2px) rotate(45deg)" }}
+                          />
+                        )}
+                      </span>
+                      {r.last > 0 && <span className="text-[11px] font-semibold leading-tight tabular-nums text-accent">+{r.last} yesterday</span>}
+                    </span>
+                    <span className="w-9 flex-none text-right font-bubble text-[17px] font-semibold tabular-nums">{r.month}</span>
+                  </button>
+                  {mine && mineOpen && (
+                    <div className="px-1.5 pb-2 text-card-ink">
+                      <CrownedByCard
+                        list={crownedBy}
+                        posts={mySongs}
+                        month={month}
+                        onPerson={onCore}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <p className="px-2 pt-2 text-[11px] leading-snug text-muted">
+              Each time someone crowns your song their TopTrack, you get a point. Points land each morning for the day before. Only you see who crowned your songs: tap your own row.
+            </p>
+          </>
+        )}
+      </div>
     </div>
   );
 }
