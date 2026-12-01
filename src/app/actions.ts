@@ -9,6 +9,7 @@ import { needsFullName } from "@/lib/types";
 import type { Core, Friend, MayKnow, Note, Post, Profile, Reactions, SavedSong } from "@/lib/types";
 import { cleanLinks, parseSongUrl, resolveSong, type ResolvedSong } from "@/lib/songs";
 import { INVITE_COOKIE, cleanInvite } from "@/lib/invite";
+import { fingerprint, phoneKey } from "@/lib/contactKey";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -452,27 +453,77 @@ export async function loadNews(): Promise<News | null> {
   return getNews(userId);
 }
 
-// Which of the contacts you picked are already here. Phones hand over names,
-// emails and numbers; only emails can be matched, since accounts are email.
-export type ContactMatch = Profile & { following: boolean; email: string };
+// Which of your contacts are already here. The phone sends only fingerprints
+// of their emails and numbers (lib/contactKey.ts); each match comes back with
+// the fingerprints it matched, so the phone can say which contact it is.
+export type ContactMatch = Profile & { following: boolean; keys: string[] };
 
-export async function matchContacts(emails: string[]): Promise<ContactMatch[]> {
+const HASH = /^[0-9a-f]{64}$/;
+
+export async function matchContacts(emailHashes: string[], phoneHashes: string[]): Promise<{ matches?: ContactMatch[]; error?: string }> {
   const { supabase, userId } = await getSession();
-  if (!userId) return [];
-  const list = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))].slice(0, 100);
-  if (!list.length) return [];
-  const [{ data }, { data: follows }] = await Promise.all([
-    supabase.rpc("people_by_email", { emails: list }),
+  if (!userId) return { error: "Sign in first." };
+  const clean = (l: string[]) => [...new Set(l.filter((h) => typeof h === "string" && HASH.test(h)))];
+  const emails = clean(emailHashes);
+  const phones = clean(phoneHashes);
+  if (emails.length + phones.length > 2000) return { error: "Too many at once." };
+  if (!emails.length && !phones.length) return { matches: [] };
+  const [{ data, error }, { data: follows }] = await Promise.all([
+    supabase.rpc("people_from_contacts", { email_hashes: emails, phone_hashes: phones }),
     supabase.from("follows").select("following_id").eq("follower_id", userId),
   ]);
+  if (error) return { error: error.code === "P0001" ? error.message : "Couldn't check your contacts. Try again." };
   const followed = new Set((follows ?? []).map((f) => f.following_id as string));
-  type Row = { id: string; username: string; display_name: string; email: string };
-  return ((data ?? []) as Row[]).map((p) => ({
-    ...p,
-    timezone: "UTC",
-    created_at: "",
-    following: followed.has(p.id),
-  }));
+  type Row = Pick<Profile, "id" | "username" | "display_name" | "first_name" | "last_name" | "avatar_url"> & { matched: string };
+  const byId = new Map<string, ContactMatch>();
+  for (const r of (data ?? []) as Row[]) {
+    const had = byId.get(r.id);
+    if (had) had.keys.push(r.matched);
+    else {
+      const { matched, ...p } = r;
+      byId.set(r.id, { ...p, timezone: "UTC", created_at: "", following: followed.has(r.id), keys: [matched] });
+    }
+  }
+  return { matches: [...byId.values()] };
+}
+
+// Your own side of it: a phone number friends can find you by (kept only as a
+// fingerprint and its last two digits), and whether you can be found at all.
+export type FindMe = { phoneHint: string | null; findable: boolean };
+
+export async function loadFindMe(): Promise<FindMe | null> {
+  const { supabase, userId } = await getSession();
+  if (!userId) return null;
+  const { data } = await supabase.from("contact_keys").select("phone_hint, findable").eq("user_id", userId).maybeSingle();
+  return { phoneHint: data?.phone_hint ?? null, findable: data?.findable ?? true };
+}
+
+export async function saveFindMe(input: { phone?: string | null; findable?: boolean }): Promise<{ me?: FindMe; error?: string }> {
+  const { supabase, userId } = await getSession();
+  if (!userId) return { error: "Sign in first." };
+  const row: { user_id: string; updated_at: string; phone_hash?: string | null; phone_hint?: string | null; findable?: boolean } = {
+    user_id: userId,
+    updated_at: new Date().toISOString(),
+  };
+  if (input.phone !== undefined) {
+    if (input.phone === null || !input.phone.trim()) {
+      row.phone_hash = null;
+      row.phone_hint = null;
+    } else {
+      const key = phoneKey(input.phone);
+      if (!key) return { error: "That doesn't look like a phone number." };
+      row.phone_hash = await fingerprint(key);
+      row.phone_hint = key.slice(-2);
+    }
+  }
+  if (input.findable !== undefined) row.findable = Boolean(input.findable);
+  const { data, error } = await supabase
+    .from("contact_keys")
+    .upsert(row, { onConflict: "user_id" })
+    .select("phone_hint, findable")
+    .single();
+  if (error) return { error: "Couldn't save that. Try again." };
+  return { me: { phoneHint: data.phone_hint, findable: data.findable } };
 }
 
 export async function loadCore(userId: string): Promise<Core | null> {

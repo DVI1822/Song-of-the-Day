@@ -1882,6 +1882,7 @@ function Globe({
           {panel === "friends" && (
             <GlobeTab
               api={api}
+              me={me}
               friends={friends}
               addedMe={addedMe}
               seenBefore={songsSeenBefore}

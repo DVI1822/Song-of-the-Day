@@ -4,11 +4,15 @@ import { LegalLinks } from "@/components/Legal";
 import { Card, Shell, ghostButtonClass } from "@/components/Shell";
 import { requireProfile } from "@/lib/data";
 import { DeleteAccount } from "./DeleteAccount";
+import { FindMe } from "./FindMe";
 import { ScenePicker } from "./ScenePicker";
 
 export default async function SettingsPage() {
   const { supabase, profile } = await requireProfile();
-  const { data: blocks } = await supabase.rpc("my_blocks");
+  const [{ data: blocks }, { data: keys }] = await Promise.all([
+    supabase.rpc("my_blocks"),
+    supabase.from("contact_keys").select("phone_hint, findable").eq("user_id", profile.id).maybeSingle(),
+  ]);
   const blocked = (blocks ?? []) as { id: string; username: string; display_name: string }[];
 
   return (
@@ -20,6 +24,11 @@ export default async function SettingsPage() {
       <p className="mt-3 text-xs text-muted">
         Saving also updates your timezone to this device&apos;s, which decides when your midnight is.
       </p>
+
+      <h2 className="display mb-3 mt-10 text-xl">Finding you</h2>
+      <Card>
+        <FindMe initial={{ phoneHint: keys?.phone_hint ?? null, findable: keys?.findable ?? true }} />
+      </Card>
 
       <h2 className="display mb-3 mt-10 text-xl">Your scene</h2>
       <Card>

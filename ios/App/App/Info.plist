@@ -61,6 +61,8 @@
 	<string>TopTrack uses your rough location to draw your own sky, weather and scenery behind the Globe.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to put on the back of your song card.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>TopTrack checks which of your contacts are already on TopTrack so you can add them. Your contacts are never stored.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for the back of your song card or for your profile.</string>
 	<key>UIBackgroundModes</key>

@@ -17,10 +17,13 @@ import {
   addNote,
   deleteNote,
   matchContacts,
+  loadFindMe,
+  saveFindMe,
   previewSong,
   reportUser,
   searchPeople,
   type ContactMatch,
+  type FindMe,
   type NewPost,
   type ReportReason,
 } from "@/app/actions";
@@ -45,7 +48,11 @@ export type GlobeApi = {
   setPostPhoto?(postId: string, photoUrl: string | null): Promise<{ error?: string }>;
   searchPeople(q: string): Promise<(Profile & { following: boolean })[]>;
   follow(profileId: string): Promise<{ friend?: Friend; error?: string }>;
-  matchContacts(emails: string[]): Promise<ContactMatch[]>;
+  // which of your contacts are here, from fingerprints only (lib/contactKey.ts)
+  matchContacts(emailHashes: string[], phoneHashes: string[]): Promise<{ matches?: ContactMatch[]; error?: string }>;
+  // the number friends can find you by, and whether you can be found
+  findMe?(): Promise<FindMe | null>;
+  saveFindMe?(input: { phone?: string | null; findable?: boolean }): Promise<{ me?: FindMe; error?: string }>;
   // people not on your globe who know someone on it, most shared friends first
   mayKnow?(): Promise<MayKnow[]>;
   loadCore(userId: string): Promise<Core | null>;
@@ -224,6 +231,8 @@ export const serverApi: GlobeApi = {
   searchPeople,
   follow,
   matchContacts,
+  findMe: loadFindMe,
+  saveFindMe,
   mayKnow,
   loadCore,
   coreExtras: supabaseCoreExtras,
