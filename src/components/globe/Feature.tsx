@@ -29,6 +29,12 @@ import { PhotoButton } from "./PostPhoto";
 // how far the cover sits below the card's top: the poster row, then a gap
 export const FEATURE_HEAD = 44 + 14;
 
+// Letting go of a card (a swipe up or down, the X, a tap outside): for this
+// long the cover stays put and turns into the song's tile, round corners and
+// all, while everything else on the card fades. Then the Globe takes over
+// with the real tile in exactly that spot (GlobeApp: handoff).
+export const HANDOFF_MS = 110;
+
 export function Feature({
   post,
   me,
@@ -45,6 +51,8 @@ export function Feature({
   onPush,
   onSwipe,
   enter = 0,
+  tileW,
+  inked,
   onCore,
   api,
   onBlocked,
@@ -71,8 +79,13 @@ export function Feature({
   flipped: boolean;
   onFlip(): void;
   onClose(): void;
-  // swiped up: back into the Globe
-  onPush?: () => void;
+  // let go (swiped up or down, the X, a tap outside): back into the Globe.
+  // It's handed the cover, which the song's tile takes the place of.
+  onPush?: (cover: HTMLElement | null) => void;
+  // the song's tile on the Globe, its size as drawn, and whether it's inked
+  // (its outline), so the cover can turn into it
+  tileW?: number;
+  inked?: boolean;
   // swiped sideways: 1 for the next song, -1 for the one before. False when
   // there's no other song to go to.
   onSwipe?: (dir: 1 | -1) => boolean;
@@ -248,6 +261,7 @@ export function Feature({
 
   // ---- swiping ----
   const cardEl = useRef<HTMLDivElement | null>(null);
+  const coverWrap = useRef<HTMLDivElement | null>(null); // the cover, front and back
   const setCard = useCallback(
     (el: HTMLDivElement | null) => {
       cardEl.current = el;
@@ -304,15 +318,43 @@ export function Feature({
     leave(`translateX(${-dir * w * 1.05}px) rotate(${-dir * 12}deg)`, 240, "cubic-bezier(.4,0,.8,.6)");
     return true;
   };
-  // dir: -1 swiped up, 1 swiped down; either way it goes back into its spot.
-  // The card settles onto its song and melts away quickly; the song (solid,
-  // right under it) is what then shrinks back into the Globe as the camera
-  // pulls out, so there's only ever one cover moving, never two.
-  const push = (dir: 1 | -1 = -1) => {
+  // Back into the Globe (swiped up or down, the X, a tap outside). One cover
+  // the whole way: it carries on a little the way it was flung (never back),
+  // its corners round off and its outline comes in until it looks just like
+  // the song's tile, while the name, buttons and card fade. Then the Globe
+  // puts the real tile exactly there and shrinks it home (GlobeApp: handoff).
+  const push = (d?: Drag) => {
     if (gone.current || !onPush) return;
-    leave(`translateY(${dir * 6}px) scale(0.94)`, 200, "cubic-bezier(.3,0,.6,1)");
-    onPush();
+    const el = cardEl.current;
+    gone.current = true;
+    hint.current?.cancel();
+    const wrap = coverWrap.current;
+    if (el?.animate) {
+      const from = el.style.transform || "none";
+      // where the fling was taking it, slowing to a stop
+      const to = d ? sway({ ...d, dy: d.dy + Math.max(-60, Math.min(60, d.vy * 70)) }) : from;
+      el.style.transform = "";
+      el.animate([{ transform: from }, { transform: to }], { duration: HANDOFF_MS, easing: "cubic-bezier(.2,.7,.4,1)", fill: "forwards" });
+      // the dimming over the Globe goes too, so the tile shows as bright as the cover
+      (el.parentElement?.firstElementChild as HTMLElement | null)?.animate?.([{ opacity: 0 }], { duration: HANDOFF_MS, easing: "ease-out", fill: "forwards" });
+      for (const c of Array.from(el.children))
+        if (c !== wrap) (c as HTMLElement).animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: "ease-out", fill: "forwards" });
+      // the cover becomes the tile: the tiles' round corners (26%), their ink outline
+      const s = tileW ? cover / tileW : 1;
+      const ring = inked ? `0 0 0 ${(2 * s).toFixed(2)}px #1D2433` : "0 0 0 0 rgba(29,36,51,0)";
+      for (const f of Array.from(spinner.current?.children ?? []))
+        (f as HTMLElement).animate?.(
+          [
+            { borderRadius: `${radius}px`, boxShadow: "0 40px 90px -30px rgba(13,42,63,0.55), 0 0 60px -10px rgba(217,255,248,0.33)" },
+            { borderRadius: `${Math.round(0.26 * cover)}px`, boxShadow: ring },
+          ],
+          { duration: HANDOFF_MS, easing: "ease-out", fill: "forwards" },
+        );
+    }
+    onPush(wrap);
   };
+  // the X and a tap outside the card go the same way
+  const close = () => (onPush && !still ? push() : onClose());
   const down = (e: React.PointerEvent) => {
     dragged.current = false;
     if (still || gone.current || e.button > 0 || drag.current) return;
@@ -351,8 +393,8 @@ export function Feature({
       if (d.axis === "x" && (Math.abs(d.dx) > w * 0.22 || (Math.abs(d.vx) > 0.45 && Math.abs(d.dx) > 30))) {
         if (swipe(d.dx < 0 ? 1 : -1)) return;
       }
-      if (d.axis === "y" && onPush && (d.dy < -90 || (d.vy < -0.45 && d.dy < -30))) return push(-1);
-      if (d.axis === "y" && onPush && (d.dy > 90 || (d.vy > 0.45 && d.dy > 30))) return push(1);
+      if (d.axis === "y" && onPush && (d.dy < -90 || (d.vy < -0.45 && d.dy < -30))) return push(d);
+      if (d.axis === "y" && onPush && (d.dy > 90 || (d.vy > 0.45 && d.dy > 30))) return push(d);
     }
     settle(from);
   };
@@ -366,8 +408,7 @@ export function Feature({
       if (k.still || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "ArrowRight") k.swipe(1);
       else if (e.key === "ArrowLeft") k.swipe(-1);
-      else if (e.key === "ArrowUp") k.push(-1);
-      else if (e.key === "ArrowDown") k.push(1);
+      else if (e.key === "ArrowUp" || e.key === "ArrowDown") k.push();
       else return;
       e.preventDefault();
     };
@@ -397,7 +438,7 @@ export function Feature({
       />
       <button
         type="button"
-        onClick={onClose}
+        onClick={close}
         aria-label="Back to the globe"
         className="absolute inset-0 cursor-default touch-none"
       />
@@ -467,7 +508,7 @@ export function Feature({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               aria-label="Close"
               className="flex h-11 w-11 items-center justify-center text-card-ink"
             >
@@ -475,7 +516,7 @@ export function Feature({
             </button>
           </div>
         </div>
-        <div className="relative">
+        <div ref={coverWrap} className="relative">
           {flagging ? (
           <div className="relative overflow-hidden" style={{ width: cover, height: cover, borderRadius: radius }}>
             <Cover

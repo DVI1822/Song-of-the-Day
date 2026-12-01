@@ -171,14 +171,18 @@ export { runs as nearFar };
 // The core, on its own canvas in the globe's middle so the tiles in front
 // cover it and the ones behind don't.
 let coreRes = 1; // the core canvas's sharpness, as a multiple of the screen's
-export function drawSignalCore(s: Motion, cv: HTMLCanvasElement | null, { L }: Live, weather: Weather | null) {
+export function drawSignalCore(s: Motion, cv: HTMLCanvasElement | null, { L, zFeat }: Live, weather: Weather | null) {
   if (!cv) return;
   const e = envOf(s, weather);
   const Rc = 50 * L.s,
     size = Rc * 3.2;
   // flying into it, the inside view takes over (CoreInside.tsx) before this
   // canvas is blown up past its sharpness
-  const op = s.lens === null ? Math.max(0, Math.min(1, 1 - (s.zoom - 1.35) / 0.45)) : 1;
+  // close in on a song it's out of the way: its rings sat across the song's
+  // cover (and cut corners off it where their planes crossed); back as the
+  // camera pulls out
+  const lp = Math.max(0, Math.min(1, (s.zoom - 1) / (zFeat - 1)));
+  const op = s.lens === null ? Math.max(0, Math.min(1, 1 - (s.zoom - 1.35) / 0.45)) : (1 - lp) * (1 - lp);
   const opS = op.toFixed(3);
   if (cv.style.opacity !== opS) cv.style.opacity = opS;
   if (op <= 0) return; // gone: nothing to draw until you fly back out
