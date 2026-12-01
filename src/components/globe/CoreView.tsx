@@ -228,7 +228,8 @@ export function CoreView({
 
       {/* who it is */}
       <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
-        <div className="flex max-w-full items-center gap-3">
+        {/* the picture alone on the left; name, then @username and globe count, on its right */}
+        <div className="flex max-w-full items-center gap-3 text-left">
           <div className="pointer-events-auto flex-none">
             <Avatar
               url={profile?.avatar_url ?? null}
@@ -237,13 +238,19 @@ export function CoreView({
               onOpen={profile ? (r) => setBig(r) : undefined}
             />
           </div>
-          <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
-            {profile?.display_name}
+          <div className="flex min-w-0 flex-col">
+            <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
+              {profile?.display_name}
+            </div>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
+              <span className="min-w-0 truncate">@{profile?.username}</span>
+              {count > 0 && (
+                <span className="whitespace-nowrap">
+                  · {count} {count === 1 ? "person" : "people"} on {mine ? "your" : "their"} globe
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="text-[12.5px]" style={{ color: muted }}>
-          @{profile?.username}
-          {count > 0 && ` · ${count} ${count === 1 ? "person" : "people"} on ${mine ? "your" : "their"} globe`}
         </div>
         {profile && <Bio key={profile.id} api={api} userId={profile.id} mine={mine} muted={muted} night={night} />}
       </div>
