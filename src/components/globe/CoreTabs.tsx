@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addDays, formatDay, monthKey, monthName } from "@/lib/day";
-import type { CoreExtras, Post, Profile, SavedSong, Taste } from "@/lib/types";
+import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { SongPlayer, usePreview } from "./Preview";
 import { Cover, Face } from "./ui";
 
@@ -23,20 +23,115 @@ const hand = "display text-[22px] leading-none";
 
 // --- the shelf of numbers above the tabs ---------------------------------------------
 
-export function Shelf({ items }: { items: { n: string; label: string; icon?: "flame" | "crown" }[] }) {
+export type ShelfItem = { n: string; label: string; icon?: "flame" | "crown"; onTap?: () => void; on?: boolean };
+
+// The chips wrap onto a second line rather than scroll sideways: inside a
+// panel that swipes away, a sideways scroll on a phone never gets the touch.
+export function Shelf({ items }: { items: ShelfItem[] }) {
+  const chip = "flex flex-none items-center gap-1.5 rounded-[14px] border-2 border-[#1D2433] px-2.5 py-1.5 text-xs shadow-[2px_2px_0_rgba(29,36,51,0.15)]";
   return (
-    <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" aria-label="Stats">
-      {items.map((it) => (
-        <div
-          key={it.label}
-          className="flex flex-none items-center gap-1.5 rounded-[14px] border-2 border-[#1D2433] bg-[#FFFDF6] px-2.5 py-1.5 text-xs shadow-[2px_2px_0_rgba(29,36,51,0.15)]"
-        >
-          {it.icon === "flame" && <Flame size={13} />}
-          {it.icon === "crown" && <Crown size={15} />}
-          <b className="display text-[19px] leading-[0.8]">{it.n}</b>
-          {it.label}
-        </div>
-      ))}
+    <div className="flex flex-wrap gap-1.5" aria-label="Stats">
+      {items.map((it) => {
+        const inner = (
+          <>
+            {it.icon === "flame" && <Flame size={13} />}
+            {it.icon === "crown" && <Crown size={15} />}
+            <b className="display text-[19px] leading-[0.8]">{it.n}</b>
+            {it.label}
+            {it.onTap && (
+              <span
+                aria-hidden
+                className="ml-0.5 h-[7px] w-[7px] border-b-2 border-r-2 border-[#1D2433] transition-transform duration-300"
+                style={{ transform: it.on ? "translateY(2px) rotate(-135deg)" : "translateY(-2px) rotate(45deg)" }}
+              />
+            )}
+          </>
+        );
+        return it.onTap ? (
+          <button
+            key={it.label}
+            type="button"
+            onClick={it.onTap}
+            aria-expanded={!!it.on}
+            className={`${chip} active:translate-y-[1px]`}
+            style={{ background: it.on ? WASH : "#FFFDF6" }}
+          >
+            {inner}
+          </button>
+        ) : (
+          <div key={it.label} className={chip} style={{ background: "#FFFDF6" }}>
+            {inner}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Who crowned your songs: each of your crowned songs, newest first, with the
+// faces of the people who crowned it. Only on your own globe.
+export function CrownedByCard({
+  list,
+  posts,
+  onPerson,
+}: {
+  list: CrownedBy[] | null;
+  posts: Post[];
+  onPerson?: (p: Profile) => void;
+}) {
+  const byId = useMemo(() => new Map(posts.map((p) => [p.id, p])), [posts]);
+  const songs = useMemo(() => {
+    const out: { id: string; day: string; post: Post | undefined; by: Profile[] }[] = [];
+    const at = new Map<string, number>();
+    for (const c of list ?? []) {
+      if (!at.has(c.post_id)) {
+        at.set(c.post_id, out.length);
+        out.push({ id: c.post_id, day: c.day, post: byId.get(c.post_id), by: [] });
+      }
+      out[at.get(c.post_id)!].by.push(c.by);
+    }
+    return out.sort((a, b) => b.day.localeCompare(a.day));
+  }, [list, byId]);
+  return (
+    <div className={`${card} rise-in flex flex-col gap-1`}>
+      <div className={hand}>Who crowned you</div>
+      <p className="pb-1 text-[11px] text-muted">Only you can see this. A day&apos;s crowns show up the next morning.</p>
+      {list === null ? (
+        <p className="text-sm text-muted">Loading…</p>
+      ) : songs.length === 0 ? (
+        <p className="text-sm text-muted">No crowns yet. When a friend crowns your song, they show up here.</p>
+      ) : (
+        songs.map((s, j) => (
+          <div key={s.id} className={`flex flex-col gap-2 py-2.5 ${j ? "border-t border-card-ink/[0.08]" : ""}`}>
+            <div className="flex items-center gap-3">
+              <Cover src={s.post?.artwork_url} seed={s.post?.title ?? s.id} size={38} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="text-[11px] text-muted">{formatDay(s.day)}</div>
+                <div className="truncate text-[13.5px] font-semibold">{s.post?.title ?? "Your song"}</div>
+                {s.post && <div className="truncate text-[11px] text-muted">{s.post.artist}</div>}
+              </div>
+              <span className="flex flex-none items-center gap-1 text-[11px] text-muted">
+                {s.by.length}
+                <Crown size={12} />
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 pl-[50px]">
+              {s.by.map((p, k) => (
+                <button
+                  key={p.id + k}
+                  type="button"
+                  onClick={() => onPerson?.(p)}
+                  disabled={!onPerson}
+                  className="flex items-center gap-1.5 rounded-full border-[1.5px] border-[#1D2433] bg-[#FFFDF6] py-0.5 pl-0.5 pr-2.5 text-xs font-semibold"
+                >
+                  <Face p={p} size={22} />
+                  {p.display_name.split(" ")[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
     </div>
   );
 }
@@ -153,7 +248,7 @@ export function TastePane({ taste, failed, first }: { taste: Taste | null; faile
       </Section>
 
       {genres.length > 0 && (
-        <Section id="genres" title="What you spin" note="by genre">
+        <Section id="genres" title="Top genre" note="by genre">
           <div className="flex items-center gap-3">
             <Record slices={genres.map((g, i) => ({ n: g.n, color: SLICE[i] }))} />
             <div className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
@@ -170,13 +265,13 @@ export function TastePane({ taste, failed, first }: { taste: Taste | null; faile
       )}
 
       {taste.decades.length > 0 && (
-        <Section id="decades" title="When it's from" note="release year">
+        <Section id="decades" title="Top decade" note="release year">
           <Decades list={taste.decades} />
         </Section>
       )}
 
       {taste.artists.length > 0 && (
-        <Section id="artists" title="Most picked" note="artists">
+        <Section id="artists" title="Top artist" note="most picked">
           <div className="flex flex-col gap-2">
             {taste.artists.map((a, i) => (
               <div key={a.name} className="flex items-center gap-2.5">
@@ -443,10 +538,11 @@ export function SongsPane({
 
 // --- Tracks -----------------------------------------------------------------------------
 
-// Your own core: the songs you saved from friends, the songs you crowned, and
-// your own songs by day. Someone else's core shows only their songs: what
-// they saved and crowned is theirs alone.
-type TrackView = "saved" | "crowned" | "mine";
+// Your own core: the songs you crowned, your own songs, and the songs you
+// saved from friends, each bundled by month in sections that fold shut.
+// Someone else's core shows only their songs: what they saved and crowned is
+// theirs alone.
+type TrackView = "crowned" | "mine" | "saved";
 
 export function TracksPane({
   posts,
@@ -469,20 +565,22 @@ export function TracksPane({
   mine: boolean;
   onToday?: () => void;
 }) {
-  const [view, setView] = useState<TrackView>("saved");
+  const [view, setView] = useState<TrackView>("crowned");
   const [open, setOpen] = useState<string | null>(null);
-  const songs = posts ? (
-    <SongsPane posts={posts} today={today} picks={picks} feels={feels} first={first} mine={mine} onToday={onToday} />
-  ) : (
-    <p className="text-sm text-muted">Loading…</p>
-  );
-  if (!mine) return songs;
+  if (!mine)
+    return posts ? (
+      <SongsPane posts={posts} today={today} picks={picks} feels={feels} first={first} mine={mine} onToday={onToday} />
+    ) : (
+      <p className="text-sm text-muted">Loading…</p>
+    );
   const views: [TrackView, string][] = [
-    ["saved", "Saved"],
     ["crowned", "Crowned"],
     ["mine", "Your songs"],
+    ["saved", "Saved"],
   ];
-  const list = view === "saved" ? saved : view === "crowned" ? crowned : null;
+  const list = view === "saved" ? saved : view === "crowned" ? crowned : posts;
+  const todayPost = view === "mine" ? (posts?.find((p) => p.day === today) ?? null) : null;
+  const rest = list && todayPost ? list.filter((p) => p.id !== todayPost.id) : list;
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex gap-1 self-start rounded-[13px] p-[3px]" style={{ background: WASH }} role="group" aria-label="Which songs">
@@ -491,7 +589,10 @@ export function TracksPane({
             key={v}
             type="button"
             aria-pressed={view === v}
-            onClick={() => setView(v)}
+            onClick={() => {
+              setView(v);
+              setOpen(null);
+            }}
             className="rounded-[10px] px-3 py-1.5 text-xs font-semibold"
             style={view === v ? { background: "#FFFDF6", color: INK, boxShadow: `0 0 0 1.5px ${INK}` } : { color: "#6A7380" }}
           >
@@ -499,31 +600,135 @@ export function TracksPane({
           </button>
         ))}
       </div>
-      {view === "mine" ? (
-        songs
-      ) : list === undefined || list === null ? (
+      {todayPost && (
+        <SongRow p={todayPost} label="Today" open={open} setOpen={setOpen} picks={picks} feels={feels} boxed onTap={onToday} />
+      )}
+      {list === undefined || list === null ? (
         <p className="text-sm text-muted">Loading…</p>
-      ) : list.length ? (
-        <Playlist
-          l={
-            view === "saved"
-              ? { key: "saved", name: "Saved from friends", songs: list, disc: GREEN }
-              : { key: "crowned", name: "Songs you crowned", songs: list, disc: GOLD }
-          }
-          first={first}
-          mine
+      ) : rest && rest.length ? (
+        <ByMonth
+          key={view}
+          view={view}
+          songs={rest}
+          today={today}
           open={open}
           setOpen={setOpen}
-          picks={{}}
-          feels={{}}
+          picks={view === "mine" ? picks : {}}
+          feels={view === "mine" ? feels : {}}
         />
-      ) : (
+      ) : todayPost ? null : (
         <p className="text-sm text-muted">
           {view === "saved"
             ? "Songs you save from friends land here. Tap the bookmark on any song."
-            : "Each day, crown your favourite song on your globe. They collect here."}
+            : view === "crowned"
+              ? "Each day, crown your favourite song on your globe. They collect here."
+              : "Your songs land here, one a day."}
         </p>
       )}
+    </div>
+  );
+}
+
+// Songs bundled by the month they're from, newest first. The newest month
+// starts open and the rest folded; each folds open or shut with a tap and
+// plays as a playlist.
+function ByMonth({
+  view,
+  songs,
+  today,
+  open,
+  setOpen,
+  picks,
+  feels,
+}: {
+  view: TrackView;
+  songs: Post[];
+  today: string;
+  open: string | null;
+  setOpen(id: string | null): void;
+  picks: Record<string, number>;
+  feels: Record<string, number>;
+}) {
+  const months = useMemo(() => {
+    const m = new Map<string, Post[]>();
+    for (const p of [...songs].sort((a, b) => b.day.localeCompare(a.day))) {
+      const k = monthKey(p.day);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k)!.push(p);
+    }
+    return [...m.entries()];
+  }, [songs]);
+  const [shut, setShut] = useState<Set<string>>(() => new Set(months.slice(1).map(([k]) => k)));
+  const pv = usePreview();
+  const [note, setNote] = useState<{ k: string; text: string } | null>(null);
+  const thisYear = today.slice(0, 4);
+  return (
+    <div className="flex flex-col gap-2.5">
+      {months.map(([k, list]) => {
+        const on = !shut.has(k);
+        const name = monthName(k, k.slice(0, 4) !== thisYear);
+        return (
+          <div key={k} className={`${card} !p-0`}>
+            <div className="flex items-center gap-2 py-1.5 pl-3.5 pr-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setShut((s) => {
+                    const n = new Set(s);
+                    if (n.has(k)) n.delete(k);
+                    else n.add(k);
+                    return n;
+                  })
+                }
+                aria-expanded={on}
+                className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
+              >
+                <span className={`${hand} truncate`}>{name}</span>
+                <span className="flex-none text-[11px] text-muted">
+                  {list.length} {list.length === 1 ? "song" : "songs"}
+                </span>
+                <span
+                  aria-hidden
+                  className="ml-auto mr-1 h-[9px] w-[9px] flex-none border-b-[2.5px] border-r-[2.5px] border-[#1D2433] transition-transform duration-300"
+                  style={{ transform: on ? "translateY(2px) rotate(-135deg)" : "translateY(-2px) rotate(45deg)" }}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const text = await pv.startShuffle(list, true);
+                  setNote(text ? { k, text } : null);
+                }}
+                aria-label={`Play ${name}`}
+                className="flex h-9 w-9 flex-none items-center justify-center rounded-full border-2 border-[#1D2433] shadow-[2px_2px_0_#1D2433]"
+                style={{ background: CORAL }}
+              >
+                <svg width="12" height="14" viewBox="0 0 14 16" aria-hidden>
+                  <path d="M2 1.5v13L13 8z" fill={INK} />
+                </svg>
+              </button>
+            </div>
+            {note?.k === k && <p className="px-3.5 pb-1 text-[11px] text-muted">{note.text}</p>}
+            {on && (
+              <div className="rise-in flex flex-col px-3 pb-1.5">
+                {list.map((p) => (
+                  <div key={p.id} className="border-t border-card-ink/[0.08]">
+                    <SongRow
+                      p={p}
+                      label={formatDay(p.day)}
+                      by={view !== "mine" && "by" in p ? `${(p as SavedSong).by.display_name.split(" ")[0]}'s song` : undefined}
+                      open={open}
+                      setOpen={setOpen}
+                      picks={picks}
+                      feels={feels}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

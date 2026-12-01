@@ -64,6 +64,9 @@ export type Reactions = { feels: { user: Profile; created_at: string }[]; notes:
 // A song you saved to your core, with who posted it.
 export type SavedSong = Post & { by: Profile; saved_at: string };
 
+// One crown on one of your own songs, and who gave it.
+export type CrownedBy = { post_id: string; day: string; by: Profile };
+
 // Something someone did on your song today: felt it, or left a note.
 export type Activity = { kind: "feel" | "note"; id: string; at: string; user: Profile; body?: string };
 

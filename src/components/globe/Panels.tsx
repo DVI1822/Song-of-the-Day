@@ -110,7 +110,7 @@ function GlobeList({
 }
 
 // ---------------------------------------------------------------------------
-// The Globe tab: today's songs as a list, the list view of the Globe. Only
+// The TopTracks tab (on the daily Globe): today's songs as a list, the list view of the Globe. Only
 // people who have posted today show up, newest song on top (it rises in and
 // the rest slide down). Each row leads with the cover and the song, then who
 // picked it, their streak and when. Tap anywhere on the row to fly to the
@@ -440,7 +440,7 @@ const EyeIcon = () => (
   </svg>
 );
 
-// The Globe tab's second half: look people up by name or username and add
+// The TopTracks tab's second half: look people up by name or username and add
 // them. Before you type, it offers whoever added you (Add back) and a few
 // people you may know.
 function AddToGlobe({

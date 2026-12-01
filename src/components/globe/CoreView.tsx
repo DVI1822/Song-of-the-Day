@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { addDays, initials, streak, todayIn } from "@/lib/day";
-import type { CoreExtras, Post, Profile, SavedSong, Taste } from "@/lib/types";
+import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { BIO_MAX, type GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
-import { PeoplePane, Shelf, TastePane, TracksPane } from "./CoreTabs";
+import { CrownedByCard, PeoplePane, Shelf, TastePane, TracksPane, type ShelfItem } from "./CoreTabs";
 import { Safety } from "./Safety";
 import { Person } from "./Person";
 import { PanelSwipe } from "./pull";
@@ -14,9 +14,10 @@ import { BackIcon, GearIcon, glass, TabIcon } from "./ui";
 
 export type CoreTab = "taste" | "tracks" | "friends";
 type Tab = CoreTab;
+// TopTracks on top, like the daily Globe's TopTracks tab
 const TABS: [Tab, string][] = [
-  ["taste", "Taste"],
   ["tracks", "TopTracks"],
+  ["taste", "Taste"],
   ["friends", "Friends"],
 ];
 
@@ -94,6 +95,9 @@ export function CoreView({
   const [taste, setTaste] = useState<Taste | null>(null);
   const [tasteFailed, setTasteFailed] = useState(false);
   const [rank, setRank] = useState<number | null>(null);
+  // your own globe: who crowned your songs, behind the crowns chip
+  const [crownsOpen, setCrownsOpen] = useState(false);
+  const [crownedBy, setCrownedBy] = useState<CrownedBy[] | null>(null);
   if (shown !== id) {
     // a different core: start again with the panels put away
     setShown(id);
@@ -101,6 +105,8 @@ export function CoreView({
     setTaste(null);
     setTasteFailed(false);
     setRank(null);
+    setCrownsOpen(false);
+    setCrownedBy(null);
     setTab(null);
     setFlagging(false);
   }
@@ -131,6 +137,14 @@ export function CoreView({
       clearTimeout(timer);
     };
   }, [id, api]);
+  useEffect(() => {
+    if (!crownsOpen || !mine || crownedBy || !api.crownedBy) return;
+    let on = true;
+    api.crownedBy().then((l) => on && setCrownedBy(l));
+    return () => {
+      on = false;
+    };
+  }, [crownsOpen, mine, crownedBy, api]);
   // a panel opened: start it at the top
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -144,9 +158,14 @@ export function CoreView({
 
   const days = list.map((p) => p.day);
   const crowns = Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
-  const shelf: { n: string; label: string; icon?: "flame" | "crown" }[] = [
+  const shelf: ShelfItem[] = [
     { n: posts ? String(streak(days, today)) : "–", label: "day streak", icon: "flame" },
-    { n: extras ? String(crowns) : "–", label: crowns === 1 ? "crown" : "crowns", icon: "crown" },
+    {
+      n: extras ? String(crowns) : "–",
+      label: crowns === 1 ? "crown" : "crowns",
+      icon: "crown",
+      ...(mine && api.crownedBy ? { onTap: () => setCrownsOpen((o) => !o), on: crownsOpen } : {}),
+    },
     ...(rank ? [{ n: `#${rank}`, label: "this month" }] : []),
     { n: posts ? String(list.length) : "–", label: list.length === 1 ? "song" : "songs" },
     { n: posts ? String(bestStreak(days)) : "–", label: "best streak" },
@@ -284,6 +303,7 @@ export function CoreView({
             {tab === "taste" && (
               <>
                 <Shelf items={shelf} />
+                {mine && crownsOpen && <CrownedByCard list={crownedBy} posts={list} onPerson={onPerson} />}
                 <TastePane taste={taste} failed={tasteFailed} first={first} />
               </>
             )}
