@@ -364,8 +364,8 @@ export const LAUNCH_DEFS = `<defs>
 // longest the paper waits for the page before the songs fly in anyway, then
 // for smooth frames, ms; and the longest the finished globe and crown wait
 // on the page before fading, s
-const MAX_WAIT = 4000;
-const CALM_WAIT = 700;
+const MAX_WAIT = 3000;
+const CALM_WAIT = 350;
 const HOLD = 3;
 const waiting = () => !!document.querySelector("[data-launch-wait]");
 
