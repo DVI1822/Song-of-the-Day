@@ -221,9 +221,10 @@ export const OpenIcon = () => (
 
 
 // One play button for the song's 30-second sample, which keeps playing after
-// this card closes. A song with no sample shows its platform's own player
-// instead, as that platform makes it (for Spotify, Spotify's embed with its
-// 30 seconds). Whole songs open in the listener's own music app.
+// this card closes. One tap starts it. A song posted without a sample looks
+// for one as the card opens (iTunes, then Deezer). Only a song with no sample
+// anywhere shows its platform's own player, already open, so it's still one
+// tap (on the platform's play). Whole songs open in the listener's own music app.
 export function SongPlayer({
   post,
   big = false,
@@ -238,24 +239,38 @@ export function SongPlayer({
   // the song Play is on counts as this card's own, so pause here pauses it
   const inShuffle = pv.shuffle?.now.id === post.id;
   const mine = pv.key === key || inShuffle;
-  const [embedOpen, setEmbedOpen] = useState(false);
   const links = post.platform_links ?? {};
   const embed = embedFor(links, post.song_url);
+  // the sample: saved with the post, found as the card opened, or still looking
+  const [look, setLook] = useState<{ id: string; url: string | null } | null>(null);
+  useEffect(() => {
+    if (post.preview_url) return;
+    let live = true;
+    const done = (url: string | null) => live && setLook({ id: post.id, url });
+    fetch(`/api/sample?post=${post.id}`)
+      .then((r) => (r.ok ? r.json() : { url: null }))
+      .then((d: { url: string | null }) => done(d.url ?? null))
+      .catch(() => done(null));
+    return () => {
+      live = false;
+    };
+  }, [post.id, post.preview_url]);
+  const found = post.preview_url ?? (look?.id === post.id ? look.url : undefined);
+  const noSample = found === null;
   const paused = mine && (inShuffle ? pv.shuffle?.paused : pv.track?.paused);
-  const canPlay = Boolean(post.preview_url || embed);
+  // while still looking, the button stays, in case there's a sample after all
+  const canPlay = !noSample;
   const size = big ? 54 : 44;
-  const playing = embedOpen || (mine && !paused);
+  const playing = mine && !paused;
 
   const toggle = () => {
-    if (embedOpen) return setEmbedOpen(false);
     // pause, or carry on, without losing your place
     if (inShuffle) return pv.shuffleToggle();
     if (mine && pv.track) return pv.toggle();
-    if (post.preview_url) pv.play(key, post.preview_url, undefined, post);
-    else if (embed) {
-      pv.stop();
-      setEmbedOpen(true);
-    }
+    // not heard back yet: play through the finder, which sends the player on
+    // to the sound, so this tap still counts
+    const url = found ?? `/api/sample?post=${post.id}&audio=1`;
+    pv.play(key, url, undefined, found ? { ...post, preview_url: found } : post);
   };
 
   const progress = mine ? { at: pv.at * 1000, of: 30_000 } : null;
@@ -328,7 +343,7 @@ export function SongPlayer({
           )}
         </p>
       )}
-      {embed && embedOpen && (
+      {embed && noSample && (
         <iframe
           title={embed.platform === "spotify" ? "Spotify player" : "Player"}
           src={embed.src}

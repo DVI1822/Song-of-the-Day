@@ -3,7 +3,7 @@ import { type NextRequest } from "next/server";
 // A song's 30-second preview, passed through so the Globe may listen for its
 // beat (Apple's and Spotify's servers don't let pages read the audio
 // directly). Only preview hosts, only audio, and at most 3MB.
-const HOSTS = [/\.itunes\.apple\.com$/, /\.mzstatic\.com$/, /^p\.scdn\.co$/];
+const HOSTS = [/\.itunes\.apple\.com$/, /\.mzstatic\.com$/, /^p\.scdn\.co$/, /\.dzcdn\.net$/];
 
 export async function GET(request: NextRequest) {
   let url: URL;
