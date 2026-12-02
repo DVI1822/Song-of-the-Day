@@ -9,7 +9,7 @@ import { MoreIcon } from "./Safety";
 import { RedoArrows } from "./Redo";
 import { ShareIcon } from "./ShareStory";
 import { PlayAllIcon } from "./Shuffle";
-import { CloseIcon, GearIcon, glass, RecenterIcon, TabIcon } from "./ui";
+import { CloseIcon, GearIcon, glass, GlobePlusIcon, RecenterIcon, TabIcon } from "./ui";
 import { SCENES } from "./SceneWheel";
 
 // The key: what every button on TopTrack does, drawn with the real icons.
@@ -138,9 +138,9 @@ const PAGES: Page[] = [
       { icon: <Tab><TabIcon name="globe" /></Tab>, name: "TopTracks", text: "The top tab on the left: today's songs as a list. Only people who have posted today show up, newest song on top, with who picked it, their streak (the flame: days in a row they've posted) and when. Tap anywhere on a row to fly to that song on the Globe. The play button on the right plays it right here; tap again to pause. Below, “Add to my globe” looks people up by name or username, with anyone who added you and a few people you may know. In the app, Connect under the search checks which of your contacts are already here (only scrambled fingerprints of their numbers and emails are sent, and nothing is kept) and lists the rest to invite. Invite, beside the TopTracks header, sends your link to anyone in one tap. A red number means new songs. Tap any side tab, or grab it and pull it out like a drawer; push it back to put it away." },
       { icon: <Tab><TabIcon name="friends" /></Tab>, name: "Friends", text: "In My Globe, the Friends tab on the left has two tabs at the top. Friends: likes and notes on your song, everyone on your globe (who has posted today and who hasn't) and anyone you've hidden. Add: look people up by name or username, Invite to send your link, Connect contacts (in the app), who added you, and People you may know: people from your contacts, marked “From contacts” with the name you saved them under, then friends of your friends. Contacts who aren't here yet are listed below to invite. Only scrambled fingerprints of your contacts' numbers and emails are sent, and nothing is kept. A number on the My Globe tab means someone added you or liked your song." },
       {
-        icon: <span className="flex h-10 w-10 items-center justify-center"><span className="rounded-full bg-accent px-2 py-1 text-[10px] font-semibold text-white">Add</span></span>,
-        name: "Add",
-        text: "Puts their songs on your globe. When they add you back, you're mutual friends.",
+        icon: <Round><GlobePlusIcon size={20} /></Round>,
+        name: "Add to my globe",
+        text: "The globe with a plus at the top right of someone's globe, across from Recenter. Puts their songs on your globe; it turns into a tick once they're on it. When they add you back, you're mutual friends.",
       },
       { icon: <span className="flex h-10 w-10 items-center justify-center text-card-ink"><CrownIcon on size={34} stroke={1.4} /></span>, name: "Your TopTrack", text: "Once you've posted, tap the crown, the fourth button under a friend's song, to crown it your TopTrack today. The crown lands on their cover with confetti. One crown a day, never your own, and you can move it until midnight. Each crown is a point for them. Only they can see who crowned their songs, on My Globe." },
       { icon: <Tab right><CrownIcon on={false} size={15} stroke={1.8} /></Tab>, name: "Leaderboard", text: "The tab on the right with the crown. Everyone on your globe by points this month, most first; the leader wears the crown. Each morning it adds the day before's crowns." },
@@ -160,6 +160,7 @@ const PAGES: Page[] = [
       { icon: <Tab><TabIcon name="songs" /></Tab>, name: "TopTracks, Taste, Friends", text: "The tabs on the left of My Globe. TopTracks is the songs you crowned, your own songs and the songs you saved, each bundled by month; tap a month to fold it open or shut. Taste is your Taste Overview with your top genre, decade and artists; tap your crowns there to see who crowned your songs. Friends has two tabs: Friends (everyone on your globe) and Add (search, your contacts and who you may know). Tap a tab to pull it out, scroll through it, and tap it again or swipe it left to put it away." },
       { icon: <Tab><TabIcon name="globe" /></Tab>, name: "Daily Globe", text: "The red tab on the right of My Globe, straight across from My Globe. Swipes the daily Globe back in from the right." },
       { icon: <Round><RecenterIcon /></Round>, name: "Recenter", text: "The round button at the globe's lower right on My Globe. Stands the globe back upright." },
+      { icon: <Tile />, name: "TopTrack today", text: "Under every globe, yours or anyone's: the song they picked today. Tap it to open the card, and swipe it up or down to put it back. A handy way to explore people's picks before adding them." },
       { icon: <Round><RedoArrows /></Round>, name: "One redo a day", text: "Changed your mind? Open your song and tap the arrows on its cover. It gets sucked away and you pick another, once a day." },
       { icon: <Round><CalendarIcon /></Round>, name: "Your archive", text: "At midnight your song moves into your core, sorted into a playlist for each month." },
       { icon: <Half><CoreIcon on /></Half>, name: "Saved", text: "Songs you saved from friends, kept in your core." },

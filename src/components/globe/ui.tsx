@@ -161,6 +161,17 @@ export function TabIcon({ name }: { name: "friends" | "find" | "songs" | "globe"
 }
 
 // Bring the songs to the front: the button at the globe's bottom right.
+// Add someone to your globe: a little globe with a plus on its shoulder.
+// Once they're on it, the plus turns into a tick.
+export const GlobePlusIcon = ({ added = false, size = 22 }: { added?: boolean; size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="10" cy="14" r="7.2" />
+    <ellipse cx="10" cy="14" rx="3" ry="7.2" />
+    <path d="M2.8 14h14.4" />
+    {added ? <path d="M15.6 5.2l2.2 2.2 4.4-4.6" /> : <path d="M19 2v6.4M15.8 5.2h6.4" />}
+  </svg>
+);
+
 export const RecenterIcon = () => (
   <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <circle cx="12" cy="12" r="6.5" />

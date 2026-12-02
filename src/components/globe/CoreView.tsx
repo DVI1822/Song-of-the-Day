@@ -39,7 +39,6 @@ export function CoreView({
   h,
   onClose,
   onOpenToday,
-  onAdd,
   onMessage,
   onHome,
   onHeader,
@@ -52,6 +51,7 @@ export function CoreView({
   friendsPane,
   newPeople = 0,
   onTab,
+  under = false,
 }: {
   profile: Profile | null;
   posts: Post[] | null; // null while loading
@@ -66,7 +66,6 @@ export function CoreView({
   h: number;
   onClose(): void;
   onOpenToday?: () => void; // their tile on the globe; without one, today opens here
-  onAdd?: () => Promise<string | null>; // for someone not on your globe yet
   onMessage?: () => void; // for someone you can message
   onHome?: () => void; // someone else's core: back to your own
   onHeader?: (bottom: number) => void; // where the name, picture and bio end, so the globe sits clear below
@@ -79,6 +78,7 @@ export function CoreView({
   friendsPane?: ReactNode; // your own core: everyone on your globe, who added you, finding friends
   newPeople?: number; // your own core: who added you or liked your song, counted on Friends
   onTab?: (t: Tab) => void;
+  under?: boolean; // their song's card is open over the globe: step out of its way
 }) {
   const [flagging, setFlagging] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -194,7 +194,7 @@ export function CoreView({
   }, []);
 
   return (
-    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-[500]" style={{ opacity: 0 }}>
+    <div ref={rootRef} className={`pointer-events-none fixed inset-0 z-[500] [&>*]:transition-opacity [&>*]:duration-300 ${under ? "[&>*]:!opacity-0" : ""}`} style={{ opacity: 0 }}>
       {big && profile && <Person key={profile.id} person={profile} from={big} api={api} onClose={() => setBig(null)} />}
 
       <div className="pointer-events-auto absolute left-[18px] right-3 top-[max(26px,env(safe-area-inset-top))] flex items-center gap-2">
@@ -212,7 +212,6 @@ export function CoreView({
         <div className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
           {mine ? "My Globe" : `${first}'s globe`}
         </div>
-        {onAdd && <AddPill name={first} onAdd={onAdd} />}
         {onMessage && <MessagePill name={first} onMessage={onMessage} />}
         {mine && (
           <Link
@@ -393,34 +392,6 @@ function CoreTabIcon({ name }: { name: Tab }) {
       <circle cx="12" cy="12" r="2.5" />
       <path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5" />
     </svg>
-  );
-}
-
-// Add someone to your globe from their core.
-function AddPill({ name, onAdd }: { name: string; onAdd(): Promise<string | null> }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const add = async () => {
-    setBusy(true);
-    setError(null);
-    const e = await onAdd();
-    setBusy(false);
-    if (e) setError(e);
-  };
-  return (
-    <button
-      type="button"
-      onClick={add}
-      disabled={busy}
-      aria-label={`Add ${name} to your globe`}
-      title={error ?? undefined}
-      className="mr-1.5 flex h-[34px] flex-none items-center gap-1.5 self-center rounded-[17px] bg-accent px-3.5 text-xs font-semibold text-white disabled:opacity-60"
-    >
-      <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-      {error ? "Try again" : "Add"}
-    </button>
   );
 }
 
