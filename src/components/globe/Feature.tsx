@@ -65,6 +65,7 @@ export function Feature({
   rootRef,
   backdropRef,
   cardRef,
+  from,
 }: {
   post: Post;
   me: Profile;
@@ -108,6 +109,9 @@ export function Feature({
   rootRef: Ref<HTMLDivElement>;
   backdropRef: Ref<HTMLDivElement>;
   cardRef: Ref<HTMLDivElement>;
+  // opened from a tile off the Globe (today's song under someone's globe):
+  // where that tile is. The card grows out of it by itself, with no camera.
+  from?: DOMRect;
 }) {
   const time = formatTime(post.created_at, timeZone);
   const [crownBurst, setCrownBurst] = useState(0);
@@ -269,6 +273,49 @@ export function Feature({
     },
     [cardRef],
   );
+  const backEl = useRef<HTMLDivElement | null>(null);
+  const setBack = useCallback(
+    (el: HTMLDivElement | null) => {
+      backEl.current = el;
+      if (typeof backdropRef === "function") backdropRef(el);
+    },
+    [backdropRef],
+  );
+  // Opened from a tile off the Globe: the cover grows out of that tile, its
+  // corners going from the tile's rounding to the card's, while the rest of
+  // the card and the dimming come in around it. After paint, so the card has
+  // already slid up to fit a short screen before it's measured.
+  const fromRef = useRef(from);
+  useEffect(() => {
+    const f = fromRef.current,
+      el = cardEl.current,
+      wrap = coverWrap.current,
+      back = backEl.current;
+    if (!f || !el) return;
+    el.style.opacity = "1";
+    if (back) back.style.opacity = "1";
+    if (!wrap || !el.animate) return;
+    const r = wrap.getBoundingClientRect();
+    const k = f.width / Math.max(1, r.width);
+    const dx = f.left + f.width / 2 - (r.left + r.width / 2),
+      dy = f.top + f.height / 2 - (r.top + r.height / 2);
+    const ms = 380,
+      easing = "cubic-bezier(.2,.8,.25,1)";
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: "none" }], { duration: ms, easing });
+    back?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease-out" });
+    for (const c of Array.from(el.children))
+      if (c !== wrap) (c as HTMLElement).animate?.([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: ms, easing: "ease-out" });
+    for (const face of Array.from(spinner.current?.children ?? [])) {
+      const fe = face as HTMLElement;
+      fe.animate?.(
+        [
+          { borderRadius: `${Math.round(0.26 * cover)}px` },
+          { borderRadius: getComputedStyle(fe).borderRadius },
+        ],
+        { duration: ms, easing },
+      );
+    }
+  }, [cover]);
   // the card's pivot: the middle of the cover, so it shrinks into its own spot
   const origin = `${cover / 2}px ${FEATURE_HEAD + cover / 2}px`;
   // after a swipe: slide in from that side
@@ -432,9 +479,9 @@ export function Feature({
       }}
     >
       <div
-        ref={backdropRef}
+        ref={setBack}
         className="absolute inset-0"
-        style={{ opacity: 0 }}
+        style={{ opacity: 0, ...(from ? { background: `rgba(${dark ? "8,14,26" : "248,250,252"},0.18)` } : {}) }}
       />
       <button
         type="button"

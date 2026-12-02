@@ -1,0 +1,133 @@
+"use client";
+
+import { useState, type Ref, type RefObject } from "react";
+import type { Post } from "@/lib/types";
+import { Cover, GlobePlusIcon, glass } from "./ui";
+
+// The cover on the tile under someone's globe, in px. The open card shrinks
+// back to exactly this.
+export const TODAY_TILE = 60;
+
+// Under anyone's globe: the song they picked today. Tap it and its card grows
+// out of the cover; swipe the card away and it shrinks back into it
+// (GlobeApp: openToday, pushToday). Before they've picked, a line saying so.
+export function TodayTile({
+  post,
+  first,
+  dark,
+  muted,
+  top,
+  open,
+  onOpen,
+  coverRef,
+  rootRef,
+}: {
+  post: Post | null;
+  first: string | null; // null: your own globe
+  dark: boolean;
+  muted: string;
+  top: number;
+  open: boolean; // its card is up: the cover's there instead
+  onOpen(): void;
+  coverRef: RefObject<HTMLDivElement | null>;
+  rootRef: Ref<HTMLDivElement>;
+}) {
+  const label = first ? `${first}'s TopTrack today` : "Your TopTrack today";
+  return (
+    <div
+      ref={rootRef}
+      className="absolute inset-x-0 z-[6] flex flex-col items-center gap-1.5 px-14"
+      style={{ top, opacity: 0, pointerEvents: "none" }}
+    >
+      <div className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
+        {label}
+      </div>
+      {post ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`${label}: ${post.title} by ${post.artist}. Open`}
+          className="flex max-w-full items-center gap-3 rounded-[22px] p-2 pr-4 text-left active:scale-[0.97]"
+          style={glass(dark)}
+        >
+          <div
+            ref={coverRef}
+            className="flex-none"
+            style={{
+              width: TODAY_TILE,
+              height: TODAY_TILE,
+              borderRadius: "26%",
+              boxShadow: "0 0 0 2px #1D2433",
+              visibility: open ? "hidden" : "visible",
+            }}
+          >
+            <Cover src={post.artwork_url} seed={post.title} size={TODAY_TILE} />
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="display truncate text-[17px] leading-tight text-card-ink">{post.title}</span>
+            <span className="truncate text-[13px] text-card-muted">{post.artist}</span>
+          </div>
+        </button>
+      ) : (
+        <div className="rounded-full px-4 py-2 text-[13px] font-medium" style={glass(dark)}>
+          {first ? `${first} hasn't picked one yet` : "You haven't picked one yet"}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// On someone else's globe, top right across from recenter: put them on your
+// globe. Once they're on it, the plus turns into a tick.
+export function AddToGlobe({
+  name,
+  added,
+  onAdd,
+  dark,
+  left,
+  top,
+  buttonRef,
+}: {
+  name: string;
+  added: boolean;
+  onAdd(): Promise<string | null>;
+  dark: boolean;
+  left: number;
+  top: number;
+  buttonRef: Ref<HTMLDivElement>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const add = async () => {
+    if (added || busy) return;
+    setBusy(true);
+    setError(null);
+    const e = await onAdd();
+    setBusy(false);
+    if (e) {
+      setError(e);
+      setTimeout(() => setError(null), 3200);
+    }
+  };
+  return (
+    <div ref={buttonRef} className="absolute z-[6] flex flex-col items-end" style={{ left, top, width: 44, opacity: 0, pointerEvents: "none" }}>
+      <button
+        type="button"
+        onClick={add}
+        disabled={busy}
+        aria-label={added ? `${name} is on your globe` : `Add ${name} to your globe`}
+        aria-pressed={added}
+        title={added ? "On your globe" : `Add ${name} to your globe`}
+        className="flex h-11 w-11 flex-none items-center justify-center rounded-full active:scale-95 disabled:opacity-60"
+        style={glass(dark)}
+      >
+        <GlobePlusIcon added={added} />
+      </button>
+      {error && (
+        <div role="status" className="mt-1.5 w-[170px] rounded-xl bg-white px-2.5 py-1.5 text-right text-[12px] leading-snug text-accent-deep shadow">
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}

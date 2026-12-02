@@ -18,6 +18,7 @@ import { NotifyCard } from "./Notify";
 import { LocateCard } from "./Locate";
 import { SceneWheel, SCENE_EVENT } from "./SceneWheel";
 import { CoreView } from "./CoreView";
+import { AddToGlobe, TODAY_TILE, TodayTile } from "./CoreToday";
 import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { skyNow } from "./storyVideo";
@@ -338,7 +339,8 @@ function newEls() {
     featCard: null as HTMLDivElement | null,
     prof: null as HTMLDivElement | null,
     globeLayer: null as HTMLDivElement | null,
-    recenterCore: null as HTMLDivElement | HTMLButtonElement | null,
+    // a people globe's own buttons and today's song under it, faded in with it
+    coreUi: [] as (HTMLElement | null)[],
     launch: null as HTMLDivElement | null,
   };
 }
@@ -842,6 +844,50 @@ function Globe({
         : { profile: coreWho, posts: null }
       : { profile: meNow, posts: mySongs };
   const coreAdded = !coreWho || friends.some((f) => f.id === coreWho.id);
+
+  // Today's song on whoever's globe is open, on a tile under the globe (null
+  // while we don't know yet). Tapped, its card grows out of the tile; swiped
+  // away, it shrinks straight back into it.
+  const coreToday: Post | null | undefined = !coreFor
+    ? null
+    : !coreWho
+      ? myPost && landed
+        ? myPost
+        : null
+      : (friends.find((f) => f.id === coreWho.id)?.post ??
+        (friendCore?.id === coreWho.id ? (friendCore.posts.find((p) => p.day === todayIn(friendCore.profile.timezone ?? "UTC")) ?? null) : undefined));
+  const [loose, setLoose] = useState<{ post: Post; from: DOMRect } | null>(null);
+  const todayTile = useRef<HTMLDivElement>(null); // that tile's cover
+  const looseRoot = useRef<HTMLDivElement | null>(null);
+  const looseOn = useRef(false);
+  useEffect(() => void (looseOn.current = loose !== null), [loose]);
+  const openToday = () => {
+    const el = todayTile.current;
+    if (!coreToday || !el || m.current.swapMid || m.current.uiCore < 0.5) return;
+    warmCard(coreToday);
+    setFlipped(false);
+    setLoose({ post: coreToday, from: el.getBoundingClientRect() });
+  };
+  // let go: the card's cover has turned into the tile's shape (Feature: push);
+  // now the whole card shrinks so the cover lands exactly on the tile
+  const pushToday = (cover: HTMLElement | null) => {
+    setTimeout(() => {
+      const root = looseRoot.current,
+        tile = todayTile.current;
+      if (!cover || !root || !tile || !root.animate) return setLoose(null);
+      const a = cover.getBoundingClientRect(),
+        b = tile.getBoundingClientRect();
+      const k = b.width / Math.max(1, a.width);
+      root.style.transformOrigin = "0 0";
+      const go = root.animate(
+        [{ transform: "none" }, { transform: `translate(${b.left - a.left * k}px, ${b.top - a.top * k}px) scale(${k})` }],
+        { duration: 320, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" },
+      );
+      go.onfinish = () => setLoose(null);
+    }, HANDOFF_MS);
+  };
+  // the globe went away under it (it never should): no card left floating
+  if (loose && !coreOpen) setLoose(null);
   // your own core: the songs you saved, fresh each time it opens
   const [saved, setSaved] = useState<SavedSong[] | null>(null);
   const ownCore = Boolean(coreFor) && !coreWho;
@@ -920,7 +966,8 @@ function Globe({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (compose) setCompose(false);
+      if (looseOn.current) setLoose(null);
+      else if (compose) setCompose(false);
       else if (m.current.featOpen) closeFeat();
       else if (m.current.coreOn) closeCore();
       else {
@@ -1800,7 +1847,7 @@ function Globe({
         {/* on a globe of people: recenter just stands the globe back upright (nothing to gather) */}
         {coreOpen && (
           <button
-            ref={(el) => void (R.current.recenterCore = el)}
+            ref={(el) => void (R.current.coreUi[0] = el)}
             type="button"
             onClick={() => {
               const s = m.current;
@@ -1814,6 +1861,33 @@ function Globe({
           >
             <RecenterIcon />
           </button>
+        )}
+        {/* on someone else's globe: add them to yours, top right, across from recenter */}
+        {coreOpen && coreWho && (
+          <AddToGlobe
+            key={coreWho.id}
+            name={coreWho.display_name.split(" ")[0]}
+            added={coreAdded}
+            onAdd={addFromCore}
+            dark={darkOn}
+            left={L.cx + L.R * 0.8 - 22}
+            top={L.cy - L.R * 0.8 - 22}
+            buttonRef={(el) => void (R.current.coreUi[1] = el)}
+          />
+        )}
+        {/* their song today, under the globe */}
+        {coreOpen && coreData && coreToday !== undefined && (
+          <TodayTile
+            post={coreToday}
+            first={coreWho ? coreWho.display_name.split(" ")[0] : null}
+            dark={darkOn}
+            muted={muted}
+            top={Math.min(L.cy + L.R * 1.12 + 16, L.h - 150)}
+            open={loose !== null}
+            onOpen={openToday}
+            coverRef={todayTile}
+            rootRef={(el) => void (R.current.coreUi[2] = el)}
+          />
         )}
         </div>
         {/* the weather and seasons nearer than the globe's middle */}
@@ -2116,6 +2190,43 @@ function Globe({
         />
       )}
 
+      {/* today's song from under someone's globe, over their globe */}
+      {loose && coreData && (
+        <div className="fixed inset-0 z-[505]">
+          <Feature
+            key={loose.post.id}
+            post={loose.post}
+            me={me}
+            who={coreWho ? coreWho.display_name : "You"}
+            avatar={coreData.profile.avatar_url ?? null}
+            timeZone={coreData.profile.timezone ?? "UTC"}
+            cover={L.cover}
+            dark={darkOn}
+            left={L.cx - L.cover / 2}
+            top={L.cy - L.cover / 2 - FEATURE_HEAD}
+            flipped={flipped}
+            onFlip={() => setFlipped((f) => !f)}
+            onClose={() => setLoose(null)}
+            onPush={pushToday}
+            onCore={() => setLoose(null)}
+            api={api}
+            onBlocked={() => window.location.reload()}
+            crown={
+              coreWho && coreAdded && myPost && landed && api.ranks
+                ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
+                : undefined
+            }
+            story={{ songs: mySongs, colors: look?.colors ?? null, sky: () => skyNow(weather, m.current.geo) }}
+            rootRef={looseRoot}
+            backdropRef={null}
+            cardRef={null}
+            tileW={TODAY_TILE}
+            inked
+            from={loose.from}
+          />
+        </div>
+      )}
+
       <div
         ref={(el) => void (R.current.launch = el)}
         className="pointer-events-none absolute z-[515] overflow-hidden"
@@ -2149,7 +2260,6 @@ function Globe({
           h={L.h}
           onClose={closeCore}
           onOpenToday={!coreWho ? () => fly(ME) : coreFor?.k != null ? () => fly(coreFor.k!) : undefined}
-          onAdd={coreAdded ? undefined : addFromCore}
           onMessage={
             coreWho && friends.some((f) => f.id === coreWho.id && f.follows_me)
               ? () => {
@@ -2190,6 +2300,7 @@ function Globe({
             )
           }
           rootRef={(el) => void (R.current.prof = el)}
+          under={loose !== null}
           onHeader={(b) => void (m.current.headBottom = b)}
         />
       )}
@@ -2539,10 +2650,11 @@ sim: TileSim,
     put(r.featBack, "opacity", s.fp.toFixed(3));
   }
   if (r.featCard) put(r.featCard, "opacity", s.off || s.handoff ? "1" : (1 - Math.pow(1 - s.fp, 3)).toFixed(3));
-  if (r.recenterCore) {
-    put(r.recenterCore, "opacity", s.uiCore.toFixed(3));
-    put(r.recenterCore, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
-  }
+  for (const el of r.coreUi)
+    if (el) {
+      put(el, "opacity", s.uiCore.toFixed(3));
+      put(el, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
+    }
   if (r.prof) {
     put(r.prof, "opacity", s.uiCore.toFixed(3));
     put(r.prof, "pointerEvents", s.uiCore > 0.5 ? "" : "none");
