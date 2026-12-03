@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GoldCrown } from "./Ranks";
-import { CloseIcon, glass } from "./ui";
+import { CloseIcon } from "./ui";
 
 // The crown reminder (Derek's design). The Leaderboard says up top whether
 // you still have today's crown to give (Ranks.tsx). From 6 PM where you live,
 // when the push goes out too (the crown_nudge migration), a gold crown pops
 // up in a white square low on the left with a "!" over it, and jingles with
-// confetti now and then. Tapping it, or the 6 PM push, pops up "Crown
-// your TopTrack for the day".
+// confetti now and then. Tapping it, or the 6 PM push, grows the square
+// into a bigger one: "Crown your TopTrack for the day".
 // Once you've crowned a song the crown goes away.
 
 const GOLD = "#ffc94a";
@@ -39,7 +39,7 @@ export function useLocalHour(timeZone: string) {
 // seconds the crown jingles and a burst of confetti pops out. It moves even
 // with Reduce Motion on, since catching your eye is the whole point of it
 // ([data-motion], globals.css).
-export function CrownNudge({ onOpen }: { onOpen(): void }) {
+export function CrownNudge({ open, onOpen, onClose }: { open: boolean; onOpen(): void; onClose(): void }) {
   const [jingle, setJingle] = useState(0);
   useEffect(() => {
     let t = setTimeout(function tick() {
@@ -48,50 +48,98 @@ export function CrownNudge({ onOpen }: { onOpen(): void }) {
     }, 1800);
     return () => clearTimeout(t);
   }, []);
-  const box = 66;
+  // opened, it's swiped away any way
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState({ x: 0, y: 0 });
+  const end = () => {
+    if (Math.hypot(drag.x, drag.y) > 60) onClose();
+    start.current = null;
+    setDrag({ x: 0, y: 0 });
+  };
+  const small = 66;
+  const big = 264;
+  const box = open ? big : small;
   return (
-    <div
-      data-motion
-      className="pointer-events-none absolute left-[max(16px,env(safe-area-inset-left))] z-[20]"
-      style={{ bottom: "calc(46px + env(safe-area-inset-bottom))", width: box, height: box }}
-    >
-      {jingle > 0 && (
-        <span className="absolute left-1/2 top-1/2">
-          <Burst key={jingle} seed={jingle} />
-        </span>
-      )}
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label="Crown a track before the day is over"
-        className="pointer-events-auto absolute inset-0 flex items-center justify-center rounded-[18px] border-2 border-card-ink bg-white"
-        style={{ boxShadow: "3px 4px 0 rgba(13,42,63,0.3)", animation: "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both" }}
+    <>
+      {/* tap anywhere else to close it */}
+      {open && <button type="button" aria-label="Close" onClick={onClose} className="fixed inset-0 z-[539] bg-[rgba(13,42,63,0.22)]" />}
+      <div
+        data-motion
+        className="pointer-events-none absolute left-[max(16px,env(safe-area-inset-left))]"
+        style={{
+          zIndex: open ? 540 : 20,
+          bottom: "calc(46px + env(safe-area-inset-bottom))",
+          width: box,
+          height: box,
+          transform: `translate(${drag.x}px, ${drag.y}px)`,
+          opacity: 1 - Math.min(0.6, Math.hypot(drag.x, drag.y) / 300),
+          transition: drag.x || drag.y ? "none" : "width .38s cubic-bezier(.2,.9,.3,1.15), height .38s cubic-bezier(.2,.9,.3,1.15), transform .3s, opacity .3s",
+        }}
       >
-        <span
-          key={jingle}
-          className="mt-2 flex"
-          style={{ transformOrigin: "50% 80%", animation: jingle ? "crown-jingle 1.1s ease-in-out both" : undefined }}
+        {jingle > 0 && !open && (
+          <span className="absolute left-1/2 top-1/2">
+            <Burst key={jingle} seed={jingle} />
+          </span>
+        )}
+        <div
+          role={open ? "dialog" : undefined}
+          aria-label={open ? "Crown your TopTrack for the day" : undefined}
+          onPointerDown={open ? (e) => void (start.current = { x: e.clientX, y: e.clientY }) : undefined}
+          onPointerMove={open ? (e) => start.current && setDrag({ x: e.clientX - start.current.x, y: e.clientY - start.current.y }) : undefined}
+          onPointerUp={open ? end : undefined}
+          onPointerCancel={open ? end : undefined}
+          className="pointer-events-auto absolute inset-0 touch-none overflow-hidden border-2 border-card-ink bg-white transition-[border-radius] duration-300"
+          style={{ borderRadius: open ? 30 : 18, boxShadow: "3px 4px 0 rgba(13,42,63,0.3)", animation: "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both" }}
         >
-          <GoldCrown width={46} />
-        </span>
+          {!open && <button type="button" onClick={onOpen} aria-label="Crown a track before the day is over" className="absolute inset-0 z-[2]" />}
+          {open && (
+            <button type="button" onClick={onClose} aria-label="Close" className="absolute right-0.5 top-0.5 z-[2] flex h-10 w-10 items-center justify-center">
+              <CloseIcon size={15} />
+            </button>
+          )}
+          <div className="flex h-full w-full flex-col items-center justify-center">
+            <span
+              key={jingle}
+              className="flex transition-[margin] duration-300"
+              style={{ marginTop: open ? 0 : 8, transformOrigin: "50% 80%", animation: jingle && !open ? "crown-jingle 1.1s ease-in-out both" : undefined }}
+            >
+              <span className="flex transition-transform duration-300" style={{ transform: `scale(${open ? 1.45 : 1})`, transformOrigin: "50% 60%" }}>
+                <GoldCrown width={46} />
+              </span>
+            </span>
+            {open && (
+              <div className="mt-6 px-3 text-center" style={{ animation: "fade-up .3s .15s ease-out both" }}>
+                <h2 className="display text-[22px] leading-[1.15]">
+                  Crown your TopTrack
+                  <br />
+                  for the day
+                </h2>
+                <p className="mt-2.5 whitespace-nowrap text-[13px] leading-snug text-muted">
+                  Who has the best track on the globe?
+                  <br />
+                  (other than you)
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
         {/* the "!" over the crown, bouncing */}
-        <span
-          aria-hidden
-          className="absolute -top-[40px] left-1/2 flex h-[38px] w-[24px] -translate-x-1/2 items-end justify-center"
-        >
-          <svg
-            width="18"
-            height="36"
-            viewBox="0 0 18 36"
-            className="block overflow-visible drop-shadow-[2px_2px_0_rgba(13,42,63,0.3)]"
-            style={{ animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}
-          >
-            <path d="M3.5 3.2Q9 0.6 14.5 3.2L12 22.5Q9 24 6 22.5Z" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2" strokeLinejoin="round" />
-            <circle cx="9" cy="30.5" r="3.8" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2" />
-          </svg>
-        </span>
-      </button>
-    </div>
+        {!open && (
+          <span aria-hidden className="absolute -top-[40px] left-1/2 flex h-[38px] w-[24px] -translate-x-1/2 items-end justify-center">
+            <svg
+              width="18"
+              height="36"
+              viewBox="0 0 18 36"
+              className="block overflow-visible drop-shadow-[2px_2px_0_rgba(13,42,63,0.3)]"
+              style={{ animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}
+            >
+              <path d="M3.5 3.2Q9 0.6 14.5 3.2L12 22.5Q9 24 6 22.5Z" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx="9" cy="30.5" r="3.8" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2" />
+            </svg>
+          </span>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -123,56 +171,6 @@ function Burst({ seed }: { seed: number }) {
         );
       })}
     </>
-  );
-}
-
-// The pop-up from the crown (or the 6 PM push): just the ask. Tap outside or
-// swipe it away; the crown keeps jingling until you crown a song.
-export function CrownAsk({ open, onClose }: { open: boolean; onClose(): void }) {
-  // a swipe any way closes it
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const [drag, setDrag] = useState({ x: 0, y: 0 });
-  const end = () => {
-    if (Math.hypot(drag.x, drag.y) > 70) onClose();
-    start.current = null;
-    setDrag({ x: 0, y: 0 });
-  };
-  return (
-    <div
-      className="fixed inset-0 z-[540] transition-opacity duration-200"
-      style={{ opacity: open ? 1 : 0, pointerEvents: open ? undefined : "none" }}
-      inert={!open}
-    >
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-[rgba(13,42,63,0.28)]" />
-      <div
-        role="dialog"
-        aria-label="Crown your TopTrack for the day"
-        onPointerDown={(e) => void (start.current = { x: e.clientX, y: e.clientY })}
-        onPointerMove={(e) => start.current && setDrag({ x: e.clientX - start.current.x, y: e.clientY - start.current.y })}
-        onPointerUp={end}
-        onPointerCancel={end}
-        className="absolute left-1/2 flex max-h-[25vh] w-[calc(100%-32px)] max-w-[380px] touch-none items-center gap-3 rounded-[22px] py-3.5 pl-4 pr-10"
-        style={{
-          ...glass(false),
-          background: "#FFFDF6",
-          bottom: "calc(20px + env(safe-area-inset-bottom))",
-          transform: `translate(calc(-50% + ${drag.x}px), ${drag.y + (open ? 0 : 30)}px)`,
-          opacity: 1 - Math.min(0.6, Math.hypot(drag.x, drag.y) / 300),
-          transition: drag.x || drag.y ? "none" : "transform .3s cubic-bezier(.2,.9,.3,1.2), opacity .3s",
-        }}
-      >
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center">
-          <CloseIcon size={15} />
-        </button>
-        <span className="flex-none">
-          <GoldCrown width={52} />
-        </span>
-        <div className="min-w-0">
-          <h2 className="display text-[18px] leading-tight">Crown your TopTrack for the day</h2>
-          <p className="mt-1 text-[13px] leading-snug text-muted">(Other than you) who had the best track on the globe?</p>
-        </div>
-      </div>
-    </div>
   );
 }
 

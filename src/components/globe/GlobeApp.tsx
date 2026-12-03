@@ -34,7 +34,7 @@ import { CHALK, CORAL, INK, boil, css, drawInkGlobe, inkMode, wobbly } from "./i
 import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { BoardTab, Leaderboard } from "./Ranks";
-import { CROWN_EVENT, CrownAsk, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
+import { CROWN_EVENT, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
@@ -1956,7 +1956,9 @@ function Globe({
       </div>
 
       {/* the crown reminder after 6 PM, low on the left */}
-      {crownDue && crownLate && !launching && !coreOpen && feat === null && <CrownNudge onOpen={() => setCrownOn(true)} />}
+      {crownDue && (crownLate || crownOn) && !launching && !coreOpen && feat === null && (
+        <CrownNudge open={crownOn} onOpen={() => setCrownOn(true)} onClose={() => setCrownOn(false)} />
+      )}
 
       {/* recenter: bring every posted song round to the front for a while */}
       <button
@@ -2150,8 +2152,6 @@ function Globe({
         height={Math.min(600, L.h - Math.max(90, tabTop - 50) - 144)}
         tabRef={(el) => void (R.current.chrome[3] = el)}
       />
-
-      <CrownAsk open={crownOn} onClose={() => setCrownOn(false)} />
 
       {/* the leaderboard, alone on the right */}
       <BoardTab
