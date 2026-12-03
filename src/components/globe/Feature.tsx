@@ -104,7 +104,7 @@ export function Feature({
   onPhoto?: (file: File | null) => Promise<string | undefined>;
   // the TopTrack crown, on a friend's song once you've posted (Ranks.tsx): a
   // fourth button in the row, and the coloured crown on top of the cover
-  crown?: { on: boolean; call?: boolean; set(on: boolean): Promise<string | null> };
+  crown?: { on: boolean; set(on: boolean): Promise<string | null> };
   story: StoryOf;
   rootRef: Ref<HTMLDivElement>;
   backdropRef: Ref<HTMLDivElement>;
@@ -694,7 +694,7 @@ export function Feature({
               onLikes={() => setLikesOpen(true)}
               onNotes={() => setNotesOpen(true)}
               onSave={save}
-              crown={crown && <CrownButton on={crown.on} call={crown.call} onTap={crownTap} />}
+              crown={crown && <CrownButton on={crown.on} onTap={crownTap} />}
             />
             {crownError && (
               <div role="status" className="absolute right-0 z-10 -mt-1 w-[220px] rounded-xl bg-white/95 px-2.5 py-1.5 text-right text-[12px] leading-snug text-accent-deep shadow">
