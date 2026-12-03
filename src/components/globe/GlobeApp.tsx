@@ -1955,20 +1955,8 @@ function Globe({
         )}
       </div>
 
-      {/* the crown reminder after 6 PM: hops between the Globe's four corners,
-          clear of the side tabs, the recenter button and the backdrop dial */}
-      {crownDue && crownLate && !launching && !coreOpen && feat === null && (
-        <CrownNudge
-          spots={[
-            { x: 76, y: Math.max(tabTop + 62, L.cy - L.R * 0.95) },
-            { x: L.w - 80, y: Math.max(tabTop + 62, L.cy - L.R * 0.95) },
-            { x: 76, y: Math.min(L.cy + L.R, L.h - 150) },
-            // below the recenter button
-            { x: L.w - 80, y: Math.min(L.cy + L.R * 0.8 + 57, L.h - 150) },
-          ]}
-          onOpen={() => setCrownOn(true)}
-        />
-      )}
+      {/* the crown reminder after 6 PM, low on the left */}
+      {crownDue && crownLate && !launching && !coreOpen && feat === null && <CrownNudge onOpen={() => setCrownOn(true)} />}
 
       {/* recenter: bring every posted song round to the front for a while */}
       <button
@@ -2163,7 +2151,7 @@ function Globe({
         tabRef={(el) => void (R.current.chrome[3] = el)}
       />
 
-      <CrownAsk open={crownOn} songs={shuffleSongs} onClose={() => setCrownOn(false)} />
+      <CrownAsk open={crownOn} onClose={() => setCrownOn(false)} />
 
       {/* the leaderboard, alone on the right */}
       <BoardTab

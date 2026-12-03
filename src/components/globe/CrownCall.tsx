@@ -1,18 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Post } from "@/lib/types";
 import { GoldCrown } from "./Ranks";
-import { usePreview } from "./Preview";
-import { PlayAllIcon } from "./Shuffle";
 import { CloseIcon, glass } from "./ui";
 
 // The crown reminder (Derek's design). The Leaderboard says up top whether
 // you still have today's crown to give (Ranks.tsx). From 6 PM where you live,
 // when the push goes out too (the crown_nudge migration), a gold crown pops
-// up in a corner of the Globe, jingles about with confetti now and then, and
-// hops between the four corners. Tapping it, or the 6 PM push, pops up "Crown
-// your TopTrack for the day" with a Play button that shuffles today's songs.
+// up in a white square low on the left with a "!" over it, and jingles with
+// confetti now and then. Tapping it, or the 6 PM push, pops up "Crown
+// your TopTrack for the day".
 // Once you've crowned a song the crown goes away.
 
 const GOLD = "#ffc94a";
@@ -37,66 +34,61 @@ export function useLocalHour(timeZone: string) {
   return hr;
 }
 
-// The crown itself: it pops in at one corner of the Globe, bobs, and every
-// few seconds jingles about with a burst of confetti. Every few jingles it
-// pops out and lands in another corner. It moves even with Reduce Motion on,
-// since catching your eye is the whole point of it ([data-motion],
-// globals.css). `spots` are the corners' centres, clear of the buttons.
-export function CrownNudge({ spots, onOpen }: { spots: { x: number; y: number }[]; onOpen(): void }) {
-  const [at, setAt] = useState(() => Math.floor(Math.random() * 4));
-  const [out, setOut] = useState(false); // popping out, on its way to the next corner
+// The crown itself, pinned low on the left: a little white square with the
+// gold crown in it and a red "!" bouncing above it (hey, over here). Every few
+// seconds the crown jingles and a burst of confetti pops out. It moves even
+// with Reduce Motion on, since catching your eye is the whole point of it
+// ([data-motion], globals.css).
+export function CrownNudge({ onOpen }: { onOpen(): void }) {
   const [jingle, setJingle] = useState(0);
   useEffect(() => {
-    let n = 0;
-    let t: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      n++;
-      if (n % 4 === 0) {
-        setOut(true);
-        t = setTimeout(() => {
-          setAt((i) => (i + 1 + Math.floor(Math.random() * 3)) % 4);
-          setOut(false);
-          setJingle((j) => j + 1);
-          t = setTimeout(tick, 6500);
-        }, 420);
-      } else {
-        setJingle((j) => j + 1);
-        t = setTimeout(tick, 6500);
-      }
-    };
-    t = setTimeout(tick, 2200);
+    let t = setTimeout(function tick() {
+      setJingle((j) => j + 1);
+      t = setTimeout(tick, 6000);
+    }, 1800);
     return () => clearTimeout(t);
   }, []);
-  const spot = spots[at % spots.length];
-  if (!spot) return null;
-  const size = 72;
+  const box = 66;
   return (
     <div
       data-motion
-      className="pointer-events-none absolute z-[20]"
-      style={{ left: spot.x, top: spot.y, width: 0, height: 0 }}
+      className="pointer-events-none absolute left-[max(16px,env(safe-area-inset-left))] z-[20]"
+      style={{ bottom: "calc(46px + env(safe-area-inset-bottom))", width: box, height: box }}
     >
-      {jingle > 0 && !out && <Burst key={`b${jingle}`} seed={jingle + at * 7} />}
+      {jingle > 0 && (
+        <span className="absolute left-1/2 top-1/2">
+          <Burst key={jingle} seed={jingle} />
+        </span>
+      )}
       <button
-        key={`c${at}`}
         type="button"
         onClick={onOpen}
         aria-label="Crown a track before the day is over"
-        className="pointer-events-auto absolute flex items-center justify-center"
-        style={{
-          left: -size / 2,
-          top: -size / 2,
-          width: size,
-          height: size,
-          animation: out ? "crown-pop-out .42s ease-in both" : "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both, crown-bob 2.8s ease-in-out .6s infinite",
-        }}
+        className="pointer-events-auto absolute inset-0 flex items-center justify-center rounded-[18px] border-2 border-card-ink bg-white"
+        style={{ boxShadow: "3px 4px 0 rgba(13,42,63,0.3)", animation: "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both" }}
       >
         <span
           key={jingle}
-          className="flex"
+          className="mt-2 flex"
           style={{ transformOrigin: "50% 80%", animation: jingle ? "crown-jingle 1.1s ease-in-out both" : undefined }}
         >
-          <GoldCrown width={size} />
+          <GoldCrown width={46} />
+        </span>
+        {/* the "!" over the crown, bouncing */}
+        <span
+          aria-hidden
+          className="absolute -top-[40px] left-1/2 flex h-[38px] w-[24px] -translate-x-1/2 items-end justify-center"
+        >
+          <svg
+            width="18"
+            height="36"
+            viewBox="0 0 18 36"
+            className="block overflow-visible drop-shadow-[2px_2px_0_rgba(13,42,63,0.3)]"
+            style={{ animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}
+          >
+            <path d="M3.5 3.2Q9 0.6 14.5 3.2L12 22.5Q9 24 6 22.5Z" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx="9" cy="30.5" r="3.8" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2" />
+          </svg>
         </span>
       </button>
     </div>
@@ -134,21 +126,9 @@ function Burst({ seed }: { seed: number }) {
   );
 }
 
-// The pop-up from the crown (or the 6 PM push): just the ask, and Play, which
-// shuffles every song on your globe in the Globe's own player. Tap outside
-// or swipe it away; the music keeps going and the crown keeps jingling until
-// you crown a song.
-export function CrownAsk({ open, songs, onClose }: { open: boolean; songs: Post[]; onClose(): void }) {
-  const pv = usePreview();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const playing = !!(pv.shuffle || pv.track);
-  const play = async () => {
-    setNote(null);
-    setBusy(true);
-    setNote(await pv.startShuffle(songs));
-    setBusy(false);
-  };
+// The pop-up from the crown (or the 6 PM push): just the ask. Tap outside or
+// swipe it away; the crown keeps jingling until you crown a song.
+export function CrownAsk({ open, onClose }: { open: boolean; onClose(): void }) {
   // a swipe any way closes it
   const start = useRef<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
@@ -171,35 +151,26 @@ export function CrownAsk({ open, songs, onClose }: { open: boolean; songs: Post[
         onPointerMove={(e) => start.current && setDrag({ x: e.clientX - start.current.x, y: e.clientY - start.current.y })}
         onPointerUp={end}
         onPointerCancel={end}
-        className="absolute left-1/2 top-1/2 flex w-[calc(100%-48px)] max-w-[340px] touch-none flex-col items-center rounded-[28px] px-6 pb-6 pt-7 text-center"
+        className="absolute left-1/2 flex max-h-[25vh] w-[calc(100%-32px)] max-w-[380px] touch-none items-center gap-3 rounded-[22px] py-3.5 pl-4 pr-10"
         style={{
           ...glass(false),
           background: "#FFFDF6",
-          transform: `translate(calc(-50% + ${drag.x}px), calc(-50% + ${drag.y}px)) scale(${open ? 1 : 0.9})`,
+          bottom: "calc(20px + env(safe-area-inset-bottom))",
+          transform: `translate(calc(-50% + ${drag.x}px), ${drag.y + (open ? 0 : 30)}px)`,
           opacity: 1 - Math.min(0.6, Math.hypot(drag.x, drag.y) / 300),
           transition: drag.x || drag.y ? "none" : "transform .3s cubic-bezier(.2,.9,.3,1.2), opacity .3s",
         }}
       >
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center">
-          <CloseIcon />
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center">
+          <CloseIcon size={15} />
         </button>
-        <GoldCrown width={84} />
-        <h2 className="display mt-4 text-[23px] leading-tight">Crown your TopTrack for the day</h2>
-        <p className="mt-2 text-[15px] leading-snug text-muted">(Other than you) who had the best track on the globe?</p>
-        <button
-          type="button"
-          onClick={play}
-          disabled={busy || playing}
-          aria-label="Play every song on your globe"
-          className="mt-5 flex h-11 items-center gap-2 rounded-full pl-1.5 pr-5 text-[14px] font-semibold"
-          style={glass(false)}
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ border: "1.6px solid currentColor" }}>
-            <PlayAllIcon />
-          </span>
-          {busy ? "Starting…" : playing ? "Playing" : "Play"}
-        </button>
-        {note && <p className="mt-2 max-w-[240px] text-[11px] text-muted">{note}</p>}
+        <span className="flex-none">
+          <GoldCrown width={52} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="display text-[18px] leading-tight">Crown your TopTrack for the day</h2>
+          <p className="mt-1 text-[13px] leading-snug text-muted">(Other than you) who had the best track on the globe?</p>
+        </div>
       </div>
     </div>
   );

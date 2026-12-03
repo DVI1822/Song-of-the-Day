@@ -131,15 +131,6 @@ body {
   60% { transform: scale(1.18) rotate(10deg); opacity: 1; }
   100% { transform: none; }
 }
-@keyframes crown-pop-out {
-  0% { transform: none; }
-  30% { transform: scale(1.15); }
-  100% { transform: scale(0) rotate(40deg); opacity: 0; }
-}
-@keyframes crown-bob {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -5px; }
-}
 @keyframes crown-jingle {
   0%, 100% { transform: none; }
   10% { transform: translateY(-7px) rotate(-18deg) scale(1.12); }
@@ -149,6 +140,12 @@ body {
   58% { transform: rotate(-6deg); }
   70% { transform: rotate(4deg); }
   82% { transform: rotate(-2deg); }
+}
+
+@keyframes bang-bounce {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  45% { transform: translateY(-9px) rotate(8deg); }
+  60% { transform: translateY(-9px) rotate(8deg); }
 }
 
 @keyframes crown-call {
