@@ -23,7 +23,12 @@ self.addEventListener("notificationclick", (event) => {
   const url = (event.notification.data && event.notification.data.url) || "/";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const c of list) if ("focus" in c) return c.focus();
+      for (const c of list)
+        if ("focus" in c) {
+          // an open page shows what the push was about (the crown picker)
+          c.postMessage({ type: "tt-open", url });
+          return c.focus();
+        }
       return self.clients.openWindow(url);
     }),
   );

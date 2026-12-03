@@ -38,7 +38,10 @@ export async function enableAppPush(save: (endpoint: string) => Promise<void>, a
       // tapping a notification opens the page it points at
       await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
         const url = (notification.data as { url?: string } | undefined)?.url;
-        if (url && url.startsWith("/") && url !== window.location.pathname) window.location.assign(url);
+        if (!url || !url.startsWith("/")) return;
+        // the crown reminder opens its picker right where you are
+        if (url.includes("crown=1") && window.location.pathname === "/") window.dispatchEvent(new Event("tt-crown"));
+        else if (url !== window.location.pathname) window.location.assign(url);
       });
     }
     await PushNotifications.register();

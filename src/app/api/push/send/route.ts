@@ -4,7 +4,8 @@ import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 import { apnsReady, sendApns, type ApnsMessage } from "@/lib/apns";
 
 // The database calls this every hour with the people to nudge (post at noon
-// and 9 PM, crown a song at 6 PM), and whenever
+// and 9 PM, crown a song at 6 PM: that one opens "Who gets your crown?",
+// CrownCall.tsx), and whenever
 // someone likes a song or leaves a note on it, and when someone posts their
 // song for the friends who have them on their globe (see the push migrations). It's
 // signed with PUSH_SECRET, so nobody else can send anything. Browsers get web
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
   const message = (s: Sub): ApnsMessage =>
     s.kind === "reaction" || s.kind === "post"
       ? { title: s.title, body: s.body, tag: s.tag, url: "/" }
-      : { ...(NUDGE[s.kind] ?? NUDGE.noon), tag: s.kind === "crown" ? "crown-nudge" : "song-nudge", url: "/" };
+      : { ...(NUDGE[s.kind] ?? NUDGE.noon), tag: s.kind === "crown" ? "crown-nudge" : "song-nudge", url: s.kind === "crown" ? "/?crown=1" : "/" };
 
   const apple = subs.filter((s) => s.endpoint.startsWith("apns:"));
   const appleGone = sendApns(apple.map((s) => ({ token: s.endpoint.slice(5), msg: message(s) })));

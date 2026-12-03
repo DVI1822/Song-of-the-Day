@@ -34,6 +34,7 @@ import { CHALK, CORAL, INK, boil, css, drawInkGlobe, inkMode, wobbly } from "./i
 import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { BoardTab, Leaderboard } from "./Ranks";
+import { CROWN_EVENT, CrownNudge, CrownPicker, LATE_HOUR, takeCrownAsk, useLocalHour, type CrownChoice } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
@@ -396,6 +397,7 @@ function Globe({
   // the song you crowned your TopTrack today (Ranks.tsx); rankTick fetches the board again
   const [myPick, setMyPick] = useState<string | null>(null);
   const [rankTick, setRankTick] = useState(0);
+  const [crownOn, setCrownOn] = useState(false); // "Who gets your crown?" is open
   // whoever is #1 on the leaderboard this month (more than one on a tie):
   // their song gets the gold glow and the crown on the Globe
   const [leaderIds, setLeaderIds] = useState<string[]>([]);
@@ -1659,6 +1661,41 @@ function Globe({
   const featWho = feat === ME ? "You" : feat !== null ? friends[feat]?.display_name ?? "" : "";
   const featTz = feat === ME ? me.timezone : feat !== null ? friends[feat]?.timezone ?? "UTC" : "UTC";
   const posted = landed && !!myPost;
+  // The crown reminder (CrownCall.tsx): today's songs on your globe you could
+  // crown, the pill under the clock while you haven't, and the picker it and
+  // the 6 PM push open.
+  const crownChoices = useMemo<CrownChoice[]>(
+    () =>
+      friends.flatMap((f, k) =>
+        f.post && !f.hidden && f.id !== me.id ? [{ k, post: f.post, name: f.display_name, avatar: f.avatar_url ?? null }] : [],
+      ),
+    [friends, me.id],
+  );
+  const hourNow = useLocalHour(me.timezone);
+  const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
+  const crownDue = posted && !myPick && !!api.ranks && crownChoices.length > 0;
+  const [crownAsk, setCrownAsk] = useState(false); // the push asked for the picker
+  useEffect(() => {
+    const on = () => setCrownAsk(true);
+    if (takeCrownAsk()) queueMicrotask(on);
+    // a tapped push: the iPhone app sends the event (lib/native.ts), the
+    // browser's service worker a message (public/sw.js)
+    const fromSw = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      if (d?.type === "tt-open" && d.url?.includes("crown=1")) on();
+    };
+    window.addEventListener(CROWN_EVENT, on);
+    navigator.serviceWorker?.addEventListener("message", fromSw);
+    return () => {
+      window.removeEventListener(CROWN_EVENT, on);
+      navigator.serviceWorker?.removeEventListener("message", fromSw);
+    };
+  }, []);
+  if (crownAsk && !launching) {
+    setCrownAsk(false);
+    if (crownDue) setCrownOn(true);
+  }
+  if (crownOn && !crownDue) setCrownOn(false);
   const shuffleSongs = useMemo(
     () => [...friends.flatMap((f) => (f.post && !f.hidden ? [f.post] : [])), ...(myPost && landed ? [myPost] : [])],
     [friends, myPost, landed],
@@ -1903,10 +1940,11 @@ function Globe({
       <div
         ref={(el) => void (R.current.chrome[1] = el)}
         className="absolute inset-x-0 bottom-[calc(46px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
-        style={{ minHeight: posted ? 0 : 90 }}
+        style={{ minHeight: posted && !(crownDue && crownLate) ? 0 : 90 }}
       >
         {shuffleSongs.length > 0 && !(pv.shuffle || pv.track) && <SongCount n={shuffleSongs.length} dark={darkOn} />}
         <Shuffle songs={shuffleSongs} who={shuffleWho} />
+        {posted && crownDue && crownLate && !launching && <CrownNudge onOpen={() => setCrownOn(true)} />}
         {!posted && !launching && (
           <button
             type="button"
@@ -2117,6 +2155,19 @@ function Globe({
         tabRef={(el) => void (R.current.chrome[3] = el)}
       />
 
+      <CrownPicker
+        open={crownOn}
+        songs={crownChoices}
+        onClose={() => setCrownOn(false)}
+        onPick={(k) => {
+          setCrownOn(false);
+          closePanel();
+          setBoardOn(false);
+          setChatOn(false);
+          pick(k, false);
+        }}
+      />
+
       {/* the leaderboard, alone on the right */}
       <BoardTab
         open={boardOn}
@@ -2148,6 +2199,11 @@ function Globe({
             setBoardOn(false);
             openCore(null, p);
           }}
+          crown={!api.ranks ? null : myPick ? "given" : !posted ? "post" : crownChoices.length ? "left" : null}
+          onCrown={() => {
+            setBoardOn(false);
+            setCrownOn(true);
+          }}
         />
       </BoardTab>
 
@@ -2178,7 +2234,7 @@ function Globe({
           onPhoto={feat === ME && canPhoto ? (file) => onPhoto(featPost, file) : undefined}
           crown={
             feat !== ME && myPost && landed && api.ranks
-              ? { on: myPick === featPost.id, set: (on: boolean) => choose(on ? featPost.id : null) }
+              ? { on: myPick === featPost.id, call: !myPick, set: (on: boolean) => choose(on ? featPost.id : null) }
               : undefined
           }
           story={{ songs: mySongs, colors: look?.colors ?? null, sky: () => skyNow(weather, m.current.geo) }}
@@ -2213,7 +2269,7 @@ function Globe({
             onBlocked={() => window.location.reload()}
             crown={
               coreWho && coreAdded && myPost && landed && api.ranks
-                ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
+                ? { on: myPick === loose.post.id, call: !myPick, set: (on: boolean) => choose(on ? loose.post.id : null) }
                 : undefined
             }
             story={{ songs: mySongs, colors: look?.colors ?? null, sky: () => skyNow(weather, m.current.geo) }}

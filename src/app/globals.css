@@ -117,6 +117,20 @@ body {
   85% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)); }
 }
+@keyframes crown-shake {
+  0%, 52%, 100% { transform: none; }
+  58% { transform: rotate(-16deg) scale(1.08); }
+  64% { transform: rotate(13deg) scale(1.08); }
+  70% { transform: rotate(-9deg); }
+  76% { transform: rotate(6deg); }
+  82% { transform: rotate(-2deg); }
+}
+
+@keyframes crown-call {
+  0%, 100% { transform: scale(0.9); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
 @keyframes crown-nudge {
   0%, 78%, 100% { transform: none; }
   82% { transform: rotate(-18deg); }
