@@ -44,7 +44,9 @@ export function CrownIcon({ on, size = 46, stroke = 1.4 }: { on: boolean; size?:
 }
 
 // The fourth button in the row. A tap crowns the song, or takes it back.
-export function CrownButton({ on, onTap }: { on: boolean; onTap(): void }) {
+// With `call` (you haven't crowned anyone today) a gold ring breathes behind
+// it, so the crown reminder's picker lands you right next to it.
+export function CrownButton({ on, call, onTap }: { on: boolean; call?: boolean; onTap(): void }) {
   const [pop, setPop] = useState(0);
   return (
     <button
@@ -57,7 +59,15 @@ export function CrownButton({ on, onTap }: { on: boolean; onTap(): void }) {
       aria-label={on ? "Your TopTrack today. Tap to take it back" : "Crown this as your TopTrack today"}
       className="relative flex h-14 w-14 items-center justify-center rounded-full text-card-ink"
     >
-      <span key={pop} className="flex" style={{ animation: pop ? "crown-pop .55s cubic-bezier(.2,.9,.3,1.3)" : undefined }}>
+      {call && !on && (
+        <span
+          aria-hidden
+          data-motion
+          className="absolute inset-[5px] rounded-full"
+          style={{ background: "rgba(255,201,74,0.45)", boxShadow: "0 0 0 1.5px #ffc94a", animation: "crown-call 2.4s ease-in-out infinite" }}
+        />
+      )}
+      <span key={pop} className="relative flex" style={{ animation: pop ? "crown-pop .55s cubic-bezier(.2,.9,.3,1.3)" : undefined }}>
         <CrownIcon on={on} />
       </span>
     </button>
@@ -76,15 +86,7 @@ export function CoverCrown({ burst, fall, top }: { burst: number; fall: number; 
       style={{ width: 0, height: 0, top }}
     >
       <span key={`c${burst}`} className="absolute -left-[32px] -top-[46px] block" style={{ animation: burst ? "crown-land .9s cubic-bezier(.36,.07,.19,.97) both" : undefined }}>
-        <svg width="64" height="48" viewBox="2 3.4 20 16" className="block overflow-visible drop-shadow-[2px_3px_0_rgba(13,42,63,0.3)]">
-          <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
-          <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
-          <path d="M5.2 16h13.6" stroke={INK} strokeWidth={0.85} strokeLinecap="round" />
-          {TIPS.map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r={1.25} fill={CORAL} stroke={INK} strokeWidth={0.8} />
-          ))}
-          <circle cx="12" cy="13" r="1.1" fill={CORAL} stroke={INK} strokeWidth={0.75} />
-        </svg>
+        <GoldCrown width={64} />
         {burst > 0 && (
           <svg width="90" height="70" viewBox="0 0 90 70" className="absolute -left-[13px] -top-[16px] overflow-visible" style={{ animation: "crown-lines .6s .12s ease-out both" }}>
             <g stroke={INK} strokeWidth="2.2" strokeLinecap="round" fill="none">
@@ -95,6 +97,22 @@ export function CoverCrown({ burst, fall, top }: { burst: number; fall: number; 
       </span>
       {burst > 0 && <Confetti key={`f${burst}`} seed={burst} fall={fall} />}
     </div>
+  );
+}
+
+// The drawn gold crown itself, the one that lands on a crowned cover (also
+// the crown reminder, CrownCall.tsx). 4:3.
+export function GoldCrown({ width }: { width: number }) {
+  return (
+    <svg width={width} height={(width * 3) / 4} viewBox="2 3.4 20 16" className="block overflow-visible drop-shadow-[2px_3px_0_rgba(13,42,63,0.3)]">
+      <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+      <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
+      <path d="M5.2 16h13.6" stroke={INK} strokeWidth={0.85} strokeLinecap="round" />
+      {TIPS.map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r={1.25} fill={CORAL} stroke={INK} strokeWidth={0.8} />
+      ))}
+      <circle cx="12" cy="13" r="1.1" fill={CORAL} stroke={INK} strokeWidth={0.75} />
+    </svg>
   );
 }
 
@@ -231,6 +249,8 @@ export function Leaderboard({
   open,
   tick,
   onCore,
+  crown,
+  onCrown,
 }: {
   api: GlobeApi;
   me: Profile;
@@ -239,6 +259,10 @@ export function Leaderboard({
   open: boolean;
   tick: number; // goes up when your crown moves, to fetch again
   onCore(p: Profile): void;
+  // today's crown, up top: still yours to give, given, or not yet (you
+  // haven't posted); onCrown opens "Crown a track" (CrownCall.tsx)
+  crown?: "left" | "given" | "post" | null;
+  onCrown?(): void;
 }) {
   const [scores, setScores] = useState<Score[] | null>(api.ranks ? null : []);
   // the board covers finished days, so on the 1st it still shows last month
@@ -289,6 +313,7 @@ export function Leaderboard({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {crown && <CrownLeft state={crown} onCrown={onCrown} />}
       <div className="flex-none px-[18px] pb-2">
         <div className="display text-[26px] leading-none">{monthName(month, false)}</div>
         <div className="pt-1 text-[11px] text-muted">
@@ -370,6 +395,37 @@ export function Leaderboard({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// The line at the top of the Leaderboard: whether today's crown is still
+// yours to give.
+function CrownLeft({ state, onCrown }: { state: "left" | "given" | "post"; onCrown?(): void }) {
+  const left = state === "left";
+  const text =
+    state === "left"
+      ? "You have 1 crown left to give today"
+      : state === "given"
+        ? "Today's crown is given. It counts tomorrow morning."
+        : "Post your song today to get a crown to give.";
+  const body = (
+    <>
+      <span className="flex flex-none">
+        <CrownIcon on={left} size={26} stroke={1.6} />
+      </span>
+      <span className="min-w-0 flex-1 text-left text-[13px] font-semibold leading-snug">{text}</span>
+      {left && onCrown && <span className="flex-none rounded-full bg-card-ink px-2.5 py-1 text-[12px] font-semibold text-white">Give it</span>}
+    </>
+  );
+  const cls = "mx-2.5 mb-3 flex flex-none items-center gap-2.5 rounded-[16px] px-3 py-2.5";
+  return left && onCrown ? (
+    <button type="button" onClick={onCrown} className={cls} style={{ background: "rgba(255,201,74,0.35)", border: `1.5px solid ${GOLD}` }}>
+      {body}
+    </button>
+  ) : (
+    <div role="status" className={`${cls} text-muted`} style={{ background: "rgba(13,42,63,0.05)" }}>
+      {body}
     </div>
   );
 }

@@ -117,6 +117,47 @@ body {
   85% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)); }
 }
+@keyframes crown-shake {
+  0%, 52%, 100% { transform: none; }
+  58% { transform: rotate(-16deg) scale(1.08); }
+  64% { transform: rotate(13deg) scale(1.08); }
+  70% { transform: rotate(-9deg); }
+  76% { transform: rotate(6deg); }
+  82% { transform: rotate(-2deg); }
+}
+
+@keyframes crown-pop-in {
+  0% { transform: scale(0) rotate(-40deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(10deg); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes crown-jingle {
+  0%, 100% { transform: none; }
+  10% { transform: translateY(-7px) rotate(-18deg) scale(1.12); }
+  22% { transform: translateY(-9px) rotate(16deg) scale(1.12); }
+  34% { transform: translateY(-5px) rotate(-13deg) scale(1.08); }
+  46% { transform: translateY(-3px) rotate(10deg); }
+  58% { transform: rotate(-6deg); }
+  70% { transform: rotate(4deg); }
+  82% { transform: rotate(-2deg); }
+}
+
+@keyframes fade-up {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes bang-bounce {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  45% { transform: translateY(-9px) rotate(8deg); }
+  60% { transform: translateY(-9px) rotate(8deg); }
+}
+
+@keyframes crown-call {
+  0%, 100% { transform: scale(0.9); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
 @keyframes crown-nudge {
   0%, 78%, 100% { transform: none; }
   82% { transform: rotate(-18deg); }
