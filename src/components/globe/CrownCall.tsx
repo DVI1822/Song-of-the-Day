@@ -39,7 +39,21 @@ export function useLocalHour(timeZone: string) {
 // seconds the crown jingles and a burst of confetti pops out. It moves even
 // with Reduce Motion on, since catching your eye is the whole point of it
 // ([data-motion], globals.css).
-export function CrownNudge({ open, onOpen, onClose }: { open: boolean; onOpen(): void; onClose(): void }) {
+// `big` is its side once opened: it stays in the bottom-left quarter of the screen.
+// Swiped away while small, it's put away (onDismiss) until the app is next opened.
+export function CrownNudge({
+  open,
+  big,
+  onOpen,
+  onClose,
+  onDismiss,
+}: {
+  open: boolean;
+  big: number;
+  onOpen(): void;
+  onClose(): void;
+  onDismiss(): void;
+}) {
   const [jingle, setJingle] = useState(0);
   useEffect(() => {
     let t = setTimeout(function tick() {
@@ -51,13 +65,15 @@ export function CrownNudge({ open, onOpen, onClose }: { open: boolean; onOpen():
   // opened, it's swiped away any way
   const start = useRef<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
+  const moved = useRef(false); // a swipe, not a tap
   const end = () => {
-    if (Math.hypot(drag.x, drag.y) > 60) onClose();
+    const d = Math.hypot(drag.x, drag.y);
+    moved.current = d > 8;
+    if (d > 50) (open ? onClose : onDismiss)();
     start.current = null;
     setDrag({ x: 0, y: 0 });
   };
   const small = 66;
-  const big = 264;
   const box = open ? big : small;
   return (
     <>
@@ -84,14 +100,21 @@ export function CrownNudge({ open, onOpen, onClose }: { open: boolean; onOpen():
         <div
           role={open ? "dialog" : undefined}
           aria-label={open ? "Crown your TopTrack for the day" : undefined}
-          onPointerDown={open ? (e) => void (start.current = { x: e.clientX, y: e.clientY }) : undefined}
-          onPointerMove={open ? (e) => start.current && setDrag({ x: e.clientX - start.current.x, y: e.clientY - start.current.y }) : undefined}
-          onPointerUp={open ? end : undefined}
-          onPointerCancel={open ? end : undefined}
+          onPointerDown={(e) => void (start.current = { x: e.clientX, y: e.clientY })}
+          onPointerMove={(e) => {
+            if (!start.current) return;
+            const x = e.clientX - start.current.x,
+              y = e.clientY - start.current.y;
+            // a swipe: keep following the finger once it leaves the square
+            if (Math.hypot(x, y) > 8 && !e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.setPointerCapture?.(e.pointerId);
+            setDrag({ x, y });
+          }}
+          onPointerUp={end}
+          onPointerCancel={end}
           className="pointer-events-auto absolute inset-0 touch-none overflow-hidden border-2 border-card-ink bg-white transition-[border-radius] duration-300"
-          style={{ borderRadius: open ? 30 : 18, boxShadow: "3px 4px 0 rgba(13,42,63,0.3)", animation: "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both" }}
+          style={{ borderRadius: open ? 24 : 18, boxShadow: "3px 4px 0 rgba(13,42,63,0.3)", animation: "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both" }}
         >
-          {!open && <button type="button" onClick={onOpen} aria-label="Crown a track before the day is over" className="absolute inset-0 z-[2]" />}
+          {!open && <button type="button" onClick={() => !moved.current && onOpen()} aria-label="Crown a track before the day is over" className="absolute inset-0 z-[2]" />}
           {open && (
             <button type="button" onClick={onClose} aria-label="Close" className="absolute right-0.5 top-0.5 z-[2] flex h-10 w-10 items-center justify-center">
               <CloseIcon size={15} />
@@ -103,18 +126,18 @@ export function CrownNudge({ open, onOpen, onClose }: { open: boolean; onOpen():
               className="flex transition-[margin] duration-300"
               style={{ marginTop: open ? 0 : 8, transformOrigin: "50% 80%", animation: jingle && !open ? "crown-jingle 1.1s ease-in-out both" : undefined }}
             >
-              <span className="flex transition-transform duration-300" style={{ transform: `scale(${open ? 1.45 : 1})`, transformOrigin: "50% 60%" }}>
+              <span className="flex transition-transform duration-300" style={{ transform: `scale(${open ? 1.15 : 1})`, transformOrigin: "50% 60%" }}>
                 <GoldCrown width={46} />
               </span>
             </span>
             {open && (
-              <div className="mt-6 px-3 text-center" style={{ animation: "fade-up .3s .15s ease-out both" }}>
-                <h2 className="display text-[22px] leading-[1.15]">
+              <div className="mt-3 px-2.5 text-center" style={{ animation: "fade-up .3s .15s ease-out both" }}>
+                <h2 className="display text-[16px] leading-[1.15]">
                   Crown your TopTrack
                   <br />
                   for the day
                 </h2>
-                <p className="mt-2.5 whitespace-nowrap text-[13px] leading-snug text-muted">
+                <p className="mt-1.5 text-[11.5px] leading-snug text-muted">
                   Who has the best track on the globe?
                   <br />
                   (other than you)

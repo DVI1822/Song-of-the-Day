@@ -397,7 +397,8 @@ function Globe({
   // the song you crowned your TopTrack today (Ranks.tsx); rankTick fetches the board again
   const [myPick, setMyPick] = useState<string | null>(null);
   const [rankTick, setRankTick] = useState(0);
-  const [crownOn, setCrownOn] = useState(false); // "Who gets your crown?" is open
+  const [crownOn, setCrownOn] = useState(false); // the crown reminder's square is opened
+  const [crownGone, setCrownGone] = useState(false); // swiped away, until the app is next opened
   // whoever is #1 on the leaderboard this month (more than one on a tie):
   // their song gets the gold glow and the crown on the Globe
   const [leaderIds, setLeaderIds] = useState<string[]>([]);
@@ -1685,11 +1686,14 @@ function Globe({
       navigator.serviceWorker?.removeEventListener("message", fromSw);
     };
   }, []);
-  if (crownAsk && !launching) {
+  if (crownAsk && !launching && hourNow !== null) {
     setCrownAsk(false);
-    if (crownDue) setCrownOn(true);
+    if (crownDue && crownLate) {
+      setCrownGone(false);
+      setCrownOn(true);
+    }
   }
-  if (crownOn && !crownDue) setCrownOn(false);
+  if (crownOn && !(crownDue && crownLate)) setCrownOn(false);
   const shuffleSongs = useMemo(
     () => [...friends.flatMap((f) => (f.post && !f.hidden ? [f.post] : [])), ...(myPost && landed ? [myPost] : [])],
     [friends, myPost, landed],
@@ -1956,8 +1960,14 @@ function Globe({
       </div>
 
       {/* the crown reminder after 6 PM, low on the left */}
-      {crownDue && (crownLate || crownOn) && !launching && !coreOpen && feat === null && (
-        <CrownNudge open={crownOn} onOpen={() => setCrownOn(true)} onClose={() => setCrownOn(false)} />
+      {crownDue && crownLate && !crownGone && !launching && !coreOpen && feat === null && (
+        <CrownNudge
+          open={crownOn}
+          big={Math.round(Math.min(L.w / 2 - 16, L.h / 2 - 60))}
+          onOpen={() => setCrownOn(true)}
+          onClose={() => setCrownOn(false)}
+          onDismiss={() => setCrownGone(true)}
+        />
       )}
 
       {/* recenter: bring every posted song round to the front for a while */}
@@ -2185,10 +2195,15 @@ function Globe({
             openCore(null, p);
           }}
           crown={!api.ranks ? null : myPick ? "given" : !posted ? "post" : crownable ? "left" : null}
-          onCrown={() => {
-            setBoardOn(false);
-            setCrownOn(true);
-          }}
+          onCrown={
+            crownLate
+              ? () => {
+                  setBoardOn(false);
+                  setCrownGone(false);
+                  setCrownOn(true);
+                }
+              : undefined
+          }
         />
       </BoardTab>
 
