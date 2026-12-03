@@ -86,15 +86,7 @@ export function CoverCrown({ burst, fall, top }: { burst: number; fall: number; 
       style={{ width: 0, height: 0, top }}
     >
       <span key={`c${burst}`} className="absolute -left-[32px] -top-[46px] block" style={{ animation: burst ? "crown-land .9s cubic-bezier(.36,.07,.19,.97) both" : undefined }}>
-        <svg width="64" height="48" viewBox="2 3.4 20 16" className="block overflow-visible drop-shadow-[2px_3px_0_rgba(13,42,63,0.3)]">
-          <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
-          <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
-          <path d="M5.2 16h13.6" stroke={INK} strokeWidth={0.85} strokeLinecap="round" />
-          {TIPS.map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r={1.25} fill={CORAL} stroke={INK} strokeWidth={0.8} />
-          ))}
-          <circle cx="12" cy="13" r="1.1" fill={CORAL} stroke={INK} strokeWidth={0.75} />
-        </svg>
+        <GoldCrown width={64} />
         {burst > 0 && (
           <svg width="90" height="70" viewBox="0 0 90 70" className="absolute -left-[13px] -top-[16px] overflow-visible" style={{ animation: "crown-lines .6s .12s ease-out both" }}>
             <g stroke={INK} strokeWidth="2.2" strokeLinecap="round" fill="none">
@@ -105,6 +97,22 @@ export function CoverCrown({ burst, fall, top }: { burst: number; fall: number; 
       </span>
       {burst > 0 && <Confetti key={`f${burst}`} seed={burst} fall={fall} />}
     </div>
+  );
+}
+
+// The drawn gold crown itself, the one that lands on a crowned cover (also
+// the crown reminder, CrownCall.tsx). 4:3.
+export function GoldCrown({ width }: { width: number }) {
+  return (
+    <svg width={width} height={(width * 3) / 4} viewBox="2 3.4 20 16" className="block overflow-visible drop-shadow-[2px_3px_0_rgba(13,42,63,0.3)]">
+      <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+      <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
+      <path d="M5.2 16h13.6" stroke={INK} strokeWidth={0.85} strokeLinecap="round" />
+      {TIPS.map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r={1.25} fill={CORAL} stroke={INK} strokeWidth={0.8} />
+      ))}
+      <circle cx="12" cy="13" r="1.1" fill={CORAL} stroke={INK} strokeWidth={0.75} />
+    </svg>
   );
 }
 

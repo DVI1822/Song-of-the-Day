@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Post } from "@/lib/types";
-import { CrownIcon } from "./Ranks";
+import { GoldCrown } from "./Ranks";
 import { usePreview } from "./Preview";
 import { PlayAllIcon } from "./Shuffle";
 import { CloseIcon, glass } from "./ui";
@@ -69,7 +69,7 @@ export function CrownNudge({ spots, onOpen }: { spots: { x: number; y: number }[
   }, []);
   const spot = spots[at % spots.length];
   if (!spot) return null;
-  const size = 58;
+  const size = 72;
   return (
     <div
       data-motion
@@ -82,14 +82,12 @@ export function CrownNudge({ spots, onOpen }: { spots: { x: number; y: number }[
         type="button"
         onClick={onOpen}
         aria-label="Crown a track before the day is over"
-        className="pointer-events-auto absolute flex items-center justify-center rounded-full border-2 border-card-ink text-card-ink"
+        className="pointer-events-auto absolute flex items-center justify-center"
         style={{
           left: -size / 2,
           top: -size / 2,
           width: size,
           height: size,
-          background: GOLD,
-          boxShadow: "0 0 0 6px rgba(255,201,74,0.28), 3px 4px 0 rgba(13,42,63,0.3)",
           animation: out ? "crown-pop-out .42s ease-in both" : "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both, crown-bob 2.8s ease-in-out .6s infinite",
         }}
       >
@@ -98,7 +96,7 @@ export function CrownNudge({ spots, onOpen }: { spots: { x: number; y: number }[
           className="flex"
           style={{ transformOrigin: "50% 80%", animation: jingle ? "crown-jingle 1.1s ease-in-out both" : undefined }}
         >
-          <CrownIcon on size={38} stroke={1.7} />
+          <GoldCrown width={size} />
         </span>
       </button>
     </div>
@@ -185,9 +183,7 @@ export function CrownAsk({ open, songs, onClose }: { open: boolean; songs: Post[
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center">
           <CloseIcon />
         </button>
-        <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-card-ink" style={{ background: GOLD, boxShadow: "3px 4px 0 rgba(13,42,63,0.25)" }}>
-          <CrownIcon on size={42} stroke={1.7} />
-        </span>
+        <GoldCrown width={84} />
         <h2 className="display mt-4 text-[23px] leading-tight">Crown your TopTrack for the day</h2>
         <p className="mt-2 text-[15px] leading-snug text-muted">(Other than you) who had the best track on the globe?</p>
         <button
