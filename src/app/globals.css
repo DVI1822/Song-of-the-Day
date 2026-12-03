@@ -126,6 +126,31 @@ body {
   82% { transform: rotate(-2deg); }
 }
 
+@keyframes crown-pop-in {
+  0% { transform: scale(0) rotate(-40deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(10deg); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes crown-pop-out {
+  0% { transform: none; }
+  30% { transform: scale(1.15); }
+  100% { transform: scale(0) rotate(40deg); opacity: 0; }
+}
+@keyframes crown-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+@keyframes crown-jingle {
+  0%, 100% { transform: none; }
+  10% { transform: translateY(-7px) rotate(-18deg) scale(1.12); }
+  22% { transform: translateY(-9px) rotate(16deg) scale(1.12); }
+  34% { transform: translateY(-5px) rotate(-13deg) scale(1.08); }
+  46% { transform: translateY(-3px) rotate(10deg); }
+  58% { transform: rotate(-6deg); }
+  70% { transform: rotate(4deg); }
+  82% { transform: rotate(-2deg); }
+}
+
 @keyframes crown-call {
   0%, 100% { transform: scale(0.9); opacity: 0.55; }
   50% { transform: scale(1.06); opacity: 1; }

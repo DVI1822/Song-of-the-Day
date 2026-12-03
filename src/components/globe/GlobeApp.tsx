@@ -34,7 +34,7 @@ import { CHALK, CORAL, INK, boil, css, drawInkGlobe, inkMode, wobbly } from "./i
 import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { BoardTab, Leaderboard } from "./Ranks";
-import { CROWN_EVENT, CrownNudge, CrownPicker, LATE_HOUR, takeCrownAsk, useLocalHour, type CrownChoice } from "./CrownCall";
+import { CROWN_EVENT, CrownAsk, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
@@ -1664,16 +1664,10 @@ function Globe({
   // The crown reminder (CrownCall.tsx): today's songs on your globe you could
   // crown, the pill under the clock while you haven't, and the picker it and
   // the 6 PM push open.
-  const crownChoices = useMemo<CrownChoice[]>(
-    () =>
-      friends.flatMap((f, k) =>
-        f.post && !f.hidden && f.id !== me.id ? [{ k, post: f.post, name: f.display_name, avatar: f.avatar_url ?? null }] : [],
-      ),
-    [friends, me.id],
-  );
+  const crownable = friends.some((f) => f.post && !f.hidden && f.id !== me.id);
   const hourNow = useLocalHour(me.timezone);
   const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
-  const crownDue = posted && !myPick && !!api.ranks && crownChoices.length > 0;
+  const crownDue = posted && !myPick && !!api.ranks && crownable;
   const [crownAsk, setCrownAsk] = useState(false); // the push asked for the picker
   useEffect(() => {
     const on = () => setCrownAsk(true);
@@ -1940,11 +1934,10 @@ function Globe({
       <div
         ref={(el) => void (R.current.chrome[1] = el)}
         className="absolute inset-x-0 bottom-[calc(46px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
-        style={{ minHeight: posted && !(crownDue && crownLate) ? 0 : 90 }}
+        style={{ minHeight: posted ? 0 : 90 }}
       >
         {shuffleSongs.length > 0 && !(pv.shuffle || pv.track) && <SongCount n={shuffleSongs.length} dark={darkOn} />}
         <Shuffle songs={shuffleSongs} who={shuffleWho} />
-        {posted && crownDue && crownLate && !launching && <CrownNudge onOpen={() => setCrownOn(true)} />}
         {!posted && !launching && (
           <button
             type="button"
@@ -1961,6 +1954,21 @@ function Globe({
           </button>
         )}
       </div>
+
+      {/* the crown reminder after 6 PM: hops between the Globe's four corners,
+          clear of the side tabs, the recenter button and the backdrop dial */}
+      {crownDue && crownLate && !launching && !coreOpen && feat === null && (
+        <CrownNudge
+          spots={[
+            { x: 76, y: Math.max(tabTop + 62, L.cy - L.R * 0.95) },
+            { x: L.w - 80, y: Math.max(tabTop + 62, L.cy - L.R * 0.95) },
+            { x: 76, y: Math.min(L.cy + L.R, L.h - 150) },
+            // below the recenter button
+            { x: L.w - 80, y: Math.min(L.cy + L.R * 0.8 + 57, L.h - 150) },
+          ]}
+          onOpen={() => setCrownOn(true)}
+        />
+      )}
 
       {/* recenter: bring every posted song round to the front for a while */}
       <button
@@ -2155,18 +2163,7 @@ function Globe({
         tabRef={(el) => void (R.current.chrome[3] = el)}
       />
 
-      <CrownPicker
-        open={crownOn}
-        songs={crownChoices}
-        onClose={() => setCrownOn(false)}
-        onPick={(k) => {
-          setCrownOn(false);
-          closePanel();
-          setBoardOn(false);
-          setChatOn(false);
-          pick(k, false);
-        }}
-      />
+      <CrownAsk open={crownOn} songs={shuffleSongs} onClose={() => setCrownOn(false)} />
 
       {/* the leaderboard, alone on the right */}
       <BoardTab
@@ -2199,7 +2196,7 @@ function Globe({
             setBoardOn(false);
             openCore(null, p);
           }}
-          crown={!api.ranks ? null : myPick ? "given" : !posted ? "post" : crownChoices.length ? "left" : null}
+          crown={!api.ranks ? null : myPick ? "given" : !posted ? "post" : crownable ? "left" : null}
           onCrown={() => {
             setBoardOn(false);
             setCrownOn(true);
