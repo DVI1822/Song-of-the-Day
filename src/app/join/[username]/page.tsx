@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { inApp, onAndroid, onIos } from "@/lib/appStore";
 import { todayIn } from "@/lib/day";
 import { createClient } from "@/lib/supabase/server";
 import type { Post, Profile } from "@/lib/types";
@@ -25,8 +27,9 @@ export async function generateMetadata({ params }: PageProps<"/join/[username]">
   const { username } = await params;
   const page = await inviter(username);
   const name = page?.profile.display_name ?? `@${username}`;
-  const title = "Pick your top track of the day";
-  const description = `${name} saved you a spot on their globe.`;
+  // iMessage shows the title under the picture (not the description)
+  const title = `Join ${name.split(" ")[0]} on TopTrack`;
+  const description = `${name} saved you a spot on their globe. Pick your top track of the day. Free on the App Store.`;
   return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image" } };
 }
 
@@ -50,5 +53,12 @@ export default async function JoinPage({ params }: PageProps<"/join/[username]">
           .maybeSingle()
       : { data: null };
 
-  return <JoinView profile={profile} posts={posts} today={today} me={me} mine={mine} already={Boolean(already)} />;
+  // On an iPhone (in Safari, not already in the app) the App Store comes
+  // first; on Android, the web. Anywhere else, both.
+  const ua = (await headers()).get("user-agent");
+  const store = onIos(ua) ? "first" : onAndroid(ua) || inApp(ua) ? "none" : "also";
+
+  return (
+    <JoinView profile={profile} posts={posts} today={today} me={me} mine={mine} already={Boolean(already)} store={store} />
+  );
 }

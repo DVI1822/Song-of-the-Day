@@ -12,7 +12,9 @@ import { TodayCard } from "./TodayCard";
 
 export async function generateMetadata({ params }: PageProps<"/u/[username]">) {
   const { username } = await params;
-  return { title: `@${username} · TopTrack` };
+  const title = `@${username} · TopTrack`;
+  const description = "Their top track of the day, every day. Free on the App Store.";
+  return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image" } };
 }
 
 export default async function ProfilePage({ params }: PageProps<"/u/[username]">) {

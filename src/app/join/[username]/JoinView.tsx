@@ -3,6 +3,7 @@ import { Artwork } from "@/components/Artwork";
 import { CoreOrb } from "@/components/CoreOrb";
 import { LegalLinks } from "@/components/Legal";
 import { buttonClass } from "@/components/Shell";
+import { APP_STORE_URL } from "@/lib/appStore";
 import type { Post, Profile } from "@/lib/types";
 import { PlayToday } from "./PlayToday";
 
@@ -18,6 +19,7 @@ export function JoinView({
   me,
   mine,
   already,
+  store,
 }: {
   profile: Profile;
   posts: Post[];
@@ -25,6 +27,8 @@ export function JoinView({
   me: string | null;
   mine: boolean;
   already: boolean;
+  // where the App Store button goes: first (iPhone), also (computer), none
+  store: "first" | "also" | "none";
 }) {
   const first = profile.display_name.split(" ")[0];
   // Their songs plus your empty spot, round the core.
@@ -111,15 +115,48 @@ export function JoinView({
             <Link href="/" className={buttonClass}>
               {mine ? "Back to your globe" : `${first} is on your globe`}
             </Link>
+          ) : !me && store === "first" ? (
+            <>
+              <AppStoreButton />
+              <p className="text-xs text-muted">Free. Once it&apos;s on your phone, tap {first}&apos;s link again to land on their globe.</p>
+              <a href={`/join/${profile.username}/go`} className="mt-2 text-sm font-semibold text-accent-deep underline underline-offset-4">
+                Or join on the web
+              </a>
+            </>
           ) : (
-            <a href={`/join/${profile.username}/go`} className={buttonClass}>
-              {me ? `Add ${first} to your globe` : `Join ${first}`}
-            </a>
+            <>
+              <a href={`/join/${profile.username}/go`} className={buttonClass}>
+                {me ? `Add ${first} to your globe` : `Join ${first}`}
+              </a>
+              {!me && <p className="text-xs text-muted">Free. Just an email, no password.</p>}
+              {!me && store === "also" && (
+                <a href={APP_STORE_URL} className="mt-2 text-sm font-semibold text-accent-deep underline underline-offset-4">
+                  On an iPhone? Get the app
+                </a>
+              )}
+            </>
           )}
-          {!me && <p className="text-xs text-muted">Free. Just an email, no password.</p>}
         </div>
         <LegalLinks className="mt-6" />
       </main>
     </div>
+  );
+}
+
+// Black "Download on the App Store" pill, in the shape of Apple's badge.
+function AppStoreButton() {
+  return (
+    <a
+      href={APP_STORE_URL}
+      className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-black text-white shadow-[0_10px_24px_-12px_rgba(13,42,63,0.6)]"
+    >
+      <svg aria-hidden width="22" height="26" viewBox="0 0 814 1000" fill="currentColor">
+        <path d="M788 341c-6 4-108 62-108 190 0 148 130 200 134 202-1 3-21 72-69 142-43 62-88 124-156 124s-86-40-165-40c-77 0-104 41-166 41s-106-58-156-128C44 790 0 671 0 557 0 375 118 279 235 279c62 0 114 41 153 41 37 0 95-43 166-43 27 0 124 2 188 64zM562 172c29-35 50-83 50-131 0-7-1-14-2-19-48 2-104 32-138 72-27 30-52 79-52 127 0 7 1 15 2 17 3 1 8 1 13 1 43 0 97-29 127-67z" />
+      </svg>
+      <span className="flex flex-col items-start leading-none">
+        <span className="text-[11px] font-medium">Download on the</span>
+        <span className="text-[21px] font-semibold tracking-tight">App Store</span>
+      </span>
+    </a>
   );
 }
