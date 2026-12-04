@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { APP_STORE_URL } from "@/lib/appStore";
 import { isApp } from "@/lib/native";
 
 // How to put TopTrack on your home screen, as a short slideshow: each
@@ -84,7 +85,7 @@ export function InstallCard() {
   return show ? <AppTour onClose={() => {}} /> : null;
 }
 
-type Slide = { title: string; text: ReactNode; art: ReactNode; action?: "install" };
+type Slide = { title: string; text: ReactNode; art: ReactNode; action?: "install" | "store" };
 
 function slidesFor(os: Os, way: Way): Slide[] {
   const open: Slide = {
@@ -104,61 +105,29 @@ function slidesFor(os: Os, way: Way): Slide[] {
       },
       open,
     ];
+  // TopTrack is on the App Store: on an iPhone that's the whole tour
+  if (os === "ios")
+    return [
+      {
+        title: "Get the iPhone app",
+        text: "TopTrack is free on the App Store. It opens full screen, and your friends' songs reach you as notifications.",
+        art: <HomeArt os="ios" />,
+        action: "store",
+      },
+    ];
   const out: Slide[] = [];
   if (way === "inapp")
     out.push({
-      title: `Open it in ${os === "ios" ? "Safari" : "Chrome"}`,
+      title: "Open it in Chrome",
       text: (
         <>
-          You&apos;re in another app&apos;s browser. Tap its <b>•••</b> menu, then <b>Open in {os === "ios" ? "Safari" : "Chrome"}</b>{" "}
+          You&apos;re in another app&apos;s browser. Tap its <b>•••</b> menu, then <b>Open in Chrome</b>{" "}
           (or <b>Open in browser</b>).
         </>
       ),
       art: <InAppArt />,
     });
-  if (os === "ios")
-    out.push(
-      way === "chrome"
-        ? {
-            title: "Tap Share",
-            text: (
-              <>
-                Tap <ShareIcon /> <b>Share</b> at the top right of Chrome.
-              </>
-            ),
-            art: <BarArt spot="top" />,
-          }
-        : {
-            title: "Tap Share",
-            text: (
-              <>
-                Tap <b>•••</b> at the bottom of Safari, then <ShareIcon /> <b>Share</b>. On some iPhones Share sits right
-                in the bar.
-              </>
-            ),
-            art: <BarArt spot="bottom" />,
-          },
-      {
-        title: "Add to Home Screen",
-        text: (
-          <>
-            Scroll down and tap <b>Add to Home Screen</b>. Don&apos;t see it? Tap <b>View More</b> first.
-          </>
-        ),
-        art: <SheetArt os="ios" />,
-      },
-      {
-        title: "Tap Add",
-        text: (
-          <>
-            Leave <b>Open as Web App</b> on and tap <b>Add</b>.
-          </>
-        ),
-        art: <DialogArt os="ios" />,
-      },
-    );
-  else
-    out.push(
+  out.push(
       {
         title: "Open the menu",
         text: (
@@ -268,14 +237,16 @@ export function AppTour({ onClose: done }: { onClose(): void }) {
 
         <div key={`${shown}-${at}`} className="rise-in flex flex-col items-center gap-2.5">
           {slide.art}
-          <div className="text-[12px] font-semibold text-muted">
-            Step {at + 1} of {slides.length}
-          </div>
+          {slides.length > 1 && (
+            <div className="text-[12px] font-semibold text-muted">
+              Step {at + 1} of {slides.length}
+            </div>
+          )}
           <h2 className="display -mt-1.5 text-[23px] leading-tight">{slide.title}</h2>
           <p className="min-h-[66px] text-[15px] leading-snug">{slide.text}</p>
         </div>
 
-        <div className="flex gap-1.5" aria-hidden>
+        <div className={`gap-1.5 ${slides.length > 1 ? "flex" : "hidden"}`} aria-hidden>
           {slides.map((_, k) => (
             <span key={k} className={`h-1.5 rounded-full transition-all ${k === at ? "w-4 bg-accent" : "w-1.5 bg-card-ink/20"}`} />
           ))}
@@ -286,7 +257,15 @@ export function AppTour({ onClose: done }: { onClose(): void }) {
               Back
             </button>
           )}
-          {slide.action === "install" && deferred ? (
+          {slide.action === "store" ? (
+            <a
+              href={APP_STORE_URL}
+              onClick={onClose}
+              className="flex h-12 flex-[2] items-center justify-center rounded-full bg-accent text-[15px] font-semibold text-white"
+            >
+              Open the App Store
+            </a>
+          ) : slide.action === "install" && deferred ? (
             <button
               type="button"
               onClick={install}

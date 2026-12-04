@@ -3,6 +3,7 @@ import { Artwork } from "@/components/Artwork";
 import { CoreOrb } from "@/components/CoreOrb";
 import { LegalLinks } from "@/components/Legal";
 import { buttonClass } from "@/components/Shell";
+import { APP_STORE_URL } from "@/lib/appStore";
 import type { Post, Profile } from "@/lib/types";
 import { PlayToday } from "./PlayToday";
 
@@ -18,6 +19,7 @@ export function JoinView({
   me,
   mine,
   already,
+  store,
 }: {
   profile: Profile;
   posts: Post[];
@@ -25,6 +27,8 @@ export function JoinView({
   me: string | null;
   mine: boolean;
   already: boolean;
+  // whether to offer the App Store link under the web join
+  store: "also" | "none";
 }) {
   const first = profile.display_name.split(" ")[0];
   // Their songs plus your empty spot, round the core.
@@ -112,14 +116,22 @@ export function JoinView({
               {mine ? "Back to your globe" : `${first} is on your globe`}
             </Link>
           ) : (
-            <a href={`/join/${profile.username}/go`} className={buttonClass}>
-              {me ? `Add ${first} to your globe` : `Join ${first}`}
-            </a>
+            <>
+              <a href={`/join/${profile.username}/go`} className={buttonClass}>
+                {me ? `Add ${first} to your globe` : `Join ${first}`}
+              </a>
+              {!me && <p className="text-xs text-muted">Free. Just an email, no password.</p>}
+              {!me && store === "also" && (
+                <a href={APP_STORE_URL} className="mt-2 text-sm font-semibold text-accent-deep underline underline-offset-4">
+                  On an iPhone? Get the app
+                </a>
+              )}
+            </>
           )}
-          {!me && <p className="text-xs text-muted">Free. Just an email, no password.</p>}
         </div>
         <LegalLinks className="mt-6" />
       </main>
     </div>
   );
 }
+

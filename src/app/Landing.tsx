@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import Link from "next/link";
+import { APP_STORE_URL, onIos } from "@/lib/appStore";
 import { LegalLinks } from "@/components/Legal";
 import { Wordmark } from "@/components/globe/Wordmark";
 
@@ -11,7 +13,9 @@ import { Wordmark } from "@/components/globe/Wordmark";
 const INK = "#0d2a3f";
 const hand = { fontFamily: "var(--font-hand), var(--font-sans)", fontWeight: 700, letterSpacing: "-0.01em" } as const;
 
-export function Landing() {
+export async function Landing() {
+  // an iPhone in Safari gets the App Store first (inside the app, it doesn't)
+  const ios = onIos((await headers()).get("user-agent"));
   return (
     <div data-motion className="landing relative min-h-dvh overflow-hidden" style={{ background: "#fffdf6", color: INK }}>
       <svg aria-hidden width="0" height="0" className="absolute">
@@ -55,6 +59,19 @@ export function Landing() {
         </ol>
 
         <div className="mt-9 flex flex-col items-center gap-3.5">
+          {ios && (
+            <a
+              href={APP_STORE_URL}
+              className="relative inline-flex h-14 w-full max-w-[300px] items-center justify-center gap-2.5 rounded-full text-[24px]"
+              style={{ ...hand, background: INK, color: "#fffdf6", boxShadow: `3px 4px 0 #ff5e57` }}
+            >
+              <svg aria-hidden width="19" height="23" viewBox="0 0 814 1000" fill="currentColor">
+                <path d="M788 341c-6 4-108 62-108 190 0 148 130 200 134 202-1 3-21 72-69 142-43 62-88 124-156 124s-86-40-165-40c-77 0-104 41-166 41s-106-58-156-128C44 790 0 671 0 557 0 375 118 279 235 279c62 0 114 41 153 41 37 0 95-43 166-43 27 0 124 2 188 64zM562 172c29-35 50-83 50-131 0-7-1-14-2-19-48 2-104 32-138 72-27 30-52 79-52 127 0 7 1 15 2 17 3 1 8 1 13 1 43 0 97-29 127-67z" />
+              </svg>
+              Get the iPhone app
+              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full" style={{ border: `2.5px solid ${INK}`, filter: "url(#pen-edge)" }} />
+            </a>
+          )}
           <Link
             href="/login"
             className="relative inline-flex h-14 w-full max-w-[300px] items-center justify-center rounded-full text-[24px]"

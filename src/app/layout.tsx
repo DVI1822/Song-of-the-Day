@@ -6,6 +6,7 @@ import { SessionFromLink } from "@/components/SessionFromLink";
 import { AppBoot } from "@/components/AppBoot";
 import { LAUNCH_SCRIPT, Launch, SPLASH_SCRIPT } from "@/components/Launch";
 import { MiniPlayer } from "@/components/globe/Shuffle";
+import { APP_STORE_ID, SITE_URL } from "@/lib/appStore";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -35,6 +36,9 @@ const gothic = UnifrakturMaguntia({ variable: "--font-gothic", subsets: ["latin"
 const nosifer = Nosifer({ variable: "--font-nosifer", subsets: ["latin"], weight: "400", preload: false });
 
 export const metadata: Metadata = {
+  // Preview images in shared links are full addresses; without this Next
+  // used the project's first domain (mysong.day) for them.
+  metadataBase: new URL(SITE_URL),
   title: "TopTrack",
   description: "Pick your top track of the day, crown the best one on your globe, and find music through everyone else's.",
   // The icons and home screen name are written straight into <head> below,
@@ -66,6 +70,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="apple-mobile-web-app-title" content="TopTrack" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
+        {/* Safari's own "TopTrack, Get / Open" bar at the top of every page */}
+        <meta name="apple-itunes-app" content={`app-id=${APP_STORE_ID}`} />
         {/* most album covers come from Spotify: start the handshake before the page asks */}
         <link rel="preconnect" href="https://i.scdn.co" />
         {/* the opening animation plays once a visit (components/Launch.tsx) */}

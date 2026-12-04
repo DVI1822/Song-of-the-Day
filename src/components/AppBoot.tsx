@@ -47,9 +47,22 @@ export function AppBoot() {
         window.location.reload();
     });
 
+    // A TopTrack link tapped elsewhere (an invite in Messages, a profile)
+    // opens the app instead of Safari, once the app has Universal Links
+    // (ios/App/App/App.entitlements): go to that page in here.
+    const opened = App.addListener("appUrlOpen", ({ url }) => {
+      try {
+        const to = new URL(url);
+        if (!/(^|\.)mytoptrack\.io$/.test(to.hostname)) return;
+        const path = to.pathname + to.search;
+        if (path !== window.location.pathname + window.location.search) window.location.assign(path);
+      } catch {}
+    });
+
     return () => {
       auth.subscription.unsubscribe();
       void listener.then((l) => l.remove());
+      void opened.then((l) => l.remove());
     };
   }, []);
   return null;
