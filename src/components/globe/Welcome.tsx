@@ -5,90 +5,46 @@ import type { GlobeApi } from "./api";
 import { glass } from "./ui";
 import { enableAppPush, isApp } from "@/lib/native";
 
-// What TopTrack is, shown once on each device and again from the
-// little ? at the top right. Closing it is also when we ask to send nudges,
-// since browsers only ask after a tap.
+// The first-run Welcome: the Welcome tab of the Key sheet (Guide.tsx) opens
+// by itself the first time each person signs in on a device, and the ? at
+// the top right opens it again. Closing it the first time is also when we ask
+// to send nudges, since browsers only ask after a tap.
 
-const SEEN_KEY = "sotd-welcome-seen";
+// Seen, per person: a friend signing in on the same phone still gets it.
+// The old one-per-device Welcome card's flag counts too, so people who
+// already had that aren't stopped again.
+const OLD_KEY = "sotd-welcome-seen";
+const seenKey = (userId: string) => `tt-guide-seen:${userId}`;
 const subs = new Set<() => void>();
-const seen = {
-  get() {
-    try {
-      return localStorage.getItem(SEEN_KEY) === "1";
-    } catch {
-      return true;
-    }
-  },
-  set() {
-    try {
-      localStorage.setItem(SEEN_KEY, "1");
-    } catch {}
-    subs.forEach((f) => f());
-  },
-  sub(f: () => void) {
-    subs.add(f);
-    return () => void subs.delete(f);
-  },
+function read(userId: string) {
+  try {
+    return localStorage.getItem(seenKey(userId)) === "1" || localStorage.getItem(OLD_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+export function markWelcomeSeen(userId: string) {
+  try {
+    localStorage.setItem(seenKey(userId), "1");
+  } catch {}
+  subs.forEach((f) => f());
+}
+const sub = (f: () => void) => {
+  subs.add(f);
+  return () => void subs.delete(f);
 };
-export const useWelcomeSeen = () => useSyncExternalStore(seen.sub, seen.get, () => true);
-
-export function Welcome({ api, onClose, onApp, onKey }: { api: GlobeApi; onClose(): void; onApp(): void; onKey(): void }) {
-  const close = () => {
-    seen.set();
-    notifyLater(3); // it's asking right now, so the notifications card holds off
-    enablePush(api, true);
-    onClose();
-  };
-  return (
-    <div className="fixed inset-0 z-[600] flex items-center justify-center px-5">
-      <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 cursor-default bg-[#0D2A3F]/30" />
-      <div
-        role="dialog"
-        aria-label="Welcome to TopTrack"
-        className="rise-in relative flex w-full max-w-[380px] flex-col gap-3.5 text-center rounded-[28px] border border-white/60 bg-white/[0.94] p-6 text-card-ink backdrop-blur-none"
-        style={{ boxShadow: "0 30px 80px -30px rgba(13,42,63,0.55)" }}
-      >
-        <h2 className="display text-[26px] leading-tight">TopTrack</h2>
-        <p className="text-[15px] leading-relaxed">
-          <b>Pick your top track.</b> Of everything you played today, post the one that ran your day. Copy its link
-          in your music app, tap + and paste. One redo a day, and it all turns over at midnight.
-        </p>
-        <p className="text-[15px] leading-relaxed">
-          <b>Crown the best one.</b> Each day, hand your crown to the top pick on your globe. Crowns add up on the
-          leaderboard.
-        </p>
-        <p className="text-[15px] leading-relaxed">
-          <b>Find your next favorite.</b> Every song here meant something to someone today. Spin the globe, open a
-          few, and bring more friends so there&apos;s more to find.
-        </p>
-        <button type="button" onClick={close} className="mt-1.5 h-12 rounded-full bg-accent text-[15px] font-semibold text-white">
-          Let&apos;s go
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            close();
-            onKey();
-          }}
-          className="-mt-1 h-10 text-sm font-semibold text-card-ink underline-offset-4 hover:underline"
-        >
-          What every button does
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            seen.set();
-            onApp();
-          }}
-          className="web-only -mt-1.5 flex h-10 items-center justify-center gap-2 text-sm font-semibold text-card-ink"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon-192.png" alt="" width={20} height={20} className="h-5 w-5 rounded-[5px]" />
-          Get the app on your home screen
-        </button>
-      </div>
-    </div>
+export const useWelcomeSeen = (userId: string) =>
+  useSyncExternalStore(
+    sub,
+    () => read(userId),
+    () => true,
   );
+
+// The first close: remember it, and ask about nudges while there's a tap to ask in.
+export function firstWelcomeClose(api: GlobeApi, userId: string) {
+  markWelcomeSeen(userId);
+  notifyLater(3); // it's asking right now, so the notifications card holds off
+  enablePush(api, true);
 }
 
 // The little ? that brings it back.
@@ -99,7 +55,7 @@ export function HelpButton({ dark, onClick, buttonRef }: HelpProps) {
       ref={buttonRef}
       type="button"
       onClick={onClick}
-      aria-label="What is TopTrack?"
+      aria-label="Welcome to TopTrack: how it works"
       className="absolute right-3 top-[max(14px,env(safe-area-inset-top))] z-[430] flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold"
       style={glass(dark)}
     >

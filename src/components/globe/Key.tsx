@@ -11,54 +11,18 @@ import { ShareIcon } from "./ShareStory";
 import { PlayAllIcon } from "./Shuffle";
 import { CloseIcon, GearIcon, glass, GlobePlusIcon, RecenterIcon, TabIcon } from "./ui";
 import { SCENES } from "./SceneWheel";
+import { Half, Plain, PlayIcon, PlusIcon, Round, Tab, Tile, Words } from "./keyBits";
+import { Guide } from "./Guide";
 
 // The key: what every button on TopTrack does, drawn with the real icons.
-// It opens from the little key at the top left, the twin of the ? at the
-// top right (which says what TopTrack is). Four pages, so nothing scrolls far.
+// It opens from the little key at the top left. The sheet has a second tab,
+// Welcome (Guide.tsx): the step-by-step tour new people get on their first
+// sign-in, which the ? at the top right opens again. Four Key pages, so
+// nothing scrolls far.
 
 type Row = { icon: ReactNode; name: string; text: string };
 type Page = { tab: string; title: string; rows: Row[] };
 
-const navy = "#0D2A3F";
-
-// A round glass button, like the Globe's own.
-const Round = ({ children, accent }: { children: ReactNode; accent?: boolean }) => (
-  <span
-    className={`flex h-10 w-10 items-center justify-center rounded-full ${accent ? "bg-accent text-white" : ""}`}
-    style={accent ? { boxShadow: "0 0 0 4px rgba(215,38,43,0.12)" } : glass(false)}
-  >
-    {children}
-  </span>
-);
-// A left (or right) tab, cut short.
-const Tab = ({ children, right }: { children: ReactNode; right?: boolean }) => (
-  <span
-    className={`flex h-11 w-[26px] items-center justify-center ${right ? "rounded-l-[13px] !border-r-0" : "rounded-r-[13px] !border-l-0"}`}
-    style={glass(false)}
-  >
-    {children}
-  </span>
-);
-// The song buttons are big on the card; here they're shown at half size.
-const Half = ({ children }: { children: ReactNode }) => (
-  <span className="flex h-10 w-10 items-center justify-center text-card-ink">
-    <span className="flex scale-50">{children}</span>
-  </span>
-);
-const Plain = ({ children }: { children: ReactNode }) => (
-  <span className="flex h-10 w-10 items-center justify-center text-card-ink">{children}</span>
-);
-
-const PlusIcon = () => (
-  <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-    <path d="M12 5v14M5 12h14" />
-  </svg>
-);
-const PlayIcon = () => (
-  <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M7 4.5v15l13-7.5z" />
-  </svg>
-);
 const SkyIcon = () => (
   <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
     <circle cx="9" cy="9" r="3.4" />
@@ -79,26 +43,6 @@ const PersonIcon = () => (
     <path d="M5 20c1.2-3.6 3.8-5.4 7-5.4s5.8 1.8 7 5.4" />
   </svg>
 );
-// A tiny cover, mid-flip.
-const Tile = ({ flip }: { flip?: boolean }) => (
-  <span className="flex h-10 w-10 items-center justify-center" style={{ perspective: 120 }}>
-    <span
-      className="block h-8 w-8 rounded-[8px]"
-      style={{
-        background: "linear-gradient(135deg,#ff8a5c 0%,#ff5e57 35%,#6b4cff 100%)",
-        boxShadow: "0 6px 14px -6px rgba(13,42,63,0.5)",
-        transform: flip ? "rotateY(32deg)" : undefined,
-      }}
-    />
-  </span>
-);
-// Words that sit on the Globe itself (the song count, the countdown), in its bubble type.
-const Words = ({ top, bottom, size }: { top: string; bottom: string; size: number }) => (
-  <span className="flex h-10 w-11 flex-col items-center justify-center text-center font-bubble font-semibold leading-[1.05] tabular-nums" style={{ color: navy }}>
-    <span style={{ fontSize: size }}>{top}</span>
-    <span className="text-[8px] tracking-[0.12em] opacity-60">{bottom}</span>
-  </span>
-);
 
 const PAGES: Page[] = [
   {
@@ -113,7 +57,7 @@ const PAGES: Page[] = [
       { icon: <Words top="4:12" bottom="NEXT SONG" size={14} />, name: "Countdown", text: "Time until midnight. Then everyone picks a new song, and today's goes into your core." },
       { icon: <Round>{SCENES[1].icon}</Round>, name: "Backdrop wheel", text: "The see-through dial low on the right-hand side picks the scene behind your Globe. Tap it for the next one, or spin it. The pin means where you really are." },
       { icon: <Plain><SkyIcon /></Plain>, name: "Your sky", text: "The sky follows the real sun, weather and season where you are." },
-      { icon: <Round><span className="text-sm font-semibold">?</span></Round>, name: "About TopTrack", text: "What TopTrack is and how it works." },
+      { icon: <Round><span className="text-sm font-semibold">?</span></Round>, name: "Welcome", text: "The ? at the top right opens the Welcome tour again: how TopTrack works, step by step. It's also the Welcome tab next to this Key." },
     ],
   },
   {
@@ -171,7 +115,10 @@ const PAGES: Page[] = [
   },
 ];
 
-export function Key({ onClose }: { onClose(): void }) {
+export type KeyTab = "welcome" | "key";
+
+export function Key({ start = "key", onClose, onApp }: { start?: KeyTab; onClose(): void; onApp?(): void }) {
+  const [tab, setTab] = useState<KeyTab>(start);
   const [page, setPage] = useState(0);
   const p = PAGES[page];
   return (
@@ -179,50 +126,88 @@ export function Key({ onClose }: { onClose(): void }) {
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 cursor-default bg-[#0D2A3F]/30" />
       <div
         role="dialog"
-        aria-label="Key: what every button does"
+        aria-label={tab === "welcome" ? "Welcome to TopTrack" : "Key: what every button does"}
         className="rise-in relative flex max-h-[min(720px,88dvh)] w-full max-w-[400px] flex-col rounded-[28px] border border-white/60 bg-white/[0.95] text-card-ink backdrop-blur-none"
         style={{ boxShadow: "0 30px 80px -30px rgba(13,42,63,0.55)" }}
       >
-        <div className="flex items-start px-6 pb-3 pt-5">
-          <div>
-            <h2 className="display text-[26px] leading-tight">Key</h2>
-            <p className="text-[13px] text-muted">What every button does</p>
+        <div className="flex items-center px-5 pb-1 pt-4">
+          {/* Welcome and Key: two tabs drawn like the Key's own page tabs, a size up */}
+          <div role="tablist" aria-label="Welcome or Key" className="grid grid-cols-2 gap-1 rounded-full p-1" style={{ background: "rgba(13,42,63,0.06)" }}>
+            {(["welcome", "key"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-semibold transition-colors ${tab === t ? "bg-white shadow-[0_4px_14px_-6px_rgba(13,42,63,0.35)]" : "text-muted"}`}
+              >
+                {t === "welcome" ? <WaveIcon /> : <KeyIcon size={15} />}
+                {t === "welcome" ? "Welcome" : "Key"}
+              </button>
+            ))}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-3 -mt-1 ml-auto flex h-11 w-11 items-center justify-center">
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 ml-auto flex h-11 w-11 items-center justify-center">
             <CloseIcon size={20} />
           </button>
         </div>
-        <div role="tablist" className="mx-5 grid grid-cols-4 gap-1 rounded-full p-1" style={{ background: "rgba(13,42,63,0.06)" }}>
-          {PAGES.map((x, i) => (
-            <button
-              key={x.tab}
-              type="button"
-              role="tab"
-              aria-selected={i === page}
-              onClick={() => setPage(i)}
-              className={`h-8 rounded-full text-[13px] font-semibold transition-colors ${i === page ? "bg-white shadow-[0_4px_14px_-6px_rgba(13,42,63,0.35)]" : "text-muted"}`}
-            >
-              {x.tab}
-            </button>
-          ))}
-        </div>
-        <div key={page} role="tabpanel" aria-label={p.title} className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3">
-          <ul className="flex flex-col">
-            {p.rows.map((r) => (
-              <li key={r.name} className="flex items-start gap-3.5 border-b border-[#0D2A3F]/[0.07] py-2.5 last:border-0">
-                <span className="flex w-11 flex-none justify-center">{r.icon}</span>
-                <span className="min-w-0 pt-0.5">
-                  <span className="block text-[14px] font-semibold leading-snug">{r.name}</span>
-                  <span className="block text-[13px] leading-snug text-muted">{r.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {tab === "welcome" ? (
+          <Guide onDone={onClose} onKey={() => setTab("key")} onApp={onApp} />
+        ) : (
+          <>
+            <div className="px-6 pb-3 pt-2">
+              <h2 className="display text-[26px] leading-tight">Key</h2>
+              <p className="text-[13px] text-muted">What every button does</p>
+            </div>
+            <div role="tablist" className="mx-5 grid grid-cols-4 gap-1 rounded-full p-1" style={{ background: "rgba(13,42,63,0.06)" }}>
+              {PAGES.map((x, i) => (
+                <button
+                  key={x.tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === page}
+                  onClick={() => setPage(i)}
+                  className={`h-8 rounded-full text-[13px] font-semibold transition-colors ${i === page ? "bg-white shadow-[0_4px_14px_-6px_rgba(13,42,63,0.35)]" : "text-muted"}`}
+                >
+                  {x.tab}
+                </button>
+              ))}
+            </div>
+            <div key={page} role="tabpanel" aria-label={p.title} className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3">
+              <ul className="flex flex-col">
+                {p.rows.map((r) => (
+                  <li key={r.name} className="flex items-start gap-3.5 border-b border-[#0D2A3F]/[0.07] py-2.5 last:border-0">
+                    <span className="flex w-11 flex-none justify-center">{r.icon}</span>
+                    <span className="min-w-0 pt-0.5">
+                      <span className="block text-[14px] font-semibold leading-snug">{r.name}</span>
+                      <span className="block text-[13px] leading-snug text-muted">{r.text}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 }
+
+// The key itself, as on the button.
+const KeyIcon = ({ size = 17 }: { size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="8" cy="15.5" r="4.5" />
+    <path d="M11.3 12.2 20 3.5M16.5 7l2.5 2.5M14 9.5l2 2" />
+  </svg>
+);
+// A little wave hello: three music-note arcs.
+const WaveIcon = () => (
+  <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 18V6l10-2v12" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="16.5" cy="16" r="2.5" />
+  </svg>
+);
 
 // The little key at the top left that opens it, the ?'s twin.
 type KeyProps = { dark: boolean; onClick(): void; buttonRef: (el: HTMLButtonElement | null) => void };
@@ -236,10 +221,7 @@ export function KeyButton({ dark, onClick, buttonRef }: KeyProps) {
       className="absolute left-3 top-[max(14px,env(safe-area-inset-top))] z-[430] flex h-8 w-8 items-center justify-center rounded-full"
       style={glass(dark)}
     >
-      <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="8" cy="15.5" r="4.5" />
-        <path d="M11.3 12.2 20 3.5M16.5 7l2.5 2.5M14 9.5l2 2" />
-      </svg>
+      <KeyIcon />
     </button>
   );
 }
