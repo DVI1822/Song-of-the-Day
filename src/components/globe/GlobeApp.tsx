@@ -11,8 +11,8 @@ import { Shuffle } from "./Shuffle";
 import { Scene, seasonAt, type Look, type Season } from "./scene";
 import { Compose } from "./Compose";
 import { Chat } from "./Chat";
-import { HelpButton, Welcome, enablePush, useWelcomeSeen } from "./Welcome";
-import { Key, KeyButton } from "./Key";
+import { HelpButton, enablePush, firstWelcomeClose, markWelcomeSeen, useWelcomeSeen } from "./Welcome";
+import { Key, KeyButton, type KeyTab } from "./Key";
 import { AppTour, InstallCard } from "./Install";
 import { NotifyCard } from "./Notify";
 import { LocateCard } from "./Locate";
@@ -417,9 +417,15 @@ function Globe({
       on = false;
     };
   }, [api, rankTick]);
-  const welcomeSeen = useWelcomeSeen();
-  const [help, setHelp] = useState(false);
-  const [keyOn, setKeyOn] = useState(false); // the key: what every button does
+  const welcomeSeen = useWelcomeSeen(me.id);
+  // the Key sheet, open on its Welcome or Key tab; it opens on Welcome by
+  // itself the first time someone signs in here
+  const [keyOn, setKeyOn] = useState<KeyTab | null>(null);
+  const sheet: KeyTab | null = keyOn ?? (welcomeSeen ? null : "welcome");
+  const closeSheet = () => {
+    if (!welcomeSeen) firstWelcomeClose(api, me.id);
+    setKeyOn(null);
+  };
   const [tour, setTour] = useState(false); // the Get the app slideshow, from the ? card
   // a browser that already allowed nudges keeps its subscription fresh
   useEffect(() => void enablePush(api, false), [api]);
@@ -1994,29 +2000,26 @@ function Globe({
       <SceneWheel dark={darkOn} top={Math.min(tabTop + 424, L.h - 120) - 77} wheelRef={(el) => void (R.current.chrome[8] = el)} />
 
       {/* what this is, any time */}
-      <HelpButton dark={darkOn} onClick={() => setHelp(true)} buttonRef={(el) => void (R.current.chrome[5] = el)} />
+      <HelpButton dark={darkOn} onClick={() => setKeyOn("welcome")} buttonRef={(el) => void (R.current.chrome[5] = el)} />
       {/* and what every button does, from the key opposite */}
-      <KeyButton dark={darkOn} onClick={() => setKeyOn(true)} buttonRef={(el) => void (R.current.chrome[7] = el)} />
-      {(!welcomeSeen || help) && !tour && !keyOn && (
-        <Welcome
-          api={api}
-          onClose={() => setHelp(false)}
+      <KeyButton dark={darkOn} onClick={() => setKeyOn("key")} buttonRef={(el) => void (R.current.chrome[7] = el)} />
+      {sheet && !tour && (
+        <Key
+          key={sheet}
+          start={sheet}
+          onClose={closeSheet}
           onApp={() => {
-            setHelp(false);
+            if (!welcomeSeen) markWelcomeSeen(me.id);
+            setKeyOn(null);
             setTour(true);
-          }}
-          onKey={() => {
-            setHelp(false);
-            setKeyOn(true);
           }}
         />
       )}
       {tour && <AppTour onClose={() => setTour(false)} />}
-      {keyOn && <Key onClose={() => setKeyOn(false)} />}
-      {welcomeSeen && !help && !tour && !keyOn && <InstallCard />}
-      {welcomeSeen && !help && !tour && !keyOn && <LocateCard />}
-      {welcomeSeen && !help && !tour && !keyOn && <NotifyCard api={api} />}
-      {welcomeSeen && !help && !tour && !keyOn && <NewsCard />}
+      {welcomeSeen && !sheet && !tour && <InstallCard />}
+      {welcomeSeen && !sheet && !tour && <LocateCard />}
+      {welcomeSeen && !sheet && !tour && <NotifyCard api={api} />}
+      {welcomeSeen && !sheet && !tour && <NewsCard />}
 
       {/* the drawn look's wobbly ink edge (globals.css, [data-ink]) */}
       <svg aria-hidden width="0" height="0" className="absolute">
