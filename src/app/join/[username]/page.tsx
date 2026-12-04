@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { inApp, onAndroid, onIos } from "@/lib/appStore";
 import { todayIn } from "@/lib/day";
 import { createClient } from "@/lib/supabase/server";
@@ -33,8 +33,9 @@ export async function generateMetadata({ params }: PageProps<"/join/[username]">
   return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image" } };
 }
 
-export default async function JoinPage({ params }: PageProps<"/join/[username]">) {
+export default async function JoinPage({ params, searchParams }: PageProps<"/join/[username]">) {
   const { username } = await params;
+  const web = "web" in (await searchParams);
   const page = await inviter(username);
   if (!page) notFound();
   const { supabase, profile, posts } = page;
@@ -53,10 +54,14 @@ export default async function JoinPage({ params }: PageProps<"/join/[username]">
           .maybeSingle()
       : { data: null };
 
-  // On an iPhone (in Safari, not already in the app) the App Store comes
-  // first; on Android, the web. Anywhere else, both.
+  // An iPhone that isn't signed in here goes straight to the App Store (by
+  // way of /go, which keeps who invited them). With the app installed, a
+  // Universal Link opens the app instead and never reaches this page.
+  // ?web stays on the web page. Link previews (iMessage's fetcher isn't an
+  // iPhone browser) still read this page's card.
   const ua = (await headers()).get("user-agent");
-  const store = onIos(ua) ? "first" : onAndroid(ua) || inApp(ua) ? "none" : "also";
+  if (!me && !web && onIos(ua)) redirect(`/join/${profile.username}/go?store`);
+  const store = onAndroid(ua) || inApp(ua) ? "none" : "also";
 
   return (
     <JoinView profile={profile} posts={posts} today={today} me={me} mine={mine} already={Boolean(already)} store={store} />
