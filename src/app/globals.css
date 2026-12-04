@@ -153,11 +153,6 @@ body {
   60% { transform: translateY(-9px) rotate(8deg); }
 }
 
-@keyframes crown-call {
-  0%, 100% { transform: scale(0.9); opacity: 0.55; }
-  50% { transform: scale(1.06); opacity: 1; }
-}
-
 @keyframes crown-nudge {
   0%, 78%, 100% { transform: none; }
   82% { transform: rotate(-18deg); }

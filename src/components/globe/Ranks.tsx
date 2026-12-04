@@ -44,9 +44,7 @@ export function CrownIcon({ on, size = 46, stroke = 1.4 }: { on: boolean; size?:
 }
 
 // The fourth button in the row. A tap crowns the song, or takes it back.
-// With `call` (you haven't crowned anyone today) a gold ring breathes behind
-// it, so the crown reminder's picker lands you right next to it.
-export function CrownButton({ on, call, onTap }: { on: boolean; call?: boolean; onTap(): void }) {
+export function CrownButton({ on, onTap }: { on: boolean; onTap(): void }) {
   const [pop, setPop] = useState(0);
   return (
     <button
@@ -59,15 +57,7 @@ export function CrownButton({ on, call, onTap }: { on: boolean; call?: boolean; 
       aria-label={on ? "Your TopTrack today. Tap to take it back" : "Crown this as your TopTrack today"}
       className="relative flex h-14 w-14 items-center justify-center rounded-full text-card-ink"
     >
-      {call && !on && (
-        <span
-          aria-hidden
-          data-motion
-          className="absolute inset-[5px] rounded-full"
-          style={{ background: "rgba(255,201,74,0.45)", boxShadow: "0 0 0 1.5px #ffc94a", animation: "crown-call 2.4s ease-in-out infinite" }}
-        />
-      )}
-      <span key={pop} className="relative flex" style={{ animation: pop ? "crown-pop .55s cubic-bezier(.2,.9,.3,1.3)" : undefined }}>
+      <span key={pop} className="flex" style={{ animation: pop ? "crown-pop .55s cubic-bezier(.2,.9,.3,1.3)" : undefined }}>
         <CrownIcon on={on} />
       </span>
     </button>

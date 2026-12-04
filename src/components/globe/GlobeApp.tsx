@@ -2234,7 +2234,7 @@ function Globe({
           onPhoto={feat === ME && canPhoto ? (file) => onPhoto(featPost, file) : undefined}
           crown={
             feat !== ME && myPost && landed && api.ranks
-              ? { on: myPick === featPost.id, call: !myPick, set: (on: boolean) => choose(on ? featPost.id : null) }
+              ? { on: myPick === featPost.id, set: (on: boolean) => choose(on ? featPost.id : null) }
               : undefined
           }
           story={{ songs: mySongs, colors: look?.colors ?? null, sky: () => skyNow(weather, m.current.geo) }}
@@ -2269,7 +2269,7 @@ function Globe({
             onBlocked={() => window.location.reload()}
             crown={
               coreWho && coreAdded && myPost && landed && api.ranks
-                ? { on: myPick === loose.post.id, call: !myPick, set: (on: boolean) => choose(on ? loose.post.id : null) }
+                ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
                 : undefined
             }
             story={{ songs: mySongs, colors: look?.colors ?? null, sky: () => skyNow(weather, m.current.geo) }}
