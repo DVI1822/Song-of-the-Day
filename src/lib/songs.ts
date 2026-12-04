@@ -213,23 +213,84 @@ type ItunesTrack = {
   artworkUrl100?: string;
 };
 
+const norm = (x: string) => x.toLowerCase().replace(/\(.*?\)|\[.*?\]|-.*$/g, "").replace(/[^a-z0-9]/g, "");
+// "Big Moe, Dirty $, Tyte Eyez" -> "Big Moe": the catalogs credit the lead
+// artist alone far more often than the whole list.
+const leadArtist = (a: string) => a.split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*/i)[0]?.trim() ?? "";
+
+async function itunesSearch(term: string): Promise<ItunesTrack[]> {
+  const res = await fetch(`https://itunes.apple.com/search?entity=song&limit=25&term=${encodeURIComponent(term)}`, {
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) return [];
+  return ((await res.json()).results ?? []) as ItunesTrack[];
+}
+
+// The best match for a title and artist: same title and an artist that
+// shares the lead artist, else the same title alone.
+// `loose` takes the title alone too, for a search that already named the artist.
+function bestMatch(results: ItunesTrack[], title: string, artist: string, loose = false) {
+  const want = norm(title);
+  const all = norm(artist);
+  const lead = norm(leadArtist(artist));
+  const named = (r: ItunesTrack) => r.trackName && norm(r.trackName) === want && r.previewUrl;
+  const by = (r: ItunesTrack) => {
+    const a = norm(r.artistName ?? "");
+    return !lead || a === all || a.includes(lead) || lead.includes(a);
+  };
+  return results.find((r) => named(r) && by(r)) ?? (loose || !lead ? results.find(named) : null) ?? null;
+}
+
 async function fromItunes(song: ResolvedSong): Promise<ItunesTrack | null> {
-  const norm = (x: string) => x.toLowerCase().replace(/\(.*?\)|\[.*?\]|-.*$/g, "").replace(/[^a-z0-9]/g, "");
   const appleId = song.links.appleMusic ? new URL(song.links.appleMusic).searchParams.get("i") : null;
-  const api = appleId
-    ? `https://itunes.apple.com/lookup?id=${encodeURIComponent(appleId)}&entity=song`
-    : `https://itunes.apple.com/search?entity=song&limit=10&term=${encodeURIComponent(`${song.title} ${song.artist}`.trim())}`;
-  const res = await fetch(api, { signal: AbortSignal.timeout(6000) });
+  if (appleId) {
+    const res = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(appleId)}&entity=song`, {
+      signal: AbortSignal.timeout(6000),
+    });
+    const hit = res.ok ? (((await res.json()).results ?? []) as ItunesTrack[]).find((r) => r.previewUrl) : null;
+    if (hit) return hit;
+  }
+  return findItunes(song.title, song.artist);
+}
+
+// Try the full credit, then the lead artist only, then the title alone (and
+// check the artist ourselves), since iTunes' search is picky about extra names
+// and punctuation.
+async function findItunes(title: string, artist: string): Promise<ItunesTrack | null> {
+  const lead = leadArtist(artist);
+  const terms = [`${title} ${artist}`, `${title} ${lead}`, title].map((t) => t.trim());
+  for (const [i, term] of [...new Set(terms)].filter(Boolean).entries()) {
+    const hit = bestMatch(await itunesSearch(term), title, artist, i === 0);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+// Deezer's free catalog, for songs iTunes doesn't carry. Its sample links
+// expire after a while, so they're looked up when needed, never saved.
+async function findDeezer(title: string, artist: string): Promise<string | null> {
+  const q = `track:"${title.replace(/"/g, "")}" artist:"${leadArtist(artist).replace(/"/g, "")}"`;
+  const res = await fetch(`https://api.deezer.com/search?limit=25&q=${encodeURIComponent(q)}`, {
+    signal: AbortSignal.timeout(6000),
+  });
   if (!res.ok) return null;
-  const data = await res.json();
-  const results: ItunesTrack[] = data.results ?? [];
-  const want = norm(song.title);
-  const artist = norm(song.artist);
-  return (
-    results.find((r) => r.trackName && norm(r.trackName) === want && (!artist || norm(r.artistName ?? "") === artist)) ??
-    results.find((r) => r.trackName && norm(r.trackName) === want) ??
-    null
+  const rows: { title?: string; preview?: string; artist?: { name?: string } }[] = (await res.json()).data ?? [];
+  const hit = bestMatch(
+    rows.map((r) => ({ trackName: r.title, artistName: r.artist?.name, previewUrl: r.preview })),
+    title,
+    artist,
   );
+  return httpsOrNull(hit?.previewUrl);
+}
+
+// A 30-second sample for a song that was posted without one. `keep` says
+// whether the link lasts (iTunes) and may be saved with the post.
+export async function findSample(title: string, artist: string): Promise<{ url: string; keep: boolean } | null> {
+  const it = await attempt(() => findItunes(title, artist));
+  const url = httpsOrNull(it?.previewUrl);
+  if (url) return { url, keep: true };
+  const dz = await attempt(() => findDeezer(title, artist));
+  return dz ? { url: dz, keep: false } : null;
 }
 
 async function attempt<T>(fn: () => Promise<T | null>): Promise<T | null> {
