@@ -8,7 +8,7 @@ import { useId } from "react";
 // crown that floats just above its north pole. The pen lines wobble through
 // an SVG noise filter. Exported from the logo rounds in project files
 // (ink-logos/toptrack-crowned-globe.html, "No axis", small gap).
-const ART = `<defs>
+export const WORDMARK_ART = `<defs>
     <filter id="WMIDw" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.3" xChannelSelector="R" yChannelSelector="G"/></filter>
     <filter id="WMIDv" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.058" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="1.819" xChannelSelector="G" yChannelSelector="R"/></filter>
     <pattern id="WMIDh" patternUnits="userSpaceOnUse" width="4.2" height="4.2" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="4.2" stroke="#0d2a3f" stroke-width="1.5"/></pattern>
@@ -42,7 +42,7 @@ export function Wordmark({ size = 31 }: { size?: number }) {
       role="img"
       overflow="visible"
       style={{ display: "block" }}
-      dangerouslySetInnerHTML={{ __html: ART.replaceAll("WMID", id) }}
+      dangerouslySetInnerHTML={{ __html: WORDMARK_ART.replaceAll("WMID", id) }}
     />
   );
 }

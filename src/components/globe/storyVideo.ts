@@ -1,59 +1,60 @@
 "use client";
 
+import type { SettingKind } from "@/lib/setting";
 import type { Weather } from "@/lib/weather";
 import type { Post } from "@/lib/types";
-import { sunAt } from "./math";
+import { createDoodle } from "./doodle-engine";
+import { doodleScene, doodleWeather } from "./doodle";
+import { CHALK, css, drawInkGlobe, inkRing } from "./ink";
+import { type Camera, type V3, camV, sunLight } from "./math";
+import { corePoints, nearFar } from "./signal";
+import { WORDMARK_ART } from "./Wordmark";
 
-// Your song as an Instagram Story, drawn on the phone: the globe of your past
-// songs turning under one of four skies, your song floating in front, and the
-// link to join you. Recorded as a short video where the browser can (iPhone
-// Safari and recent Chrome make MP4s), otherwise kept as a picture. It's
-// silent: Instagram mutes or takes down Stories with recorded music.
-
-export const BRAND = { name: "TopTrack", domain: "mysong.day" };
-
-export type StorySky = "sunny" | "rain" | "golden" | "night";
-export const SKIES: { k: StorySky; label: string }[] = [
-  { k: "sunny", label: "Sunny" },
-  { k: "golden", label: "Golden hour" },
-  { k: "rain", label: "Rain" },
-  { k: "night", label: "Night" },
-];
-
-// The sky that matches right now: wet weather is rain, then the sun decides.
-export function skyNow(weather: Weather | null, geo: { lat: number; lon: number }, date = new Date()): StorySky {
-  if (weather && ["rain", "drizzle", "storm", "snow"].includes(weather.kind)) return "rain";
-  const el = (sunAt(date, geo.lat, geo.lon).el * 180) / Math.PI;
-  return el < -4 ? "night" : el < 14 ? "golden" : "sunny";
-}
+// A TopTrack Story for Instagram, drawn on the phone in the app's own look:
+// your doodle world (your scene, your sky, your weather, rolling by), the
+// ink Globe packed with real covers on both sides turning in front of it,
+// the ink core inside, and on top either
+//  - your song: its real cover, crowned, tilted over the globe, with your
+//    name, the song and "Join me on TopTrack" (from the share button on
+//    your song), or
+//  - an invite: "<Name> saved you a spot on their globe" (from Invite).
+// Recorded as a short silent video where the browser can (Instagram mutes
+// or takes down Stories with recorded music), otherwise kept as a picture.
+// Everything is laid out on a 540 x 960 stage and drawn at twice that.
 
 const W = 1080,
-  H = 1920;
-const CX = 540,
-  CY = 860,
-  R = 430;
-const C = 360,
-  COVER_X = 520,
-  COVER_Y = 1060; // your song, in front and below the core
+  H = 1920,
+  S = 2; // stage px -> story px
+const SW = W / S,
+  SH = H / S;
 export const SECONDS = 8;
 const TURN = 45; // seconds for the globe to turn once, as in the app
+const PERSP = 1000 * (SW / 405); // the app's perspective, at this stage's size
 
-type Look = {
-  sky: [number, string][];
-  ink: string;
-  sub: string;
-  light: boolean; // a bright sky: dark text, white glass
-  sun?: [number, number, string];
-};
-const LOOKS: Record<StorySky, Look> = {
-  sunny: { sky: [[0, "#2f7fd6"], [0.5, "#7db8ef"], [1, "#d4ebfb"]], ink: "#14325a", sub: "rgba(20,50,90,0.7)", light: true, sun: [900, 260, "255,250,225"] },
-  golden: { sky: [[0, "#35579e"], [0.45, "#d98d72"], [0.8, "#f8b766"], [1, "#ffd889"]], ink: "#3b1f12", sub: "rgba(59,31,18,0.72)", light: true, sun: [980, 1320, "255,215,140"] },
-  rain: { sky: [[0, "#3f4a59"], [0.5, "#6d7a8a"], [1, "#9aa6b3"]], ink: "#ffffff", sub: "rgba(235,242,250,0.8)", light: false },
-  night: { sky: [[0, "#030714"], [0.45, "#0a1634"], [0.8, "#14305a"], [1, "#24507c"]], ink: "#ffffff", sub: "rgba(230,240,255,0.8)", light: false },
-};
+const NAVY = "#0d2a3f",
+  CORAL = "#ff5e57",
+  GOLD = "#ffc94a",
+  PAPER = "#fffdf6",
+  SKY_PAPER = "#fbf8f1";
 
-// the light magma, for someone whose core has no colours yet
-const MAGMA = ["#7FD1B9", "#B7EBA4", "#F3F0A0", "#FFE2C4", "#FFFDF5"];
+// the globe, where it sits on the stage
+const G = { cx: SW / 2, cy: 392, R: 222 };
+const RB = G.R * 0.93; // where the songs sit
+const TILES = 84; // a packed globe, front and back
+
+export type StoryWorld = {
+  kind: SettingKind | null; // your scene
+  weather: Weather | null;
+  geo: { lat: number; lon: number };
+};
+export type StoryInput = {
+  post: Post | null; // your song, or null for an invite
+  name: string;
+  username: string;
+  avatar: string | null;
+  songs: Post[]; // covers for the globe: songs on your globe today, then your own
+  world: StoryWorld;
+};
 
 const rng = (seed: number) => () => {
   seed |= 0;
@@ -69,18 +70,8 @@ const canvas = (w: number, h: number) => {
   return c;
 };
 type Ctx = CanvasRenderingContext2D;
-const linear = (x: Ctx, x0: number, y0: number, x1: number, y1: number, stops: [number, string][]) => {
-  const g = x.createLinearGradient(x0, y0, x1, y1);
-  for (const [o, c] of stops) g.addColorStop(o, c);
-  return g;
-};
-const radial = (x: Ctx, cx: number, cy: number, r: number, stops: [number, string][]) => {
-  const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
-  for (const [o, c] of stops) g.addColorStop(o, c);
-  return g;
-};
 
-// A cover, straight from Spotify's image server, or through the site's own
+// A cover, straight from its image server, or through the site's own
 // resizer when the browser won't let a canvas read it.
 function loadImage(url: string, size: number): Promise<HTMLImageElement> {
   const load = (src: string, cors: boolean) =>
@@ -94,230 +85,201 @@ function loadImage(url: string, size: number): Promise<HTMLImageElement> {
   return load(url, true).catch(() => load(`/_next/image?url=${encodeURIComponent(url)}&w=${size}&q=85`, false));
 }
 
-// ---------------------------------------------------------------- the scene
-
-function cloud(x: Ctx, cx: number, cy: number, s: number, col: string, blur: number) {
-  x.save();
-  x.filter = `blur(${blur}px)`;
-  x.fillStyle = col;
-  for (const [dx, dy, r] of [[0, 0, 1], [-0.9, 0.25, 0.7], [0.9, 0.25, 0.75], [-0.4, -0.35, 0.75], [0.45, -0.3, 0.65], [0, 0.35, 0.9]]) {
-    x.beginPath();
-    x.arc(cx + dx * s, cy + dy * s, r * s, 0, 7);
-    x.fill();
-  }
-  x.restore();
-}
-
-function stars(x: Ctx, n: number, seed: number, h: number, a = 0.9) {
-  const r = rng(seed);
-  for (let i = 0; i < n; i++) {
-    const s = r() < 0.93 ? 0.6 + r() * 1.8 : 2 + r() * 2.5;
-    x.fillStyle = `rgba(255,255,255,${((0.2 + r() * 0.8) * a).toFixed(2)})`;
-    x.beginPath();
-    x.arc(r() * W, r() * h, s, 0, 7);
-    x.fill();
-  }
-}
-
-// The sky, painted once.
-function paintSky(sky: StorySky) {
-  const c = canvas(W, H),
-    x = c.getContext("2d")!,
-    L = LOOKS[sky],
-    r = rng(sky.length * 17);
-  x.fillStyle = linear(x, 0, 0, 0, H, L.sky);
-  x.fillRect(0, 0, W, H);
-  if (L.sun) {
-    const [sx, sy, rgb] = L.sun;
-    x.fillStyle = radial(x, sx, sy, 700, [[0, `rgba(${rgb},0.9)`], [0.12, `rgba(${rgb},0.45)`], [1, "rgba(255,255,255,0)"]]);
-    x.fillRect(0, 0, W, H);
-  }
-  if (sky === "golden") {
-    x.save();
-    x.filter = "blur(16px)";
-    for (let i = 0; i < 10; i++) {
-      x.fillStyle = `rgba(255,${(190 + r() * 40) | 0},${(170 + r() * 30) | 0},${(0.25 + r() * 0.3).toFixed(2)})`;
-      x.beginPath();
-      x.ellipse(r() * W, 300 + r() * 1300, 200 + r() * 260, 12 + r() * 18, -0.05, 0, 7);
-      x.fill();
-    }
-    x.restore();
-  }
-  if (sky === "rain") for (let i = 0; i < 9; i++) cloud(x, r() * W, 80 + r() * 300, 120 + r() * 90, "rgba(55,64,78,0.75)", 30);
-  if (sky === "night") {
-    x.save();
-    x.filter = "blur(70px)";
-    x.globalAlpha = 0.35;
-    x.fillStyle = "#5a4aa0";
-    x.beginPath();
-    x.ellipse(260, 300, 500, 120, -0.5, 0, 7);
-    x.fill();
-    x.fillStyle = "#2f6f8f";
-    x.beginPath();
-    x.ellipse(820, 520, 420, 90, -0.5, 0, 7);
-    x.fill();
-    x.restore();
-    stars(x, 260, 21, H * 0.9);
-  }
-  // the glass sphere
-  x.fillStyle = radial(x, CX, CY, R * 1.5, [[0.6, sky === "golden" ? "rgba(255,190,150,0.16)" : "rgba(150,230,220,0.18)"], [1, "rgba(150,230,220,0)"]]);
-  x.fillRect(0, 0, W, H);
-  x.fillStyle = radial(x, CX - R * 0.3, CY - R * 0.35, R * 1.1, [[0, "rgba(255,255,255,0.14)"], [0.6, "rgba(150,200,240,0.05)"], [1, "rgba(10,20,60,0.25)"]]);
-  x.beginPath();
-  x.arc(CX, CY, R, 0, 7);
-  x.fill();
+// Square covers at tile size, so each frame only scales them a little.
+function tileImage(img: CanvasImageSource) {
+  const c = canvas(160, 160);
+  c.getContext("2d")!.drawImage(img, 0, 0, 160, 160);
   return c;
 }
 
-// Puffy clouds for a sunny sky, drawn once and drifted across.
-function paintClouds() {
-  return [
-    [180, 420, 90],
-    [860, 600, 70],
-    [300, 1520, 110],
-    [900, 1420, 80],
-  ].map(([cx, cy, s]) => {
-    const c = canvas(s * 4, s * 3.4),
-      x = c.getContext("2d")!;
-    cloud(x, s * 2, s * 1.5, s, "rgba(255,255,255,0.9)", 14);
-    cloud(x, s * 2.2, s * 1.95, s * 0.8, "rgba(180,205,235,0.5)", 20);
-    return { c, x: cx - s * 2, y: cy - s * 1.5 };
-  });
-}
+// ---------------------------------------------------------------- the doodle world
 
-// A gooey core: blurred blobs cut sharp into molten shapes, then glossed.
-function paintCore(r: number, colors: string[]) {
-  const pal = [0, 1, 2, 3, 4].map((i) => colors[i % colors.length]);
-  const c = canvas(r * 2 + 80, r * 2 + 80),
-    x = c.getContext("2d")!,
-    cx = r + 40,
-    cy = r + 40,
-    R = rng(3);
-  const goo = (col: string, n: number, size: number) => {
-    const g = canvas(c.width, c.height),
-      q = g.getContext("2d", { willReadFrequently: true })!;
-    q.filter = `blur(${r * 0.14}px)`;
-    q.fillStyle = "#fff";
-    for (let i = 0; i < n; i++) {
-      const a = R() * 7,
-        d = Math.sqrt(R()) * r * 0.95;
-      q.beginPath();
-      q.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r * size * (0.5 + R()), 0, 7);
-      q.fill();
-    }
-    const img = q.getImageData(0, 0, g.width, g.height),
-      d = img.data,
-      [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
-    for (let i = 0; i < d.length; i += 4) {
-      const a = Math.min(1, Math.max(0, (d[i + 3] - 110) / 30));
-      d[i] = cr;
-      d[i + 1] = cg;
-      d[i + 2] = cb;
-      d[i + 3] = a * 255;
-    }
-    q.putImageData(img, 0, 0);
-    return g;
-  };
-  x.save();
-  x.beginPath();
-  x.arc(cx, cy, r, 0, 7);
-  x.clip();
-  x.fillStyle = radial(x, cx - r * 0.2, cy - r * 0.3, r * 1.3, [[0, pal[3]], [0.55, pal[2]], [1, pal[1]]]);
-  x.fillRect(0, 0, c.width, c.height);
-  for (const [col, n, size] of [[pal[1], 9, 0.3], [pal[0], 7, 0.26], [pal[2], 8, 0.2], [pal[4], 6, 0.14]] as const) x.drawImage(goo(col, n, size), 0, 0);
-  x.fillStyle = radial(x, cx, cy, r, [[0.5, "rgba(0,0,0,0)"], [1, "rgba(30,0,40,0.4)"]]);
-  x.fillRect(0, 0, c.width, c.height);
-  x.fillStyle = radial(x, cx - r * 0.35, cy - r * 0.42, r * 0.5, [[0, "rgba(255,255,255,0.85)"], [0.35, "rgba(255,255,255,0.25)"], [1, "rgba(255,255,255,0)"]]);
-  x.fillRect(0, 0, c.width, c.height);
-  x.restore();
-  return c;
-}
+type Engine = {
+  setScene(k: string): void;
+  setInput(o: { el?: number; az?: number; kind?: string; lat?: number; lon?: number; date?: Date | null }): void;
+  resize(w: number, h: number): void;
+  frame(dt: number, t: number): void;
+};
 
-// Spots for tiles round the sphere, seen from slightly above, on Earth's tilt.
-type Tile = { corners: [number, number][]; z: number; i: number };
-function tilesAt(n: number, size: number, spin: number): Tile[] {
-  const t = (-23.4 * Math.PI) / 180,
-    tx = 0.3;
-  const P = (X: number, Y: number, Z: number): [number, number, number] => {
-    const rx = X * Math.cos(t) - Y * Math.sin(t),
-      ry = X * Math.sin(t) + Y * Math.cos(t);
-    return [CX + rx * R, CY + (ry * Math.cos(tx) - Z * Math.sin(tx)) * R, ry * Math.sin(tx) + Z * Math.cos(tx)];
-  };
-  const p = (la: number, lo: number) => P(Math.cos(la) * Math.sin(lo), -Math.sin(la), Math.cos(la) * Math.cos(lo));
-  const out: Tile[] = [];
-  for (let i = 0; i < n; i++) {
-    const lat = Math.asin(1 - ((i + 0.5) * 2) / n) * 0.92,
-      lon = i * 2.39996 + spin,
-      d = size / R / 2,
-      e = d / Math.cos(lat);
-    const a = p(lat + d, lon - e),
-      b = p(lat + d, lon + e),
-      c = p(lat - d, lon - e);
-    out.push({ corners: [[a[0], a[1]], [b[0], b[1]], [c[0], c[1]]], z: p(lat, lon)[2], i });
+// Its own copy of the doodle engine, on a stage off screen, so the Story
+// has the world without touching the one behind the Globe.
+function doodleWorld(w: StoryWorld) {
+  const scene = doodleScene(w.kind) ?? "suburbs";
+  const root = document.createElement("div");
+  root.setAttribute("aria-hidden", "true");
+  root.style.cssText = `position:fixed;left:-${SW * 3}px;top:0;width:${SW}px;height:${SH}px;overflow:hidden;pointer-events:none`;
+  document.body.appendChild(root);
+  try {
+    const eng = createDoodle(root) as Engine;
+    const sun = sunLight(new Date(), w.geo);
+    eng.resize(SW, SH);
+    eng.setInput({
+      el: (sun.el * 180) / Math.PI,
+      az: (((sun.az * 180) / Math.PI) % 360 + 360) % 360,
+      kind: doodleWeather(w.weather),
+      lat: w.geo.lat,
+      lon: w.geo.lon,
+      date: new Date(),
+    });
+    eng.setScene(scene);
+    return {
+      root,
+      // a frame of the world, drawn straight onto the Story
+      draw(x: Ctx, dt: number, ms: number) {
+        eng.frame(dt, ms);
+        const box = root.getBoundingClientRect();
+        for (const c of root.querySelectorAll("canvas")) {
+          const st = getComputedStyle(c);
+          if (st.display === "none" || st.visibility === "hidden" || !c.width) continue;
+          const r = c.getBoundingClientRect();
+          x.globalAlpha = Number(st.opacity) || 0;
+          if (x.globalAlpha > 0) x.drawImage(c, (r.left - box.left) * S, (r.top - box.top) * S, r.width * S, r.height * S);
+        }
+        x.globalAlpha = 1;
+      },
+    };
+  } catch {
+    // no WebGL2: plain paper
+    root.remove();
+    return null;
   }
-  return out.sort((a, b) => a.z - b.z);
 }
 
-function drawTile(x: Ctx, img: CanvasImageSource | null, [a, b, d]: [number, number][], alpha: number, back: boolean, light: boolean) {
+// ---------------------------------------------------------------- the globe
+
+// the songs' spots: spread evenly over the whole ball
+const SPOTS: V3[] = Array.from({ length: TILES }, (_, i) => {
+  const y = 1 - ((i + 0.5) * 2) / TILES,
+    r = Math.sqrt(1 - y * y),
+    a = i * 2.39996;
+  return [Math.sin(a) * r, y, Math.cos(a) * r];
+});
+const HALF = 0.4 * Math.sqrt((4 * Math.PI) / TILES); // a tile's half width, as an angle
+
+const unit = (v: V3): V3 => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+function project(v: V3, cam: Camera) {
+  const e = camV(v, cam);
+  const k = PERSP / (PERSP - RB * e[2]);
+  return { x: (G.cx + RB * e[0] * k) * S, y: (G.cy + RB * e[1] * k) * S, z: e[2] };
+}
+
+// one tile: the cover on a rounded square with an ink edge, seen from the
+// back (mirrored, faint) through the glass when it's on the far side
+function drawTile(x: Ctx, img: CanvasImageSource, v: V3, cam: Camera, night: boolean) {
+  // world y points down, so up is -y
+  const east = unit(cross(v, [0, -1, 0])),
+    north = cross(east, v);
+  const at = (a: number, b: number): V3 => [v[0] + (east[0] * a + north[0] * b) * HALF, v[1] + (east[1] * a + north[1] * b) * HALF, v[2] + (east[2] * a + north[2] * b) * HALF];
+  const tl = project(at(-1, 1), cam),
+    tr = project(at(1, 1), cam),
+    bl = project(at(-1, -1), cam);
+  const z = camV(v, cam)[2];
+  const back = z < 0;
   const s = 100;
   x.save();
-  x.globalAlpha = alpha;
-  x.setTransform((b[0] - a[0]) / s, (b[1] - a[1]) / s, (d[0] - a[0]) / s, (d[1] - a[1]) / s, a[0], a[1]);
+  x.globalAlpha = back ? 0.22 + (z + 1) * 0.12 : Math.min(1, 0.75 + z * 0.5);
+  x.setTransform((tr.x - tl.x) / s, (tr.y - tl.y) / s, (bl.x - tl.x) / s, (bl.y - tl.y) / s, tl.x, tl.y);
   if (back) {
     x.translate(s, 0);
     x.scale(-1, 1);
   }
   x.beginPath();
-  x.roundRect(0, 0, s, s, s * 0.26);
-  if (img) {
-    x.clip();
-    x.drawImage(img, 0, 0, s, s);
-  } else {
-    // an empty spot: faint glass
-    x.fillStyle = light ? "rgba(255,255,255,0.18)" : "rgba(217,255,248,0.06)";
-    x.fill();
-    x.lineWidth = 3;
-    x.strokeStyle = light ? "rgba(255,255,255,0.6)" : "rgba(217,255,248,0.35)";
-    x.stroke();
+  x.roundRect(0, 0, s, s, s * 0.2);
+  x.save();
+  x.clip();
+  x.drawImage(img, 0, 0, s, s);
+  if (!back) {
+    // the app's gloss: a soft light spot top right
+    const g = x.createRadialGradient(s * 0.72, s * 0.28, 0, s * 0.72, s * 0.28, s * 0.5);
+    g.addColorStop(0, "rgba(255,255,255,0.32)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, s, s);
   }
+  x.restore();
+  x.lineWidth = 7;
+  x.strokeStyle = night ? css(CHALK, 0.8) : NAVY;
+  x.stroke();
   x.restore();
 }
 
-// Square covers at tile size, so each frame only scales them a little.
-function tileImage(img: HTMLImageElement) {
-  const c = canvas(200, 200);
-  c.getContext("2d")!.drawImage(img, 0, 0, 200, 200);
+// the core, the way the Globe draws it: rings of ink, one coral, one green,
+// boiling a few times a second
+function drawCore(x: Ctx, t: number, night: boolean) {
+  const n = 13,
+    Rc = G.R * 0.36 * S,
+    b = Math.floor(t * 4);
+  const all = corePoints(n, Rc, { yaw: t * 0.35, pitch: -0.35, roll: 0 }, b / 4, 0.13, 120);
+  const hash = (k: number) => {
+    const v = Math.sin(k * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  x.save();
+  x.translate(G.cx * S, G.cy * S);
+  x.lineJoin = x.lineCap = "round";
+  for (const front of [false, true])
+    all.forEach((pts, i) => {
+      const c = inkRing(i, night);
+      for (const run of nearFar(pts, front)) {
+        if (run.length < 2) continue;
+        x.beginPath();
+        run.forEach(([px, py], j) => {
+          const o = (hash(j * 3.1 + i * 17 + (b % 3) * 101) - 0.5) * 2.4;
+          if (j) x.lineTo(px + o, py - o);
+          else x.moveTo(px + o, py - o);
+        });
+        x.globalAlpha = front ? 0.95 : 0.28;
+        x.strokeStyle = css(c);
+        x.lineWidth = front ? 4.4 : 3;
+        x.stroke();
+      }
+    });
+  x.restore();
+}
+
+// ---------------------------------------------------------------- the words
+
+// The TopTrack name, as at the top of the Globe: the crowned Globe O from
+// the logo, and the letters in Londrina with a navy edge and drawn shadow.
+async function paintWordmark(font: string) {
+  const k = 300 / 370; // the drawing is 370 wide; 300 on the stage
+  const c = canvas(Math.round(460 * k * S), Math.round(130 * k * S)),
+    x = c.getContext("2d")!;
+  x.scale(k * S, k * S);
+  x.translate(33, 6);
+  // the O and its crown: the logo's own drawing, without its lettering
+  const shapes = WORDMARK_ART.replace(/<g[^>]*>\s*<text[\s\S]*?<\/text>\s*<\/g>/g, "").replace(/<metadata>[\s\S]*?<\/metadata>/, "").replaceAll("WMID", "st");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-33 -6 460 126" width="920" height="252">${shapes}</svg>`;
+  const img = await new Promise<HTMLImageElement | null>((r) => {
+    const i = new Image();
+    i.onload = () => r(i);
+    i.onerror = () => r(null);
+    i.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+  x.font = `96px ${font}`;
+  x.lineJoin = "round";
+  x.lineWidth = 3;
+  const word = (s: string, at: number, spacing = 0) => {
+    x.letterSpacing = `${spacing}px`;
+    x.fillStyle = x.strokeStyle = NAVY;
+    x.strokeText(s, at + 4, 100);
+    x.fillText(s, at + 4, 100);
+    x.strokeText(s, at, 96);
+    x.fillStyle = CORAL;
+    x.fillText(s, at, 96);
+    x.letterSpacing = "0px";
+  };
+  word("T", 14);
+  if (img) x.drawImage(img, -33, -6, 460, 126);
+  word("pTrack", 128, 1);
   return c;
 }
 
-// The emblem: a speaker whose waves become a globe's lines.
-const EMBLEM = [
-  ["M6 41.8 H14.4 L25.4 32.5 V67.5 L14.4 58.2 H6 Z", 3, true],
-  ["M38.52 40.86 A12.5 12.5 0 0 1 38.52 59.14", 4.6],
-  ["M30 12 A24.32 38 0 0 1 30 88", 4.6],
-  ["M54.32 50 H68", 3.22],
-  ["M51.06 69 H62.91", 3.22],
-  ["M51.06 31 H62.91", 3.22],
-  ["M30 12 A38 38 0 0 1 30 88", 4.6],
-] as const;
-function emblem(x: Ctx, left: number, top: number, size: number, colors: string[]) {
-  x.save();
-  x.translate(left, top);
-  x.scale(size / 100, size / 100);
-  x.translate(12.5, 0);
-  const g = linear(x, 8, 0, 68, 0, [[0, colors[0]], [0.5, colors[1]], [1, colors[2]]]);
-  x.strokeStyle = x.fillStyle = g;
-  x.lineCap = x.lineJoin = "round";
-  for (const [d, w, fill] of EMBLEM) {
-    const p = new Path2D(d);
-    x.lineWidth = w;
-    if (fill) x.fill(p);
-    x.stroke(p);
-  }
-  x.restore();
-}
-
-// Text that fits: shrinks to the width, then trims.
 function fitText(x: Ctx, s: string, size: number, font: (px: number) => string, max: number) {
   let px = size;
   x.font = font(px);
@@ -327,219 +289,266 @@ function fitText(x: Ctx, s: string, size: number, font: (px: number) => string, 
   return out;
 }
 
-// The words, painted once on top.
-function paintText(sky: StorySky, post: Post, name: string, fonts: { display: string; body: string }) {
-  const c = canvas(W, H),
-    x = c.getContext("2d")!,
-    L = LOOKS[sky];
-  const display = (px: number) => `600 ${px}px ${fonts.display}`,
-    body = (w: number) => (px: number) => `${w} ${px}px ${fonts.body}`;
-  x.textBaseline = "alphabetic";
-  x.textAlign = "left";
-
-  // the wordmark
-  x.font = display(46);
-  const tw = x.measureText(BRAND.name).width,
-    em = 70,
-    left = (W - (em + 16 + tw)) / 2;
-  emblem(x, left, 168, em, L.light ? ["#3fbf7a", "#2fa7a2", "#3d86d8"] : ["#a8f0c0", "#94e0dc", "#9cd2ff"]);
-  x.fillStyle = L.ink;
-  x.fillText(BRAND.name, left + em + 16, 219);
-  x.textAlign = "center";
-  x.font = body(400)(30);
-  x.fillStyle = L.sub;
-  const date = new Date(`${post.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  x.fillText(date, W / 2, 292);
-
-  // the song
-  x.font = body(400)(30);
-  x.letterSpacing = "5px";
-  x.fillText(`${name.split(" ")[0]}'s song today`.toUpperCase(), W / 2, 1490);
-  x.letterSpacing = "0px";
-  x.fillStyle = L.ink;
-  x.fillText(fitText(x, post.title, 70, display, 900), W / 2, 1576);
-  x.fillStyle = L.sub;
-  x.fillText(fitText(x, post.artist, 38, body(400), 860), W / 2, 1634);
-
-  // join me
-  const label = `Join me on ${BRAND.domain}`;
-  x.font = body(600)(38);
-  const pw = x.measureText(label).width + 88,
-    py = 1690;
+// a paper card with an ink edge and the app's hard navy shadow
+function inkCard(x: Ctx, l: number, t: number, w: number, h: number, r: number) {
   x.beginPath();
-  x.roundRect((W - pw) / 2, py, pw, 92, 46);
-  x.fillStyle = L.light ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.14)";
+  x.roundRect(l + 5 * S, t + 6 * S, w, h, r);
+  x.fillStyle = NAVY;
   x.fill();
-  x.lineWidth = 2;
-  x.strokeStyle = L.light ? "rgba(255,255,255,0.85)" : "rgba(220,255,250,0.45)";
+  x.beginPath();
+  x.roundRect(l, t, w, h, r);
+  x.fillStyle = PAPER;
+  x.fill();
+  x.lineWidth = 3 * S;
+  x.strokeStyle = NAVY;
   x.stroke();
-  x.fillStyle = L.ink;
-  x.fillText(label, W / 2, py + 59);
+}
+
+function drawCrown(x: Ctx, cx: number, base: number, w: number) {
+  const k = w / 52;
+  x.save();
+  x.translate(cx, base);
+  x.scale(k, k);
+  const p = new Path2D("M-20 0 L-23 -21 L-11 -10 L0 -27 L11 -10 L23 -21 L20 0 Z");
+  x.lineJoin = "round";
+  x.save();
+  x.translate(3, 3);
+  x.fillStyle = NAVY;
+  x.fill(p);
+  x.restore();
+  x.fillStyle = GOLD;
+  x.fill(p);
+  x.lineWidth = 3;
+  x.strokeStyle = NAVY;
+  x.stroke(p);
+  for (const [px, py] of [[-23, -21], [0, -27], [23, -21]]) {
+    x.beginPath();
+    x.arc(px, py, 3.2, 0, 7);
+    x.fillStyle = CORAL;
+    x.fill();
+    x.lineWidth = 2.4;
+    x.stroke();
+  }
+  x.restore();
+}
+
+function avatarDot(x: Ctx, img: HTMLImageElement | null, name: string, cx: number, cy: number, r: number, body: (w: number) => (px: number) => string) {
+  x.save();
+  x.beginPath();
+  x.arc(cx, cy, r, 0, 7);
+  x.fillStyle = "#7fd1b9";
+  x.fill();
+  if (img) {
+    x.save();
+    x.clip();
+    const s = Math.min(img.width, img.height);
+    x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, cx - r, cy - r, r * 2, r * 2);
+    x.restore();
+  } else {
+    x.fillStyle = NAVY;
+    x.font = body(700)(r * 1.05);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText((name.trim()[0] ?? "?").toUpperCase(), cx, cy + r * 0.05);
+  }
+  x.lineWidth = 2.5 * S;
+  x.strokeStyle = NAVY;
+  x.stroke();
+  x.restore();
+}
+
+function pill(x: Ctx, label: string, sub: string, cy: number, body: (w: number) => (px: number) => string) {
+  x.font = body(600)(17 * S);
+  const pw = x.measureText(label).width + 46 * S,
+    ph = 46 * S,
+    l = (W - pw) / 2,
+    t = cy - ph / 2;
+  x.beginPath();
+  x.roundRect(l + 3 * S, t + 4 * S, pw, ph, ph / 2);
+  x.fillStyle = NAVY;
+  x.fill();
+  x.beginPath();
+  x.roundRect(l, t, pw, ph, ph / 2);
+  x.fillStyle = CORAL;
+  x.fill();
+  x.lineWidth = 3 * S;
+  x.strokeStyle = NAVY;
+  x.stroke();
+  x.fillStyle = "#fff";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(label, W / 2, cy + 1);
+  x.font = body(600)(12.5 * S);
+  x.fillStyle = "rgba(13,42,63,0.78)";
+  x.fillText(sub, W / 2, t + ph + 18 * S);
+}
+
+type Fonts = { hand: string; body: string; londrina: string };
+
+// The words and your cover's card, painted once on top. The cover itself
+// moves, so it's kept apart.
+function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: Fonts) {
+  const c = canvas(W, H),
+    x = c.getContext("2d")!;
+  const body = (w: number) => (px: number) => `${w} ${px}px ${fonts.body}`,
+    hand = (px: number) => `700 ${px}px ${fonts.hand}`;
+  const first = input.name.split(" ")[0] || input.name;
+  const sub = `@${input.username} · free on the App Store`;
+  x.textAlign = "center";
+  if (input.post) {
+    // the song's card, under its cover
+    const cw = 400 * S,
+      ch = 116 * S,
+      l = (W - cw) / 2,
+      t = 648 * S;
+    inkCard(x, l, t, cw, ch, 24 * S);
+    const kicker = `${first.toUpperCase()}'S TOPTRACK TODAY`;
+    x.font = body(700)(12.5 * S);
+    x.letterSpacing = `${1.6 * S}px`;
+    const kw = x.measureText(kicker).width,
+      ax = W / 2 - (kw + 42 * S) / 2 + 15 * S;
+    avatarDot(x, avatar, first, ax, t + 28 * S, 15 * S, body);
+    x.fillStyle = "rgba(13,42,63,0.72)";
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.fillText(kicker, ax + 25 * S, t + 29 * S);
+    x.letterSpacing = "0px";
+    x.textAlign = "center";
+    x.textBaseline = "alphabetic";
+    x.fillStyle = NAVY;
+    x.fillText(fitText(x, input.post.title, 36 * S, hand, cw - 40 * S), W / 2, t + 82 * S);
+    x.fillStyle = "rgba(13,42,63,0.75)";
+    x.fillText(fitText(x, input.post.artist, 16 * S, body(400), cw - 40 * S), W / 2, t + 104 * S);
+    pill(x, "Join me on TopTrack", sub, 868 * S, body);
+  } else {
+    // an invite: the line, up top under the name
+    const cw = 470 * S,
+      ch = 92 * S,
+      l = (W - cw) / 2,
+      t = 112 * S;
+    inkCard(x, l, t, cw, ch, 24 * S);
+    x.fillStyle = NAVY;
+    x.textBaseline = "alphabetic";
+    x.fillText(fitText(x, `${first} saved you a spot on their globe`, 29 * S, hand, cw - 36 * S), W / 2, t + 46 * S);
+    x.fillStyle = CORAL;
+    x.fillText(fitText(x, "One song a day. The one that hit hardest.", 15 * S, body(500), cw - 36 * S), W / 2, t + 74 * S);
+    pill(x, "Get TopTrack · free", `@${input.username} · tap the link to join me`, 868 * S, body);
+  }
   return c;
 }
 
-// Your cover with its shadow (and raindrops, in the rain), drawn once.
-function paintCover(img: HTMLImageElement | null, sky: StorySky) {
-  const pad = 140,
-    c = canvas(C + pad * 2, C + pad * 2),
-    x = c.getContext("2d")!,
-    rr = C * 0.03;
-  x.save();
-  x.shadowColor = LOOKS[sky].light ? "rgba(30,40,80,0.35)" : "rgba(0,0,10,0.6)";
-  x.shadowBlur = 90;
-  x.shadowOffsetY = 40;
-  x.beginPath();
-  x.roundRect(pad, pad, C, C, rr);
-  x.fillStyle = "#1B2E4A";
-  x.fill();
-  x.restore();
-  x.save();
-  x.beginPath();
-  x.roundRect(pad, pad, C, C, rr);
-  x.clip();
-  if (img) x.drawImage(img, pad, pad, C, C);
-  if (sky === "rain") {
-    const r = rng(9);
-    x.fillStyle = "rgba(200,220,255,0.08)";
-    x.fillRect(pad, pad, C, C);
-    for (let i = 0; i < 46; i++) {
-      const dx = pad + r() * C,
-        dy = pad + r() * C,
-        s = 2 + r() * 6;
-      x.fillStyle = "rgba(0,0,20,0.25)";
-      x.beginPath();
-      x.ellipse(dx + 1, dy + 2, s, s * 1.15, 0, 0, 7);
-      x.fill();
-      x.fillStyle = "rgba(255,255,255,0.35)";
-      x.beginPath();
-      x.ellipse(dx, dy, s, s * 1.15, 0, 0, 7);
-      x.fill();
-      x.fillStyle = "rgba(255,255,255,0.9)";
-      x.beginPath();
-      x.arc(dx - s * 0.35, dy - s * 0.4, s * 0.3, 0, 7);
-      x.fill();
-    }
-  }
-  x.restore();
-  return { c, pad };
-}
-
-export type StoryInput = {
-  post: Post;
-  name: string;
-  songs: Post[]; // yours, newest first; their covers go round the globe
-  colors: string[] | null; // your core's colours
-  sky: StorySky;
-};
+// ---------------------------------------------------------------- prepare + draw
 
 // Everything that doesn't change between frames, ready to draw any moment.
 export async function prepare(input: StoryInput) {
-  const { post, songs, sky } = input;
-  const css = getComputedStyle(document.body);
-  const fonts = {
-    display: css.getPropertyValue("--font-fredoka").trim() || "sans-serif",
-    body: css.getPropertyValue("--font-outfit").trim() || "sans-serif",
+  const root = getComputedStyle(document.body);
+  const fonts: Fonts = {
+    hand: root.getPropertyValue("--font-hand").trim() || "cursive",
+    body: root.getPropertyValue("--font-outfit").trim() || "sans-serif",
+    londrina: root.getPropertyValue("--font-londrina").trim() || "sans-serif",
   };
-  await Promise.all([document.fonts.load(`600 70px ${fonts.display}`), document.fonts.load(`400 30px ${fonts.body}`), document.fonts.load(`600 38px ${fonts.body}`)]).catch(() => {});
+  await Promise.all([
+    document.fonts.load(`700 36px ${fonts.hand}`),
+    document.fonts.load(`400 16px ${fonts.body}`),
+    document.fonts.load(`700 16px ${fonts.body}`),
+    document.fonts.load(`96px ${fonts.londrina}`),
+  ]).catch(() => {});
 
-  const hero = post.artwork_url ? await loadImage(post.artwork_url, 640).catch(() => null) : null;
-  const urls = [...new Set(songs.filter((s) => s.id !== post.id && s.artwork_url).map((s) => s.artwork_url!))].slice(0, 40);
-  const past = (await Promise.all(urls.map((u) => loadImage(u, 256).then(tileImage, () => null)))).filter((c) => c !== null);
-  if (hero) past.unshift(tileImage(hero));
+  const { post } = input;
+  const hero = post?.artwork_url ? await loadImage(post.artwork_url, 640).catch(() => null) : null;
+  const avatar = input.avatar ? await loadImage(input.avatar, 128).catch(() => null) : null;
+  const urls = [...new Set(input.songs.filter((s) => s.id !== post?.id && s.artwork_url).map((s) => s.artwork_url!))].slice(0, 60);
+  const covers = (await Promise.all(urls.map((u) => loadImage(u, 256).then(tileImage, () => null)))).filter((c) => c !== null);
+  if (hero) covers.unshift(tileImage(hero));
+  // every spot gets a cover, so the globe is packed front and back; with
+  // only a few songs they come round more than once, never side by side
+  const r = rng(urls.length + 7);
+  const art = covers.length ? Array.from({ length: TILES }, (_, i) => covers[(i * 7 + Math.floor(r() * 3)) % covers.length]) : [];
 
-  const N = 60;
-  // a few songs go round once among empty glass spots; plenty fill the globe
-  const art = Array.from({ length: N }, (_, i) => (past.length >= 8 ? past[i % past.length] : (past[Math.floor(i / 7)] ?? null)));
+  const sun = sunLight(new Date(), input.world.geo);
   return {
-    sky,
-    light: LOOKS[sky].light,
-    bg: paintSky(sky),
-    clouds: sky === "sunny" ? paintClouds() : [],
-    core: paintCore(150, input.colors?.length ? input.colors : MAGMA),
-    cover: paintCover(hero, sky),
-    text: paintText(sky, post, input.name, fonts),
+    world: doodleWorld(input.world),
+    wordmark: await paintWordmark(fonts.londrina),
+    front: paintFront(input, avatar, fonts),
+    hero,
     art,
-    twinkle: Array.from({ length: 40 }, (_, i) => {
-      const r = rng(i + 100);
-      return { x: r() * W, y: r() * H * 0.85, s: 1.4 + r() * 1.8, p: r() * 7 };
-    }),
-    rain: Array.from({ length: 300 }, (_, i) => {
-      const r = rng(i + 500);
-      return { x: r() * W * 1.2 - 100, y: r() * H, l: 30 + r() * 50, a: 0.15 + r() * 0.35, w: 1 + r() * 1.6, v: 1500 + r() * 700 };
-    }),
+    night: sun.day < 0.35,
+    sunL: sun.L,
+    globe: canvas(SW, SH),
+    dispose() {
+      this.world?.root.remove();
+    },
   };
 }
 export type Prepared = Awaited<ReturnType<typeof prepare>>;
 
+let last = -1;
 // One frame, t seconds in.
 export function drawFrame(x: Ctx, s: Prepared, t: number) {
   x.setTransform(1, 0, 0, 1, 0, 0);
-  x.drawImage(s.bg, 0, 0);
-  for (const [i, c] of s.clouds.entries()) x.drawImage(c.c, c.x + t * (8 + i * 3), c.y);
-  if (s.sky === "night")
-    for (const st of s.twinkle) {
-      x.fillStyle = `rgba(255,255,255,${(0.35 + 0.5 * Math.abs(Math.sin(t * 1.3 + st.p))).toFixed(2)})`;
-      x.beginPath();
-      x.arc(st.x, st.y, st.s, 0, 7);
-      x.fill();
-    }
+  x.fillStyle = SKY_PAPER;
+  x.fillRect(0, 0, W, H);
+  const dt = last < 0 || t < last ? 1 / 30 : Math.min(0.1, t - last);
+  last = t;
+  s.world?.draw(x, dt, t * 1000);
 
-  // tiles behind, the core, tiles in front
-  const tiles = tilesAt(s.art.length, 104, 0.7 + (t / TURN) * Math.PI * 2);
-  let cored = false;
-  for (const tile of tiles) {
-    if (!cored && tile.z > -0.05) {
-      x.save();
-      x.translate(CX, CY);
-      x.rotate(t * 0.12);
-      const k = 1 + Math.sin(t * 1.6) * 0.015;
-      x.scale(k, k);
-      x.drawImage(s.core, -s.core.width / 2, -s.core.height / 2);
-      x.restore();
-      cored = true;
-    }
-    const a = tile.z < 0 ? 0.22 + (tile.z + 1) * 0.15 : 0.65 + tile.z * 0.35;
-    drawTile(x, s.art[tile.i], tile.corners, a, tile.z < 0, s.light);
-  }
-  if (s.sky === "golden") {
+  const cam: Camera = { yaw: 0.6 + (t / TURN) * Math.PI * 2, pitch: -0.3, roll: 0 };
+  const order = s.art
+    .map((img, i) => ({ img, v: SPOTS[i], z: camV(SPOTS[i], cam)[2] }))
+    .sort((a, b) => a.z - b.z);
+
+  // the far side through the glass, the ink ball, the core, the near side
+  for (const o of order) if (o.z < 0) drawTile(x, o.img, o.v, cam, s.night);
+  const sunCam = camV(s.sunL, cam, true);
+  drawInkGlobe(s.globe, {
+    w: SW,
+    h: SH,
+    cx: G.cx,
+    cy: G.cy,
+    R: G.R,
+    Rb: RB,
+    zoom: 1,
+    cam,
+    op: 1,
+    dk: s.night ? 1 : 0,
+    day: s.night ? 0 : 1,
+    sun: sunCam,
+    t,
+  });
+  x.drawImage(s.globe, 0, 0, W, H);
+  drawCore(x, t, s.night);
+  for (const o of order) if (o.z >= 0) drawTile(x, o.img, o.v, cam, s.night);
+
+  x.drawImage(s.wordmark, (W - s.wordmark.width) / 2 + 6 * S, 30 * S);
+
+  if (s.hero) {
+    // your song: its real cover, crowned, gently bobbing in front
+    const C = 220 * S,
+      bob = Math.sin(t * 1.4) * 4 * S,
+      rock = -0.05 + Math.sin(t * 1.1 + 1) * 0.012;
+    x.save();
+    x.translate(W / 2, 395 * S + C / 2 + bob);
+    x.rotate(rock);
+    x.beginPath();
+    x.roundRect(-C / 2 + 6 * S, -C / 2 + 7 * S, C, C, 20 * S);
+    x.fillStyle = NAVY;
+    x.fill();
     x.save();
     x.beginPath();
-    x.arc(CX, CY, R, 0, 7);
+    x.roundRect(-C / 2, -C / 2, C, C, 20 * S);
     x.clip();
-    x.fillStyle = radial(x, CX + R * 0.9, CY + R * 0.4, R * 1.2, [[0, "rgba(255,170,110,0.35)"], [1, "rgba(255,170,110,0)"]]);
-    x.fillRect(0, 0, W, H);
+    x.drawImage(s.hero, -C / 2, -C / 2, C, C);
+    x.restore();
+    x.beginPath();
+    x.roundRect(-C / 2, -C / 2, C, C, 20 * S);
+    x.lineWidth = 3 * S;
+    x.strokeStyle = NAVY;
+    x.stroke();
+    x.rotate(0.18);
+    drawCrown(x, 0, -C / 2 - 4 * S, 70 * S);
     x.restore();
   }
-  x.strokeStyle = s.light ? "rgba(255,255,255,0.75)" : "rgba(210,255,248,0.4)";
-  x.lineWidth = 2.5;
-  x.beginPath();
-  x.arc(CX, CY, R, 0, 7);
-  x.stroke();
-
-  // your song, bobbing on the water
-  const bob = Math.sin(t * 1.4) * 7,
-    rock = Math.sin(t * 1.1 + 1) * 0.012;
-  x.save();
-  x.translate(COVER_X + C / 2, COVER_Y + C / 2 + bob);
-  x.rotate(rock);
-  x.drawImage(s.cover.c, -C / 2 - s.cover.pad, -C / 2 - s.cover.pad);
-  x.restore();
-
-  if (s.sky === "rain") {
-    x.lineCap = "round";
-    for (const d of s.rain) {
-      const fall = (d.y + t * d.v) % (H + 200),
-        y = fall - 100,
-        dx = d.x - fall * 0.22;
-      x.strokeStyle = `rgba(220,232,250,${d.a.toFixed(2)})`;
-      x.lineWidth = d.w;
-      x.beginPath();
-      x.moveTo(dx, y);
-      x.lineTo(dx - d.l * 0.22, y + d.l);
-      x.stroke();
-    }
-  }
-  x.drawImage(s.text, 0, 0);
+  x.drawImage(s.front, 0, 0);
 }
 
 // The best video the browser can record that Instagram will take.
