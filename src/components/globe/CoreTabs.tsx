@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { addDays, formatDay, monthKey, monthName } from "@/lib/day";
+import { formatDay, monthKey, monthName } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { SongPlayer, usePreview } from "./Preview";
 import { Cover, Face } from "./ui";
@@ -400,155 +400,13 @@ function Decades({ list }: { list: { decade: number; n: number }[] }) {
   );
 }
 
-// --- Songs ------------------------------------------------------------------------------
-
-type List = { key: string; name: string; songs: Post[]; disc: string };
-
-export function SongsPane({
-  posts,
-  today,
-  picks,
-  feels,
-  saved,
-  first,
-  mine,
-  onToday,
-}: {
-  posts: Post[];
-  today: string;
-  picks: Record<string, number>;
-  feels: Record<string, number>;
-  saved?: SavedSong[] | null;
-  first: string;
-  mine: boolean;
-  onToday?: () => void; // their song today, opened where it sits on the Globe
-}) {
-  const months = useMemo(() => [...new Set(posts.map((p) => monthKey(p.day)))], [posts]);
-  const [month, setMonth] = useState(monthKey(today));
-  const [view, setView] = useState<"cal" | "list">("cal");
-  const [open, setOpen] = useState<string | null>(null);
-  const [list, setList] = useState<string | null>(null);
-  const byDay = useMemo(() => new Map(posts.map((p) => [p.day, p])), [posts]);
-  const firstDay = posts.length ? posts[posts.length - 1].day : today;
-  const thisYear = today.slice(0, 4);
-  // the months to step through: from the first song to now
-  const span = useMemo(() => {
-    const out: string[] = [];
-    let k = monthKey(today);
-    const end = monthKey(firstDay);
-    while (k >= end && out.length < 240) {
-      out.push(k);
-      k = monthKey(addDays(k + "-01", -1));
-    }
-    return out;
-  }, [today, firstDay]);
-  const at = Math.max(0, span.indexOf(month));
-  const inMonth = posts.filter((p) => monthKey(p.day) === month);
-
-  const lists: List[] = useMemo(() => {
-    const out: List[] = [];
-    const crowned = posts.filter((p) => picks[p.id]);
-    if (crowned.length) out.push({ key: "crowned", name: "Crowned", songs: crowned, disc: GOLD });
-    const felt = posts.filter((p) => (feels[p.id] ?? 0) > 0).sort((a, b) => (feels[b.id] ?? 0) - (feels[a.id] ?? 0)).slice(0, 25);
-    if (felt.length >= 2) out.push({ key: "felt", name: "Most liked", songs: felt, disc: CORAL });
-    if (mine && saved?.length) out.push({ key: "saved", name: "Saved from friends", songs: saved, disc: GREEN });
-    const fri = posts.filter((p) => new Date(p.day + "T12:00:00Z").getUTCDay() === 5);
-    if (fri.length >= 2) out.push({ key: "friday", name: "Friday picks", songs: fri, disc: PLUM });
-    for (const k of months)
-      out.push({ key: k, name: monthName(k, k.slice(0, 4) !== thisYear), songs: posts.filter((p) => monthKey(p.day) === k), disc: SEA });
-    return out;
-  }, [posts, picks, feels, saved, mine, months, thisYear]);
-  const chosen = lists.find((l) => l.key === list) ?? null;
-  const todayPost = byDay.get(today) ?? null;
-
-  return (
-    <div className="flex flex-col gap-4">
-      {todayPost && (
-        <SongRow p={todayPost} label="Today" open={open} setOpen={setOpen} picks={picks} feels={feels} boxed onTap={onToday} />
-      )}
-
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label="Month before"
-          disabled={at >= span.length - 1}
-          onClick={() => setMonth(span[at + 1])}
-          className="flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-25"
-        >
-          <Chevron dir="left" />
-        </button>
-        <div className={`${hand} min-w-0 flex-1 text-center`}>{monthName(month, month.slice(0, 4) !== thisYear)}</div>
-        <button
-          type="button"
-          aria-label="Month after"
-          disabled={at <= 0}
-          onClick={() => setMonth(span[at - 1])}
-          className="flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-25"
-        >
-          <Chevron dir="right" />
-        </button>
-        <div className="flex gap-1 rounded-[13px] p-[3px]" style={{ background: WASH }} role="group" aria-label="View">
-          {(["cal", "list"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              className="rounded-[10px] px-2.5 py-1 text-xs font-semibold"
-              style={view === v ? { background: "#FFFDF6", color: INK, boxShadow: `0 0 0 1.5px ${INK}` } : { color: "#6A7380" }}
-            >
-              {v === "cal" ? "Calendar" : "List"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {view === "cal" ? (
-        <Calendar
-          month={month}
-          today={today}
-          firstDay={firstDay}
-          byDay={byDay}
-          picks={picks}
-          open={open}
-          onDay={(p) => setOpen(open === p.id ? null : p.id)}
-        />
-      ) : inMonth.length ? (
-        <div className="flex flex-col">
-          {inMonth.map((p, j) => (
-            <div key={p.id} className={j ? "border-t border-card-ink/[0.08]" : ""}>
-              <SongRow p={p} label={formatDay(p.day)} open={open} setOpen={setOpen} picks={picks} feels={feels} />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted">No songs this month.</p>
-      )}
-      {view === "cal" && open && inMonth.some((p) => p.id === open) && (
-        <SongRow p={inMonth.find((p) => p.id === open)!} label={formatDay(inMonth.find((p) => p.id === open)!.day)} open={open} setOpen={setOpen} picks={picks} feels={feels} boxed />
-      )}
-
-      {lists.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <div className={hand}>Playlists</div>
-          <div className="grid grid-cols-3 gap-x-3 gap-y-3.5">
-            {lists.map((l) => (
-              <Sleeve key={l.key} l={l} on={list === l.key} onClick={() => setList(list === l.key ? null : l.key)} />
-            ))}
-          </div>
-          {chosen && <Playlist l={chosen} first={first} mine={mine} open={open} setOpen={setOpen} picks={picks} feels={feels} />}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // --- Tracks -----------------------------------------------------------------------------
 
-// Your own core: the songs you crowned, your own songs, and the songs you
-// saved from friends, each bundled by month in sections that fold shut.
-// Someone else's core shows only their songs: what they saved and crowned is
-// theirs alone.
+// The same on every core: songs bundled by month in sections that fold shut,
+// under sub-tabs. Your own core: the songs you crowned, your own songs, and
+// the songs you saved from friends. Someone else's core: their songs that
+// others crowned, and all their songs. What they crowned and saved is theirs
+// alone, so those stay off their globe.
 type TrackView = "crowned" | "mine" | "saved";
 
 export function TracksPane({
@@ -572,20 +430,23 @@ export function TracksPane({
   mine: boolean;
   onToday?: () => void;
 }) {
-  const [view, setView] = useState<TrackView>("crowned");
+  // on someone else's core, start on Crowned once their songs are in, unless none were crowned
+  const [chosen, setView] = useState<TrackView | null>(mine ? "crowned" : null);
   const [open, setOpen] = useState<string | null>(null);
-  if (!mine)
-    return posts ? (
-      <SongsPane posts={posts} today={today} picks={picks} feels={feels} first={first} mine={mine} onToday={onToday} />
-    ) : (
-      <p className="text-sm text-muted">Loading…</p>
-    );
-  const views: [TrackView, string][] = [
-    ["crowned", "Crowned"],
-    ["mine", "Your songs"],
-    ["saved", "Saved"],
-  ];
-  const list = view === "saved" ? saved : view === "crowned" ? crowned : posts;
+  const theirCrowned = useMemo(() => (mine || !posts ? null : posts.filter((p) => (picks[p.id] ?? 0) > 0)), [mine, posts, picks]);
+  const view: TrackView = chosen ?? (theirCrowned && theirCrowned.length === 0 ? "mine" : "crowned");
+  const whose = first ? `${first}'s` : "Their";
+  const views: [TrackView, string][] = mine
+    ? [
+        ["crowned", "Crowned"],
+        ["mine", "Your songs"],
+        ["saved", "Saved"],
+      ]
+    : [
+        ["crowned", "Crowned"],
+        ["mine", `${whose} songs`],
+      ];
+  const list = view === "saved" ? saved : view === "crowned" ? (mine ? crowned : theirCrowned) : posts;
   const todayPost = view === "mine" ? (posts?.find((p) => p.day === today) ?? null) : null;
   const rest = list && todayPost ? list.filter((p) => p.id !== todayPost.id) : list;
   return (
@@ -620,16 +481,20 @@ export function TracksPane({
           today={today}
           open={open}
           setOpen={setOpen}
-          picks={view === "mine" ? picks : {}}
-          feels={view === "mine" ? feels : {}}
+          picks={view === "mine" || !mine ? picks : {}}
+          feels={view === "mine" || !mine ? feels : {}}
         />
       ) : todayPost ? null : (
         <p className="text-sm text-muted">
-          {view === "saved"
-            ? "Songs you save from friends land here. Tap the bookmark on any song."
-            : view === "crowned"
-              ? "Each day, crown your favourite song on your globe. They collect here."
-              : "Your songs land here, one a day."}
+          {!mine
+            ? view === "crowned"
+              ? `When someone crowns one of ${first ? whose : "their"} songs, it lands here.`
+              : `${whose} songs land here, one a day.`
+            : view === "saved"
+              ? "Songs you save from friends land here. Tap the bookmark on any song."
+              : view === "crowned"
+                ? "Each day, crown your favourite song on your globe. They collect here."
+                : "Your songs land here, one a day."}
         </p>
       )}
     </div>
@@ -740,77 +605,6 @@ function ByMonth({
   );
 }
 
-function Calendar({
-  month,
-  today,
-  firstDay,
-  byDay,
-  picks,
-  open,
-  onDay,
-}: {
-  month: string;
-  today: string;
-  firstDay: string;
-  byDay: Map<string, Post>;
-  picks: Record<string, number>;
-  open: string | null;
-  onDay(p: Post): void;
-}) {
-  const start = new Date(month + "-01T12:00:00Z");
-  const lead = start.getUTCDay();
-  const days = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
-  const cells: ReactNode[] = [];
-  for (let i = 0; i < lead; i++) cells.push(<span key={`l${i}`} />);
-  for (let d = 1; d <= days; d++) {
-    const day = `${month}-${String(d).padStart(2, "0")}`;
-    const p = byDay.get(day);
-    if (p) {
-      const won = picks[p.id] ?? 0;
-      cells.push(
-        <button
-          key={day}
-          type="button"
-          onClick={() => onDay(p)}
-          aria-label={`${formatDay(day)}: ${p.title} by ${p.artist}${won ? `, crowned ${won}×` : ""}`}
-          className="relative aspect-square w-full"
-        >
-          <Cover
-            src={p.artwork_url}
-            seed={p.title}
-            size={44}
-            className="!h-full !w-full"
-            style={{ borderRadius: 8, boxShadow: open === p.id ? `0 0 0 2.5px ${CORAL}` : `0 0 0 1.5px ${INK}` }}
-          />
-          {won > 0 && (
-            <span className="absolute -right-1 -top-2">
-              <Crown size={14} />
-            </span>
-          )}
-        </button>,
-      );
-    } else if (day > today || day < firstDay) {
-      cells.push(
-        <span key={day} aria-hidden className="flex aspect-square items-center justify-center">
-          <i className="h-1 w-1 rounded-full bg-[#1D2433]/20" />
-        </span>,
-      );
-    } else {
-      cells.push(<span key={day} aria-label={`${formatDay(day)}: no song`} className="aspect-square rounded-[8px] border-[1.5px] border-dashed border-[#1D2433]/30" />);
-    }
-  }
-  return (
-    <div className="grid grid-cols-7 gap-[5px]">
-      {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-        <span key={i} className="text-center text-[10px] text-muted">
-          {d}
-        </span>
-      ))}
-      {cells}
-    </div>
-  );
-}
-
 function SongRow({
   p,
   label,
@@ -867,99 +661,6 @@ function SongRow({
           <SongPlayer post={p} />
         </div>
       )}
-    </div>
-  );
-}
-
-function Sleeve({ l, on, onClick }: { l: List; on: boolean; onClick(): void }) {
-  const top = l.songs[0];
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on} className="flex min-w-0 flex-col gap-1.5 text-left">
-      <div className="relative aspect-square w-full">
-        {/* the record peeking out of its sleeve */}
-        <span
-          className="absolute right-[-8%] top-[6%] aspect-square w-[88%] rounded-full transition-transform duration-500"
-          style={{
-            background: "repeating-radial-gradient(circle, #1D2433 0 2px, #2C3446 2px 4px)",
-            boxShadow: `0 0 0 1.5px ${INK}`,
-            transform: on ? "translateX(14%) rotate(90deg)" : "none",
-          }}
-        >
-          <span className="absolute inset-[36%] rounded-full" style={{ background: l.disc, boxShadow: `0 0 0 1.5px ${INK}` }} />
-        </span>
-        <span className="absolute inset-y-0 left-0 right-[8%]">
-          <Cover
-            src={top?.artwork_url}
-            seed={top?.title ?? l.name}
-            size={110}
-            className="!h-full !w-full"
-            style={{ borderRadius: 9, boxShadow: `0 0 0 2px ${on ? CORAL : INK}, 2px 3px 0 rgba(29,36,51,0.2)` }}
-          />
-        </span>
-        <span className="absolute bottom-1.5 left-1.5 rounded-[8px] border-[1.5px] border-[#1D2433] bg-[#FFFDF6] px-1.5 text-[10px] font-semibold">
-          {l.songs.length}
-        </span>
-      </div>
-      <span className="text-xs font-semibold leading-tight">{l.name}</span>
-    </button>
-  );
-}
-
-function Playlist({
-  l,
-  first,
-  mine,
-  open,
-  setOpen,
-  picks,
-  feels,
-}: {
-  l: List;
-  first: string;
-  mine: boolean;
-  open: string | null;
-  setOpen(id: string | null): void;
-  picks: Record<string, number>;
-  feels: Record<string, number>;
-}) {
-  const pv = usePreview();
-  const [note, setNote] = useState<string | null>(null);
-  return (
-    <div className={`${card} rise-in flex flex-col`}>
-      <div className="flex items-center gap-2.5 pb-1">
-        <div className="min-w-0 flex-1">
-          <div className={hand}>{l.name}</div>
-          <div className="text-[11px] text-muted">
-            {l.songs.length} {l.songs.length === 1 ? "song" : "songs"}
-            {l.key === "saved" ? "" : mine ? "" : ` · ${first}'s picks`}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={async () => setNote(await pv.startShuffle(l.songs, true))}
-          aria-label={`Play ${l.name}`}
-          className="flex h-10 w-10 flex-none items-center justify-center rounded-full border-2 border-[#1D2433] shadow-[2px_3px_0_#1D2433]"
-          style={{ background: CORAL }}
-        >
-          <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden>
-            <path d="M2 1.5v13L13 8z" fill={INK} />
-          </svg>
-        </button>
-      </div>
-      {note && <p className="pb-1 text-[11px] text-muted">{note}</p>}
-      {l.songs.slice(0, 60).map((p, j) => (
-        <div key={p.id} className={j ? "border-t border-card-ink/[0.08]" : ""}>
-          <SongRow
-            p={p}
-            label={formatDay(p.day)}
-            by={"by" in p ? `${(p as SavedSong).by.display_name.split(" ")[0]}'s song` : undefined}
-            open={open}
-            setOpen={setOpen}
-            picks={picks}
-            feels={feels}
-          />
-        </div>
-      ))}
     </div>
   );
 }
