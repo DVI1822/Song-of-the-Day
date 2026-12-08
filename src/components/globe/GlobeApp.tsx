@@ -2141,6 +2141,9 @@ function Globe({
                 setChatOn(true);
               }}
               onHide={setHidden}
+              mine={posted && myPost!.day === todayIn(me.timezone) ? myPost : null}
+              onOpenMine={() => fly(ME)}
+              onPost={openCompose}
             />
           )}
         </PanelSwipe>
