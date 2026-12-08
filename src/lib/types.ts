@@ -27,6 +27,10 @@ export type Post = {
   caption: string;
   place?: string | null; // roughly where it was posted from: a city
   created_at: string;
+  // a song they'd already posted on an earlier day: the jester hat (Jester.tsx)
+  repeat?: boolean;
+  lols?: number; // how many have laughed at it
+  lolled?: boolean; // you have
 };
 
 // Someone you follow, plus today's song if they've posted one. followed_back_at

@@ -34,6 +34,7 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, Leaderboard } from "./Ranks";
+import { JesterHat, TileLaughs } from "./Jester";
 import { CROWN_EVENT, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
@@ -90,7 +91,8 @@ const WAIT_SIZE = 1 / 3;
 const LAUNCH_WAIT = 1200;
 type PanelName = "friends";
 // gold: the leaderboard's #1 this month (TileLayer draws the glow and crown)
-type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean };
+// jester: a repeat song today (Jester.tsx), with its lols
+type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; jester?: boolean; lols?: number };
 type TileEls = {
   box: HTMLDivElement | null;
   face: HTMLButtonElement | null; // the cover's facets, hidden round the far side
@@ -1657,6 +1659,8 @@ function Globe({
             k,
             wait,
             gold,
+            jester: !wait && !!myPost?.repeat,
+            lols: myPost?.lols ?? 0,
             art: myPost ? coverBackground(myPost.artwork_url, myPost.title) : "",
             label: wait ? "Your spot. Add today's song" : `Your song, ${myPost!.title}. Open${gold ? ". Number one on the leaderboard" : ""}`,
           };
@@ -1667,6 +1671,8 @@ function Globe({
           k,
           wait: !f.post,
           gold,
+          jester: !!f.post?.repeat,
+          lols: f.post?.lols ?? 0,
           art: f.post ? coverBackground(f.post.artwork_url, f.post.title) : "",
           label: f.post ? `${f.display_name}, ${f.post.title}. Open${gold ? ". Number one on the leaderboard" : ""}` : `${f.display_name} hasn't posted yet`,
         };
@@ -3016,7 +3022,7 @@ const TileLayer = memo(function TileLayer({
     if (col === 2) add(-1, 0);
     return out.join(", ") || undefined;
   };
-  return tiles.map(({ k, wait, art, label, gold }) => {
+  return tiles.map(({ k, wait, art, label, gold, jester, lols }) => {
     if (!els.current.has(k)) els.current.set(k, { box: null, face: null, facets: [], shades: [] });
     const te = els.current.get(k)!;
     const facets = [];
@@ -3118,6 +3124,20 @@ const TileLayer = memo(function TileLayer({
                 <circle key={x} cx={x} cy={j === 1 ? 4.4 : 7.2} r={1.25} fill="#ff5e57" stroke="#0d2a3f" strokeWidth={0.8} />
               ))}
             </svg>
+          </>
+        )}
+        {jester && !wait && (
+          <>
+            {/* a repeat: the jester hat on its top edge, and the laughs round it */}
+            <span
+              aria-hidden
+              data-jester=""
+              className="backface-hidden pointer-events-none absolute block"
+              style={{ left: W * 0.06, top: -W * 0.46, transform: "translateZ(5px) rotate(-7deg)" }}
+            >
+              <JesterHat width={W * 0.9} stroke={1.5} />
+            </span>
+            <TileLaughs W={W} n={lols ?? 0} />
           </>
         )}
         {focus === k && (

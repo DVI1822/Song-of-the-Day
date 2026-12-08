@@ -120,6 +120,13 @@ const FRIENDS: Friend[] = NAMES.map((name, i) => ({
   hidden: false,
   post: rnd(i, 12) < 0.28 ? null : song(i + 1, `u${i + 1}`, TODAY, 1 + rnd(i, 1) * 10),
 })).map((f, i) => ({ ...f, streak: Math.floor(rnd(i, 13) * 30) + (f.post ? 1 : 0) }));
+// Jester mockup: two friends reposted an old song today, one already laughed at
+{
+  const lolsQ = typeof window !== "undefined" ? Number(new URLSearchParams(window.location.search).get("lols") ?? 4) : 4;
+  FRIENDS.filter((f) => f.post)
+    .slice(0, 2)
+    .forEach((f, j) => (f.post = { ...f.post!, repeat: true, lols: lolsQ }));
+}
 const MY_SONGS = history("u0", 0, 40);
 
 // Feels and notes on friends' songs: a few made up per song, plus whatever

@@ -7,6 +7,7 @@ import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
 import { CoverCrown, CrownButton } from "./Ranks";
+import { CoverJester, LolButton } from "./Jester";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
@@ -128,6 +129,8 @@ export function Feature({
       setTimeout(() => setCrownError(null), 3200);
     }
   };
+  // a repeat song: no crown, an lol button instead (Jester.tsx). Mockup: kept on the card only.
+  const [lolOn, setLolOn] = useState(!!post.lolled);
   const hw = halloween(); // only ever shown after a tap, so always in the browser
   // big enough to see the whole cover: only a slight rounding, so no corner
   // of the artwork is cut off
@@ -518,7 +521,8 @@ export function Feature({
           }}
         />
         {/* your TopTrack: a gold crown floats above the card, off it */}
-        {crown?.on && !flagging && <CoverCrown burst={crownBurst} fall={cover + 330} top={-14} />}
+        {post.repeat && !flagging && <CoverJester top={-10} />}
+        {!post.repeat && crown?.on && !flagging && <CoverCrown burst={crownBurst} fall={cover + 330} top={-14} />}
         <div className="relative flex h-11 items-center justify-between gap-2">
           {/* who posted it: their picture and name, tap for their globe */}
           <button
@@ -706,7 +710,11 @@ export function Feature({
               onLikes={() => setLikesOpen(true)}
               onNotes={() => setNotesOpen(true)}
               onSave={save}
-              crown={crown && <CrownButton on={crown.on} onTap={crownTap} />}
+              crown={
+                post.repeat
+                  ? !mine && <LolButton on={lolOn} onTap={() => setLolOn((o) => !o)} />
+                  : crown && <CrownButton on={crown.on} onTap={crownTap} />
+              }
             />
             {crownError && (
               <div role="status" className="absolute right-0 z-10 -mt-1 w-[220px] rounded-xl bg-white/95 px-2.5 py-1.5 text-right text-[12px] leading-snug text-accent-deep shadow">
