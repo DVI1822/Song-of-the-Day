@@ -183,7 +183,7 @@ const STEPS: Step[] = [
       <>
         <p>
           Each square is a friend&apos;s song today. Drag to spin, tap one to open it, and tap its cover to flip it to
-          their comment and photo.
+          their comment and photo. Pinch a photo to zoom in.
         </p>
         <p>
           <b>Play</b> hears a sample here; the arrow opens the whole song in your music app. The <b>TopTracks</b> tab

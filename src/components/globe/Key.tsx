@@ -64,7 +64,7 @@ const PAGES: Page[] = [
     tab: "A song",
     title: "When you open a song",
     rows: [
-      { icon: <Tile flip />, name: "Tap the cover", text: "Flips it over to the comment and photo on the back." },
+      { icon: <Tile flip />, name: "Tap the cover", text: "Flips it over to the comment and photo on the back. Pinch the photo for a closer look; let go and it snaps back." },
       { icon: <Round accent><PlayIcon /></Round>, name: "Play", text: "Hear the song right here. It keeps playing when you close the card." },
       { icon: <Plain><OpenIcon /></Plain>, name: "Open in your app", text: "Hear the whole song in Spotify or your own music app." },
       { icon: <Half><CoreIcon /></Half>, name: "Save to your core", text: "Keeps the song in your core for good. Once saved it lights up and spins." },

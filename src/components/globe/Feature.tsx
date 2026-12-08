@@ -14,9 +14,10 @@ import { MoreIcon, Safety } from "./Safety";
 import { Cover, CloseIcon } from "./ui";
 import { RedoButton, Singularity } from "./Redo";
 import { PhotoButton } from "./PostPhoto";
+import { usePinchPhoto } from "./PinchPhoto";
 
 // A song, big, after the camera flies to it. Tap the cover to flip it over
-// for the comment and photo. On someone else's song, ⋯ turns the cover into
+// for the comment and photo (pinch the photo for a closer look: PinchPhoto). On someone else's song, ⋯ turns the cover into
 // a place to report the song or block them. Beside the title: like it, and
 // the notes people left. On your own song today, the arrows on the cover's
 // bottom left are your one redo (Redo.tsx).
@@ -402,7 +403,21 @@ export function Feature({
   };
   // the X and a tap outside the card go the same way
   const close = () => (onPush && !still ? push() : onClose());
+  // two fingers on the photo (PinchPhoto): the card lets go of any swipe it
+  // started and stays put, and the tap that ends it doesn't flip the card
+  const pinching = useRef(false);
+  const pinch = (on: boolean) => {
+    pinching.current = on;
+    dragged.current = true;
+    if (!on) return;
+    hint.current?.cancel();
+    const d = drag.current;
+    drag.current = null;
+    if (d?.axis) settle(sway(d));
+  };
+  const pinchPhoto = usePinchPhoto({ src: post.photo_url, enabled: flipped && !still, onPinch: pinch });
   const down = (e: React.PointerEvent) => {
+    if (pinching.current) return;
     dragged.current = false;
     if (still || gone.current || e.button > 0 || drag.current) return;
     drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp };
@@ -587,7 +602,7 @@ export function Feature({
             </div>
           </div>
         ) : (
-          <div ref={sinkRef} className={sinking ? "pointer-events-none" : ""}>
+          <div ref={sinkRef} className={sinking ? "pointer-events-none" : ""} onPointerDown={pinchPhoto.onPointerDown}>
           <button
             type="button"
             onClick={tapCover}
@@ -620,10 +635,7 @@ export function Feature({
                 <div className="absolute inset-0 bg-white/[0.88]" />
                 {post.photo_url ? (
                   <div className="absolute inset-[18px] flex flex-col gap-3.5 text-left">
-                    <div className="relative flex-1 overflow-hidden rounded-[18px]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={post.photo_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                    </div>
+                    {pinchPhoto.photo}
                     {post.caption && (
                       <div className="display px-1.5 pb-1 text-lg leading-snug text-card-ink">{post.caption}</div>
                     )}
