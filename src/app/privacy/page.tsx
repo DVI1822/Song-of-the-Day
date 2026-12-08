@@ -64,8 +64,8 @@ export default function PrivacyPage() {
       <h2>Notifications</h2>
       <p>
         If you turn notifications on, we keep an address for your browser or phone (on the iPhone app, the device token
-        Apple gives it) so we can tell you when friends post, when someone likes your song or leaves a note, and remind
-        you at noon and 9 PM if you haven&apos;t posted, and at 6 PM if you haven&apos;t crowned a song yet. It&apos;s used for nothing else, and it&apos;s deleted when you
+        Apple gives it) so we can tell you when friends post, when someone likes your song, leaves a note or crowns it, and remind
+        you at noon and 9 PM if you haven&apos;t posted, and at 7 PM if you haven&apos;t crowned a song yet. It&apos;s used for nothing else, and it&apos;s deleted when you
         turn notifications off or delete your account. You can turn them off any time in your phone&apos;s Settings.
       </p>
 

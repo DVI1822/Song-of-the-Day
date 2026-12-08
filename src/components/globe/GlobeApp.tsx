@@ -1680,7 +1680,7 @@ function Globe({
   const posted = landed && !!myPost;
   // The crown reminder (CrownCall.tsx): today's songs on your globe you could
   // crown, the pill under the clock while you haven't, and the picker it and
-  // the 6 PM push open.
+  // the 7 PM push open.
   const crownable = friends.some((f) => f.post && !f.hidden && f.id !== me.id);
   const hourNow = useLocalHour(me.timezone);
   const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
@@ -1975,7 +1975,7 @@ function Globe({
         )}
       </div>
 
-      {/* the crown reminder after 6 PM, low on the left */}
+      {/* the crown reminder after 7 PM, low on the left */}
       {crownDue && crownLate && !crownGone && !launching && !coreOpen && feat === null && (
         <CrownNudge
           open={crownOn}
