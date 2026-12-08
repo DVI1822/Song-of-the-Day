@@ -39,8 +39,8 @@ const NAVY = "#0d2a3f",
 
 // the globe, where it sits on the stage
 const G = { cx: SW / 2, cy: 392, R: 222 };
-const RB = G.R * 0.93; // where the songs sit
-const TILES = 84; // a packed globe, front and back
+const RB = G.R; // where the songs sit: right on the ball's surface
+const TILES = 50; // a packed globe, front and back
 
 export type StoryWorld = {
   kind: SettingKind | null; // your scene
@@ -48,7 +48,8 @@ export type StoryWorld = {
   geo: { lat: number; lon: number };
 };
 export type StoryInput = {
-  post: Post | null; // your song, or null for an invite
+  post: Post; // your song
+  today: boolean; // posted today, or your latest
   name: string;
   username: string;
   avatar: string | null;
@@ -154,7 +155,7 @@ const SPOTS: V3[] = Array.from({ length: TILES }, (_, i) => {
     a = i * 2.39996;
   return [Math.sin(a) * r, y, Math.cos(a) * r];
 });
-const HALF = 0.4 * Math.sqrt((4 * Math.PI) / TILES); // a tile's half width, as an angle
+const HALF = 0.38 * Math.sqrt((4 * Math.PI) / TILES); // a tile's half width, as an angle
 
 const unit = (v: V3): V3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -168,43 +169,71 @@ function project(v: V3, cam: Camera) {
   return { x: (G.cx + RB * e[0] * k) * S, y: (G.cy + RB * e[1] * k) * S, z: e[2] };
 }
 
-// one tile: the cover on a rounded square with an ink edge, seen from the
-// back (mirrored, faint) through the glass when it's on the far side
+// one tile: the cover on a rounded square with an ink edge, bent to lie on
+// the ball (drawn in small patches, each pinned to the sphere), seen from
+// the back, mirrored and faint, through the glass when it's on the far side
+const PATCH = 4;
+const EDGE: [number, number][] = (() => {
+  const r = 0.4,
+    pts: [number, number][] = [];
+  for (const [cx, cy, a0] of [[1 - r, -(1 - r), -Math.PI / 2], [1 - r, 1 - r, 0], [-(1 - r), 1 - r, Math.PI / 2], [-(1 - r), -(1 - r), Math.PI]] as const)
+    for (let k = 0; k <= 6; k++) {
+      const a = a0 + (k / 6) * (Math.PI / 2);
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  return pts;
+})();
 function drawTile(x: Ctx, img: CanvasImageSource, v: V3, cam: Camera, night: boolean) {
   // world y points down, so up is -y
   const east = unit(cross(v, [0, -1, 0])),
     north = cross(east, v);
-  const at = (a: number, b: number): V3 => [v[0] + (east[0] * a + north[0] * b) * HALF, v[1] + (east[1] * a + north[1] * b) * HALF, v[2] + (east[2] * a + north[2] * b) * HALF];
-  const tl = project(at(-1, 1), cam),
-    tr = project(at(1, 1), cam),
-    bl = project(at(-1, -1), cam);
+  // a point on the tile, (a, b) from -1 to 1, pressed onto the sphere
+  const at = (a: number, b: number) =>
+    project(unit([v[0] + (east[0] * a + north[0] * b) * HALF, v[1] + (east[1] * a + north[1] * b) * HALF, v[2] + (east[2] * a + north[2] * b) * HALF]), cam);
   const z = camV(v, cam)[2];
   const back = z < 0;
-  const s = 100;
   x.save();
   x.globalAlpha = back ? 0.22 + (z + 1) * 0.12 : Math.min(1, 0.75 + z * 0.5);
-  x.setTransform((tr.x - tl.x) / s, (tr.y - tl.y) / s, (bl.x - tl.x) / s, (bl.y - tl.y) / s, tl.x, tl.y);
-  if (back) {
-    x.translate(s, 0);
-    x.scale(-1, 1);
-  }
-  x.beginPath();
-  x.roundRect(0, 0, s, s, s * 0.2);
+  const edge = new Path2D();
+  EDGE.forEach(([a, b], i) => {
+    const p = at(a, -b);
+    if (i) edge.lineTo(p.x, p.y);
+    else edge.moveTo(p.x, p.y);
+  });
+  edge.closePath();
   x.save();
-  x.clip();
-  x.drawImage(img, 0, 0, s, s);
+  x.clip(edge);
+  const iw = (img as HTMLCanvasElement).width,
+    ih = (img as HTMLCanvasElement).height,
+    q = 2 / PATCH;
+  for (let i = 0; i < PATCH; i++)
+    for (let j = 0; j < PATCH; j++) {
+      const a0 = -1 + i * q,
+        b0 = 1 - j * q;
+      const tl = at(a0, b0),
+        tr = at(a0 + q, b0),
+        bl = at(a0, b0 - q);
+      const sw = iw / PATCH,
+        sh = ih / PATCH;
+      // a hair bigger than the patch, so no seams show between them
+      x.setTransform((tr.x - tl.x) / sw, (tr.y - tl.y) / sw, (bl.x - tl.x) / sh, (bl.y - tl.y) / sh, tl.x, tl.y);
+      x.drawImage(img, i * sw, j * sh, sw, sh, -0.6, -0.6, sw + 1.2, sh + 1.2);
+    }
+  x.setTransform(1, 0, 0, 1, 0, 0);
   if (!back) {
     // the app's gloss: a soft light spot top right
-    const g = x.createRadialGradient(s * 0.72, s * 0.28, 0, s * 0.72, s * 0.28, s * 0.5);
-    g.addColorStop(0, "rgba(255,255,255,0.32)");
+    const c = at(0.45, 0.45),
+      g = x.createRadialGradient(c.x, c.y, 0, c.x, c.y, 60 * S);
+    g.addColorStop(0, "rgba(255,255,255,0.3)");
     g.addColorStop(1, "rgba(255,255,255,0)");
     x.fillStyle = g;
-    x.fillRect(0, 0, s, s);
+    x.fill(edge);
   }
   x.restore();
-  x.lineWidth = 7;
+  x.lineJoin = "round";
+  x.lineWidth = 3.5 * S * (back ? 0.7 : 1);
   x.strokeStyle = night ? css(CHALK, 0.8) : NAVY;
-  x.stroke();
+  x.stroke(edge);
   x.restore();
 }
 
@@ -395,45 +424,31 @@ function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: F
   const first = input.name.split(" ")[0] || input.name;
   const sub = `@${input.username} · free on the App Store`;
   x.textAlign = "center";
-  if (input.post) {
-    // the song's card, under its cover
-    const cw = 400 * S,
-      ch = 116 * S,
-      l = (W - cw) / 2,
-      t = 648 * S;
-    inkCard(x, l, t, cw, ch, 24 * S);
-    const kicker = `${first.toUpperCase()}'S TOPTRACK TODAY`;
-    x.font = body(700)(12.5 * S);
-    x.letterSpacing = `${1.6 * S}px`;
-    const kw = x.measureText(kicker).width,
-      ax = W / 2 - (kw + 42 * S) / 2 + 15 * S;
-    avatarDot(x, avatar, first, ax, t + 28 * S, 15 * S, body);
-    x.fillStyle = "rgba(13,42,63,0.72)";
-    x.textAlign = "left";
-    x.textBaseline = "middle";
-    x.fillText(kicker, ax + 25 * S, t + 29 * S);
-    x.letterSpacing = "0px";
-    x.textAlign = "center";
-    x.textBaseline = "alphabetic";
-    x.fillStyle = NAVY;
-    x.fillText(fitText(x, input.post.title, 36 * S, hand, cw - 40 * S), W / 2, t + 82 * S);
-    x.fillStyle = "rgba(13,42,63,0.75)";
-    x.fillText(fitText(x, input.post.artist, 16 * S, body(400), cw - 40 * S), W / 2, t + 104 * S);
-    pill(x, "Join me on TopTrack", sub, 868 * S, body);
-  } else {
-    // an invite: the line, up top under the name
-    const cw = 470 * S,
-      ch = 92 * S,
-      l = (W - cw) / 2,
-      t = 112 * S;
-    inkCard(x, l, t, cw, ch, 24 * S);
-    x.fillStyle = NAVY;
-    x.textBaseline = "alphabetic";
-    x.fillText(fitText(x, `${first} saved you a spot on their globe`, 29 * S, hand, cw - 36 * S), W / 2, t + 46 * S);
-    x.fillStyle = CORAL;
-    x.fillText(fitText(x, "One song a day. The one that hit hardest.", 15 * S, body(500), cw - 36 * S), W / 2, t + 74 * S);
-    pill(x, "Get TopTrack · free", `@${input.username} · tap the link to join me`, 868 * S, body);
-  }
+
+  // the song's card, under its cover
+  const cw = 400 * S,
+    ch = 116 * S,
+    l = (W - cw) / 2,
+    t = 648 * S;
+  inkCard(x, l, t, cw, ch, 24 * S);
+  const kicker = `${first.toUpperCase()}'S ${input.today ? "TOPTRACK TODAY" : "LATEST TOPTRACK"}`;
+  x.font = body(700)(12.5 * S);
+  x.letterSpacing = `${1.6 * S}px`;
+  const kw = x.measureText(kicker).width,
+    ax = W / 2 - (kw + 42 * S) / 2 + 15 * S;
+  avatarDot(x, avatar, first, ax, t + 28 * S, 15 * S, body);
+  x.fillStyle = "rgba(13,42,63,0.72)";
+  x.textAlign = "left";
+  x.textBaseline = "middle";
+  x.fillText(kicker, ax + 25 * S, t + 29 * S);
+  x.letterSpacing = "0px";
+  x.textAlign = "center";
+  x.textBaseline = "alphabetic";
+  x.fillStyle = NAVY;
+  x.fillText(fitText(x, input.post.title, 36 * S, hand, cw - 40 * S), W / 2, t + 82 * S);
+  x.fillStyle = "rgba(13,42,63,0.75)";
+  x.fillText(fitText(x, input.post.artist, 16 * S, body(400), cw - 40 * S), W / 2, t + 104 * S);
+  pill(x, "Join me on TopTrack", sub, 868 * S, body);
   return c;
 }
 
@@ -455,9 +470,9 @@ export async function prepare(input: StoryInput) {
   ]).catch(() => {});
 
   const { post } = input;
-  const hero = post?.artwork_url ? await loadImage(post.artwork_url, 640).catch(() => null) : null;
+  const hero = post.artwork_url ? await loadImage(post.artwork_url, 640).catch(() => null) : null;
   const avatar = input.avatar ? await loadImage(input.avatar, 128).catch(() => null) : null;
-  const urls = [...new Set(input.songs.filter((s) => s.id !== post?.id && s.artwork_url).map((s) => s.artwork_url!))].slice(0, 60);
+  const urls = [...new Set(input.songs.filter((s) => s.id !== post.id && s.artwork_url).map((s) => s.artwork_url!))].slice(0, 60);
   const covers = (await Promise.all(urls.map((u) => loadImage(u, 256).then(tileImage, () => null)))).filter((c) => c !== null);
   if (hero) covers.unshift(tileImage(hero));
   // every spot gets a cover, so the globe is packed front and back; with

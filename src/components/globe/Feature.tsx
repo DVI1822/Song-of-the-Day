@@ -7,6 +7,7 @@ import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
 import { CoverCrown, CrownButton } from "./Ranks";
+import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
 import { MoreIcon, Safety } from "./Safety";
@@ -720,7 +721,7 @@ export function Feature({
       )}
       {likesOpen && <LikesSheet r={r} meId={me.id} title={post.title} onClose={() => setLikesOpen(false)} />}
       {sharing && (
-        <ShareSheet post={post} me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }} of={story} onClose={() => setSharing(false)} />
+        <ShareSheet post={post} today={post.day === todayIn(me.timezone)} me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }} of={story} onClose={() => setSharing(false)} />
       )}
     </div>
   );

@@ -522,6 +522,9 @@ function Globe({
     world: () => ({ kind: setting.current.kind, weather, geo: m.current.geo }),
   };
   const [inviteStory, setInviteStory] = useState(false);
+  // Invite's Story is your song Story: today's song, or your latest
+  const storyPost = myPost ?? mySongs[0] ?? null;
+  const onInviteStory = storyPost ? () => setInviteStory(true) : undefined;
   const wx = useRef({ weather, dark: false, scene: null as Scene | null, failed: false, season: "autumn" as Season, seasonAt: -Infinity });
   useLayoutEffect(() => {
     wx.current.weather = weather;
@@ -2114,7 +2117,7 @@ function Globe({
               TopTracks
             </h2>
             <span className="ml-3">
-              <InviteButton username={me.username} onStory={() => setInviteStory(true)} />
+              <InviteButton username={me.username} onStory={onInviteStory} />
             </span>
             <button type="button" onClick={closePanel} aria-label="Close" className="ml-auto flex h-11 w-11 items-center justify-center">
               <BackIcon />
@@ -2217,9 +2220,10 @@ function Globe({
         />
       </BoardTab>
 
-      {inviteStory && (
+      {inviteStory && storyPost && (
         <ShareSheet
-          post={null}
+          post={storyPost}
+          today={storyPost.day === todayIn(me.timezone)}
           me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }}
           of={storyOf}
           onClose={() => setInviteStory(false)}
@@ -2370,7 +2374,7 @@ function Globe({
                 onAddBack={onAddBack}
                 onFollowed={onFollowed}
                 onCore={(p) => openCore(null, p)}
-                onInviteStory={() => setInviteStory(true)}
+                onInviteStory={onInviteStory}
               />
             )
           }

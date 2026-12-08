@@ -7,8 +7,8 @@ import { H_STORY, SECONDS, type StoryWorld, W_STORY, drawFrame, prepare, videoTy
 import { CloseIcon } from "./ui";
 
 // A TopTrack Story for Instagram: a short video of your doodle world and
-// your packed Globe turning, with your song's real cover on top (from the
-// share button on your song) or an invite (from Invite). Sites can't post
+// your packed Globe turning, with your song's real cover on top. Opened from
+// the share button on your song, and from Invite > Share to Story. Sites can't post
 // to Instagram, so the video goes through the phone's share sheet
 // (Instagram is in it) and the link goes on with Instagram's own link
 // sticker. Where the browser can't record video, it's a picture.
@@ -23,7 +23,7 @@ export type StoryOf = { songs: Post[]; world(): StoryWorld };
 // Draws the Story into the canvas while it records, so the preview is the
 // recording. The file is ready before the share tap, since iPhone drops
 // shares that wait.
-function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post | null, me: Me, of: StoryOf) {
+function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post, today: boolean, me: Me, of: StoryOf) {
   const [story, setStory] = useState<{ story: Story; at: number }>({ story: null, at: 0 });
   useEffect(() => {
     let live = true,
@@ -40,7 +40,7 @@ function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post 
     (async () => {
       const c = canvas.current!;
       const ctx = c.getContext("2d")!;
-      const s = await prepare({ post, name: me.name, username: me.username, avatar: me.avatar, songs: of.songs, world: of.world() });
+      const s = await prepare({ post, today, name: me.name, username: me.username, avatar: me.avatar, songs: of.songs, world: of.world() });
       dispose = () => s.dispose();
       if (!live) return dispose();
       drawFrame(ctx, s, 0);
@@ -82,16 +82,17 @@ function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post 
     };
     // the songs and the world are read once when the sheet opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [post?.id]);
+  }, [post.id]);
   return story;
 }
 
 type Me = { name: string; username: string; avatar: string | null };
 
-// post: your song, or null for an invite Story
-export function ShareSheet({ post, me, of, onClose }: { post: Post | null; me: Me; of: StoryOf; onClose(): void }) {
+// post: your song (today's, or your latest when it's opened from Invite
+// before you've posted)
+export function ShareSheet({ post, today, me, of, onClose }: { post: Post; today: boolean; me: Me; of: StoryOf; onClose(): void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { story, at } = useStory(canvas, post, me, of);
+  const { story, at } = useStory(canvas, post, today, me, of);
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const link = inviteUrl(typeof window === "undefined" ? "" : window.location.origin, me.username);
@@ -125,7 +126,7 @@ export function ShareSheet({ post, me, of, onClose }: { post: Post | null; me: M
       >
         <div className="flex items-center gap-2 px-5 pb-2 pt-4">
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className="display text-xl">{post ? "Share to your Story" : "Invite on your Story"}</div>
+            <div className="display text-xl">Share to your Story</div>
             <div className="truncate text-xs text-muted">Friends tap the link and land on your globe</div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center">
@@ -148,7 +149,7 @@ export function ShareSheet({ post, me, of, onClose }: { post: Post | null; me: M
               style={{ visibility: ready?.video ? "hidden" : "visible" }}
             />
             {ready?.video && (
-              <video src={ready.url} autoPlay loop muted playsInline aria-label={post ? "Your song on your globe, as a Story" : "An invite to your globe, as a Story"} className="absolute inset-0 h-full w-full object-cover" />
+              <video src={ready.url} autoPlay loop muted playsInline aria-label="Your song on your globe, as a Story" className="absolute inset-0 h-full w-full object-cover" />
             )}
             {!ready && (
               <div className="absolute inset-x-3 bottom-3 overflow-hidden rounded-full bg-black/50 text-center text-[11px] text-white backdrop-blur-none">
