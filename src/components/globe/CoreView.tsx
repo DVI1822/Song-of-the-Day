@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CrownCount } from "./CrownCount";
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { addDays, initials, streak, todayIn } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { BIO_MAX, type GlobeApi } from "./api";
@@ -196,6 +196,23 @@ export function CoreView({
     return () => ro.disconnect();
   }, []);
 
+  const sticker =
+    extras && crowns > 0 ? (
+      <CrownCount
+        n={crowns}
+        onOpen={() => {
+          // yours: who crowned you; theirs: their songs that were crowned
+          if (mine && api.crownedBy) {
+            setTab("taste");
+            setCrownsOpen(true);
+          } else {
+            setTab("tracks");
+            setTracksJump((j) => j + 1);
+          }
+        }}
+      />
+    ) : null;
+
   return (
     <div ref={rootRef} className={`pointer-events-none fixed inset-0 z-[500] [&>*]:transition-opacity [&>*]:duration-300 ${under ? "[&>*]:!opacity-0" : ""}`} style={{ opacity: 0 }}>
       {big && profile && <Person key={profile.id} person={profile} from={big} api={api} onClose={() => setBig(null)} />}
@@ -242,22 +259,8 @@ export function CoreView({
           </div>
           <div className="flex min-w-0 flex-col">
             <div className="flex min-w-0 items-center">
-              <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
-                {profile?.display_name}
-              </div>
-              {extras && crowns > 0 && <CrownCount
-                  n={crowns}
-                  onOpen={() => {
-                    // yours: who crowned you; theirs: their songs that were crowned
-                    if (mine && api.crownedBy) {
-                      setTab("taste");
-                      setCrownsOpen(true);
-                    } else {
-                      setTab("tracks");
-                      setTracksJump((j) => j + 1);
-                    }
-                  }}
-                />}
+              <FitName text={profile?.display_name ?? ""} color={ink} beside={!!sticker} />
+              {sticker}
             </div>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
               <span className="min-w-0 truncate">@{profile?.username}</span>
@@ -647,3 +650,51 @@ function bestStreak(days: string[]) {
   return best;
 }
 
+// The name, big, over up to two lines beside the crown sticker. A name too
+// long for that shrinks (to 18px at the least) until it fits; past that the
+// second line ends in "...".
+const NAME_MAX = 28;
+const NAME_MIN = 18;
+const NAME_LEAD = 1.08;
+// beside: the crown sticker is there (it turns up later, once the crowns load)
+function FitName({ text, color, beside }: { text: string; color: string; beside: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(NAME_MAX);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      // measure unclamped and unbroken: too tall (3+ lines), or one word too wide
+      el.style.webkitLineClamp = "unset";
+      el.style.overflowWrap = "normal";
+      let s = NAME_MAX;
+      const over = () => el.scrollHeight > s * NAME_LEAD * 2 + 2 || el.scrollWidth > el.clientWidth + 0.5;
+      el.style.fontSize = `${s}px`;
+      while (s > NAME_MIN && over()) {
+        s -= 1;
+        el.style.fontSize = `${s}px`;
+      }
+      el.style.webkitLineClamp = "2";
+      el.style.overflowWrap = "anywhere";
+      setSize(s);
+    };
+    fit();
+    // again once the hand-drawn font has loaded (it's wider), and on resize
+    let live = true;
+    document.fonts?.ready.then(() => live && fit());
+    window.addEventListener("resize", fit);
+    return () => {
+      live = false;
+      window.removeEventListener("resize", fit);
+    };
+  }, [text, beside]);
+  return (
+    <div
+      ref={ref}
+      className="display min-w-0 overflow-hidden [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere]"
+      style={{ color, fontSize: size, lineHeight: NAME_LEAD, WebkitLineClamp: 2 }}
+    >
+      {text}
+    </div>
+  );
+}
