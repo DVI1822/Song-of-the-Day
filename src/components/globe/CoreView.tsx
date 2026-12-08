@@ -300,7 +300,9 @@ export function CoreView({
           }}
         >
           <div className="flex flex-none items-center py-1.5 pl-[18px] pr-1.5 pt-3">
-            <h2 className="display text-lg">{TABS.find(([t]) => t === tab)?.[1]}</h2>
+            <h2 className="display min-w-0 truncate text-lg">
+              {tab === "tracks" && !mine && first ? `${first}'s TopTracks` : TABS.find(([t]) => t === tab)?.[1]}
+            </h2>
             <button type="button" onClick={() => setTab(null)} aria-label="Close" className="ml-auto flex h-11 w-11 items-center justify-center">
               <BackIcon />
             </button>
