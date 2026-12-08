@@ -5,10 +5,11 @@ import type { Weather } from "@/lib/weather";
 import type { Post } from "@/lib/types";
 import { createDoodle } from "./doodle-engine";
 import { doodleScene, doodleWeather } from "./doodle";
-import { CHALK, css, drawInkGlobe, inkRing } from "./ink";
+import { css, drawInkGlobe, inkRing } from "./ink";
 import { type Camera, type V3, camV, sunLight } from "./math";
 import { corePoints, nearFar } from "./signal";
 import { WORDMARK_ART } from "./Wordmark";
+import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 
 // A TopTrack Story for Instagram, drawn on the phone in the app's own look:
 // your doodle world (your scene, your sky, your weather, rolling by), the
@@ -183,7 +184,7 @@ const EDGE: [number, number][] = (() => {
     }
   return pts;
 })();
-function drawTile(x: Ctx, img: CanvasImageSource, v: V3, cam: Camera, night: boolean) {
+function drawTile(x: Ctx, img: CanvasImageSource, v: V3, cam: Camera) {
   // world y points down, so up is -y
   const east = unit(cross(v, [0, -1, 0])),
     north = cross(east, v);
@@ -193,7 +194,8 @@ function drawTile(x: Ctx, img: CanvasImageSource, v: V3, cam: Camera, night: boo
   const z = camV(v, cam)[2];
   const back = z < 0;
   x.save();
-  x.globalAlpha = back ? 0.22 + (z + 1) * 0.12 : Math.min(1, 0.75 + z * 0.5);
+  // the near side solid, as in the app; the far side faint, through the glass
+  x.globalAlpha = back ? 0.22 + (z + 1) * 0.12 : 1;
   const edge = new Path2D();
   EDGE.forEach(([a, b], i) => {
     const p = at(a, -b);
@@ -232,7 +234,8 @@ function drawTile(x: Ctx, img: CanvasImageSource, v: V3, cam: Camera, night: boo
   x.restore();
   x.lineJoin = "round";
   x.lineWidth = 3.5 * S * (back ? 0.7 : 1);
-  x.strokeStyle = night ? css(CHALK, 0.8) : NAVY;
+  // navy edges day and night, as in the app (white ones read as a haze)
+  x.strokeStyle = NAVY;
   x.stroke(edge);
   x.restore();
 }
@@ -513,7 +516,7 @@ export function drawFrame(x: Ctx, s: Prepared, t: number) {
     .sort((a, b) => a.z - b.z);
 
   // the far side through the glass, the ink ball, the core, the near side
-  for (const o of order) if (o.z < 0) drawTile(x, o.img, o.v, cam, s.night);
+  for (const o of order) if (o.z < 0) drawTile(x, o.img, o.v, cam);
   const sunCam = camV(s.sunL, cam, true);
   drawInkGlobe(s.globe, {
     w: SW,
@@ -532,7 +535,7 @@ export function drawFrame(x: Ctx, s: Prepared, t: number) {
   });
   x.drawImage(s.globe, 0, 0, W, H);
   drawCore(x, t, s.night);
-  for (const o of order) if (o.z >= 0) drawTile(x, o.img, o.v, cam, s.night);
+  for (const o of order) if (o.z >= 0) drawTile(x, o.img, o.v, cam);
 
   x.drawImage(s.wordmark, (W - s.wordmark.width) / 2 + 6 * S, 30 * S);
 
@@ -566,7 +569,61 @@ export function drawFrame(x: Ctx, s: Prepared, t: number) {
   x.drawImage(s.front, 0, 0);
 }
 
-// The best video the browser can record that Instagram will take.
+export const FPS = 30;
+
+// The video made frame by frame: each frame drawn in full, then stamped at
+// exactly 1/30 s, so it plays smooth and at true speed however long the
+// phone takes to draw one (recording live, a phone that draws 8 frames a
+// second made a stuttering, slow-looking video). Needs WebCodecs (iPhone
+// iOS 16.4+, recent Chrome); null when the browser has no H.264 encoder.
+export async function encodeStory(
+  c: HTMLCanvasElement,
+  s: Prepared,
+  onProgress: (at: number) => void,
+  alive: () => boolean,
+): Promise<Blob | null> {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
+  const base = { width: W, height: H, bitrate: 10_000_000, framerate: FPS };
+  let config: VideoEncoderConfig | null = null;
+  for (const codec of ["avc1.640028", "avc1.4d0028", "avc1.42002a"]) {
+    const ok = await VideoEncoder.isConfigSupported({ ...base, codec }).catch(() => null);
+    if (ok?.supported) {
+      config = { ...base, codec };
+      break;
+    }
+  }
+  if (!config) return null;
+  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: "avc", width: W, height: H, frameRate: FPS }, fastStart: "in-memory" });
+  let failed: unknown = null;
+  const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => (failed = e) });
+  enc.configure(config);
+  const x = c.getContext("2d")!;
+  const n = SECONDS * FPS,
+    step = 1e6 / FPS;
+  for (let i = 0; i < n; i++) {
+    if (!alive()) {
+      enc.close();
+      return null;
+    }
+    if (failed) throw failed;
+    drawFrame(x, s, i / FPS);
+    const f = new VideoFrame(c, { timestamp: Math.round(i * step), duration: Math.round(step) });
+    enc.encode(f, { keyFrame: i % FPS === 0 });
+    f.close();
+    onProgress((i + 1) / n);
+    // let the sheet show progress, and don't pile up frames for the encoder
+    do await new Promise((r) => setTimeout(r, 0));
+    while (enc.encodeQueueSize > 2);
+  }
+  await enc.flush();
+  enc.close();
+  if (failed) throw failed;
+  muxer.finalize();
+  return new Blob([muxer.target.buffer], { type: "video/mp4" });
+}
+
+// The best video the browser can record live, where it can't encode frame
+// by frame, that Instagram will take.
 export function videoType() {
   if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement.prototype.captureStream !== "function") return null;
   return ["video/mp4;codecs=avc1.42E01F", "video/mp4;codecs=avc1", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) ?? null;

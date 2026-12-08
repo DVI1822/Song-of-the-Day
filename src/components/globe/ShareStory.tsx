@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { inviteUrl } from "@/lib/invite";
 import type { Post } from "@/lib/types";
-import { H_STORY, SECONDS, type StoryWorld, W_STORY, drawFrame, prepare, videoType } from "./storyVideo";
+import { H_STORY, SECONDS, type StoryWorld, W_STORY, drawFrame, encodeStory, prepare, videoType } from "./storyVideo";
 import { CloseIcon } from "./ui";
 
 // A TopTrack Story for Instagram: a short video of your doodle world and
@@ -44,6 +44,15 @@ function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post,
       dispose = () => s.dispose();
       if (!live) return dispose();
       drawFrame(ctx, s, 0);
+      // frame by frame where the browser can encode video itself: smooth and
+      // true to speed on any phone
+      const made = await encodeStory(c, s, (at) => live && setStory((p) => (!p.story ? { ...p, at } : p)), () => live);
+      if (!live) return dispose();
+      if (made) {
+        dispose();
+        url = URL.createObjectURL(made);
+        return done({ file: new File([made], "toptrack.mp4", { type: "video/mp4" }), url, video: true });
+      }
       const type = videoType();
       if (!type) {
         drawFrame(ctx, s, 1.5);
