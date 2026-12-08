@@ -25,7 +25,9 @@ let listening = false;
 
 // With `ask`, shows the phone's own question if it hasn't been asked yet.
 // Saves the phone's push address the same way a browser's is saved, as
-// "apns:<token>" (see /api/push/send).
+// "apns:<token>" (see /api/push/send). The phone hands its token over in
+// capital letters and the database only takes small ones (Apple takes
+// either), so it's lowercased first.
 export async function enableAppPush(save: (endpoint: string) => Promise<void>, ask: boolean) {
   if (!isApp() || Capacitor.getPlatform() !== "ios") return;
   try {
@@ -34,7 +36,7 @@ export async function enableAppPush(save: (endpoint: string) => Promise<void>, a
     if (state !== "granted") return;
     if (!listening) {
       listening = true;
-      await PushNotifications.addListener("registration", ({ value }) => void saveToken(save, `apns:${value}`));
+      await PushNotifications.addListener("registration", ({ value }) => void saveToken(save, `apns:${value.toLowerCase()}`));
       // tapping a notification opens the page it points at
       await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
         const url = (notification.data as { url?: string } | undefined)?.url;
