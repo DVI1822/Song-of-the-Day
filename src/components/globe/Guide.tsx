@@ -211,7 +211,7 @@ const STEPS: Step[] = [
         </p>
         <p>
           Each crown is a point on the <b>Leaderboard</b>, the tab on the right. Forget, and a little crown reminds you
-          at 6 PM.
+          at 7 PM.
         </p>
       </>
     ),

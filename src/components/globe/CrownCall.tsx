@@ -5,15 +5,15 @@ import { GoldCrown } from "./Ranks";
 import { CloseIcon } from "./ui";
 
 // The crown reminder (Derek's design). The Leaderboard says up top whether
-// you still have today's crown to give (Ranks.tsx). From 6 PM where you live,
+// you still have today's crown to give (Ranks.tsx). From 7 PM where you live,
 // when the push goes out too (the crown_nudge migration), a gold crown pops
 // up in a white square low on the left with a "!" over it, and jingles with
-// confetti now and then. Tapping it, or the 6 PM push, grows the square
+// confetti now and then. Tapping it, or the 7 PM push, grows the square
 // into a bigger one: "Crown your TopTrack for the day".
 // Once you've crowned a song the crown goes away.
 
 const GOLD = "#ffc94a";
-export const LATE_HOUR = 18;
+export const LATE_HOUR = 19;
 
 // the hour where you live, checked once a minute
 export function useLocalHour(timeZone: string) {
@@ -197,7 +197,7 @@ function Burst({ seed }: { seed: number }) {
   );
 }
 
-// The 6 PM push points at /?crown=1. Opening the app from it lands here: the
+// The 7 PM push points at /?crown=1. Opening the app from it lands here: the
 // query is read once and taken off the address. A tap while the app is
 // already open comes in as this event instead (lib/native.ts).
 export const CROWN_EVENT = "tt-crown";

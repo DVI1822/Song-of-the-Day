@@ -4,7 +4,7 @@ import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 import { apnsReady, sendApns, type ApnsMessage } from "@/lib/apns";
 
 // The database calls this every hour with the people to nudge (post at noon
-// and 9 PM, crown a song at 6 PM: that one opens "Who gets your crown?",
+// and 9 PM, crown a song at 7 PM: that one opens "Who gets your crown?",
 // CrownCall.tsx), and whenever
 // someone likes a song or leaves a note on it, and when someone posts their
 // song for the friends who have them on their globe (see the push migrations). It's
@@ -16,13 +16,17 @@ import { apnsReady, sendApns, type ApnsMessage } from "@/lib/apns";
 // a few hours (net._http_response), and it's in the Vercel logs too.
 
 type Sub = { endpoint: string; p256dh: string; auth: string } & (
-  | { kind: "noon" | "crown" | "night" }
+  | { kind: "noon" | "crown" | "crownpost" | "night" }
   | { kind: "reaction" | "post"; title: string; body: string; tag: string }
 );
 
 const NUDGE = {
   noon: { title: "What's your top track today?", body: "Pick the song that ran your day and put it on your globe." },
   crown: { title: "Who gets your crown today?", body: "Tap the crown on the song that hit hardest. Picks close at midnight." },
+  crownpost: {
+    title: "Who gets your crown today?",
+    body: "Post your own TopTrack first, then you can crown someone else's. Picks close at midnight.",
+  },
   night: { title: "Still time for your top track", body: "Your globe closes at midnight." },
 };
 
@@ -40,7 +44,7 @@ export async function POST(req: Request) {
   const message = (s: Sub): ApnsMessage =>
     s.kind === "reaction" || s.kind === "post"
       ? { title: s.title, body: s.body, tag: s.tag, url: "/" }
-      : { ...(NUDGE[s.kind] ?? NUDGE.noon), tag: s.kind === "crown" ? "crown-nudge" : "song-nudge", url: s.kind === "crown" ? "/?crown=1" : "/" };
+      : { ...(NUDGE[s.kind] ?? NUDGE.noon), tag: s.kind === "crown" || s.kind === "crownpost" ? "crown-nudge" : "song-nudge", url: s.kind === "crown" ? "/?crown=1" : "/" };
 
   const apple = subs.filter((s) => s.endpoint.startsWith("apns:"));
   const appleGone = sendApns(apple.map((s) => ({ token: s.endpoint.slice(5), msg: message(s) })));
