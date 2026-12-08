@@ -128,22 +128,17 @@ export const NoteIcon = ({ on, ring }: { on?: boolean; ring: number }) => (
   </svg>
 );
 
-// Your core: a circle holding three sound waves, with a plus tucked at its
-// bottom right. Once the song is in your core it lights up as a mini version of
-// the real thing: the globe's own Signal core, same rings, colours and spin,
-// with a band of coral running up and down through the rings, and the plus
-// turned to a tick.
+// Your core: a little drawing of the Globe's own core, its rings in plain
+// ink like the buttons beside it and standing still, with a plus tucked at
+// its bottom right. Once the song is in your core it comes alive as the real
+// thing: the same ink rings with their coral and green, boiling and turning,
+// and the plus turns to a tick.
 export const CoreIcon = ({ on }: { on?: boolean }) => (
   <span className="relative block" style={{ width: ICON, height: ICON }}>
     {on ? (
-      <SignalCore rings={13} moving sweep="255,94,87" className="absolute inset-0 h-full w-full" />
+      <SignalCore moving className="absolute inset-[3px] h-[40px] w-[40px]" />
     ) : (
-      <svg aria-hidden width={ICON} height={ICON} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" className="absolute inset-0">
-        <circle cx="12" cy="12" r="8.6" />
-        <path d="M5.2 8.6c1.7-1.3 3.4-1.3 5.1 0s3.4 1.3 5.1 0 2.4-1.1 3.4-.5" />
-        <path d="M3.6 12.2c1.9-1.4 3.8-1.4 5.7 0s3.8 1.4 5.7 0 3.8-1.4 5.4 0" />
-        <path d="M5.2 15.8c1.7-1.3 3.4-1.3 5.1 0s3.4 1.3 5.1 0" />
-      </svg>
+      <SignalCore mono still className="absolute inset-[3px] h-[40px] w-[40px]" />
     )}
     <svg aria-hidden width={ICON} height={ICON} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" className="absolute inset-0">
       <circle cx="19.4" cy="19.4" r="3.6" fill={on ? GREEN_HEX : "white"} stroke={on ? "#0b1f3d" : "currentColor"} />

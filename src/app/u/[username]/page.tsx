@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Artwork } from "@/components/Artwork";
-import { CoreOrb } from "@/components/CoreOrb";
+import { SignalCore } from "@/components/globe/SignalCore";
 import { FollowButton } from "@/components/FollowButton";
 import { Card, Shell } from "@/components/Shell";
 import { formatDay, formatTime, monthKey, monthName, streak, todayIn, usualHour } from "@/lib/day";
@@ -61,7 +61,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
 
         <div className="-mt-2 flex items-center gap-5">
           <div className="m-2">
-            <CoreOrb />
+            <SignalCore className="block h-[104px] w-[104px]" />
           </div>
           <div className="min-w-0">
             <h1 className="display truncate text-3xl leading-tight">{profile.display_name}</h1>
