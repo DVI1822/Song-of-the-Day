@@ -958,6 +958,7 @@ export function FriendsTab({
   onAddBack,
   onFollowed,
   onCore,
+  onInviteStory,
   inline = false,
 }: {
   api: GlobeApi;
@@ -972,6 +973,7 @@ export function FriendsTab({
   onAddBack(p: AddedMe): Promise<string | null>;
   onFollowed(f: Friend): void;
   onCore(p: Profile): void;
+  onInviteStory?(): void; // make an invite Story
   inline?: boolean; // inside My Globe's tab, which scrolls itself
 }) {
   const [sub, setSub] = useState<"friends" | "add">("friends");
@@ -1086,7 +1088,7 @@ export function FriendsTab({
           <div className={inline ? "pb-2.5" : "px-3.5 pb-2.5"}>
             <div className="flex items-center justify-between pb-2.5">
               <span className="text-xs text-muted">Find friends, or send your link</span>
-              <InviteButton username={me.username} />
+              <InviteButton username={me.username} onStory={onInviteStory} />
             </div>
             <label className="flex h-[46px] items-center gap-2 rounded-[23px] border border-card-ink/12 bg-card-ink/[0.04] px-3.5">
               <SearchIcon />

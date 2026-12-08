@@ -7,8 +7,8 @@ import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
 import { CoverCrown, CrownButton } from "./Ranks";
+import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
-import type { StorySky } from "./storyVideo";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
 import { MoreIcon, Safety } from "./Safety";
 import { Cover, CloseIcon } from "./ui";
@@ -138,7 +138,7 @@ export function Feature({
   const [notesOpen, setNotesOpen] = useState(false);
   const [likesOpen, setLikesOpen] = useState(false);
   // the sky the Story starts on: the one outside when you tap share
-  const [sharing, setSharing] = useState<StorySky | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   // like it, or take it back, straight away; undone if it doesn't stick
   const feel = async () => {
@@ -535,7 +535,7 @@ export function Feature({
             {mine && (
               <button
                 type="button"
-                onClick={() => setSharing(story.sky())}
+                onClick={() => setSharing(true)}
                 aria-label="Share to your Instagram Story"
                 className="flex h-11 w-11 items-center justify-center text-card-ink"
               >
@@ -721,7 +721,7 @@ export function Feature({
       )}
       {likesOpen && <LikesSheet r={r} meId={me.id} title={post.title} onClose={() => setLikesOpen(false)} />}
       {sharing && (
-        <ShareSheet post={post} name={me.display_name} username={me.username} of={story} initialSky={sharing} onClose={() => setSharing(null)} />
+        <ShareSheet post={post} today={post.day === todayIn(me.timezone)} me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }} of={story} onClose={() => setSharing(false)} />
       )}
     </div>
   );

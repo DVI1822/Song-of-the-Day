@@ -21,7 +21,6 @@ import { CoreView } from "./CoreView";
 import { AddToGlobe, TODAY_TILE, TodayTile } from "./CoreToday";
 import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
-import { skyNow } from "./storyVideo";
 import { HalloweenScene } from "./HalloweenScene";
 import { SettingScene, lastSetting, settingFor } from "./setting";
 import { Doodle } from "./doodle";
@@ -33,6 +32,7 @@ import { coreLight, drawSignalCore, drawSignalStream } from "./signal";
 import { CHALK, CORAL, INK, boil, css, drawInkGlobe, inkMode, wobbly } from "./ink";
 import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
+import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, Leaderboard } from "./Ranks";
 import { CROWN_EVENT, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
@@ -515,6 +515,16 @@ function Globe({
       if (!settingOverride()) setting.current.kind = k;
     });
   });
+  // what a TopTrack Story is made from (ShareStory.tsx): today's songs on
+  // your globe and your own, and your world as the Globe shows it now
+  const storyOf: StoryOf = {
+    songs: [...friends.flatMap((f) => (!f.hidden && f.post ? [f.post] : [])), ...mySongs],
+    world: () => ({ kind: setting.current.kind, weather, geo: m.current.geo }),
+  };
+  const [inviteStory, setInviteStory] = useState(false);
+  // Invite's Story is your song Story: today's song, or your latest
+  const storyPost = myPost ?? mySongs[0] ?? null;
+  const onInviteStory = storyPost ? () => setInviteStory(true) : undefined;
   const wx = useRef({ weather, dark: false, scene: null as Scene | null, failed: false, season: "autumn" as Season, seasonAt: -Infinity });
   useLayoutEffect(() => {
     wx.current.weather = weather;
@@ -2107,7 +2117,7 @@ function Globe({
               TopTracks
             </h2>
             <span className="ml-3">
-              <InviteButton username={me.username} />
+              <InviteButton username={me.username} onStory={onInviteStory} />
             </span>
             <button type="button" onClick={closePanel} aria-label="Close" className="ml-auto flex h-11 w-11 items-center justify-center">
               <BackIcon />
@@ -2210,6 +2220,15 @@ function Globe({
         />
       </BoardTab>
 
+      {inviteStory && storyPost && (
+        <ShareSheet
+          post={storyPost}
+          today={storyPost.day === todayIn(me.timezone)}
+          me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }}
+          of={storyOf}
+          onClose={() => setInviteStory(false)}
+        />
+      )}
       {feat !== null && featPost && (
         <Feature
           key={featPost.id}
@@ -2240,7 +2259,7 @@ function Globe({
               ? { on: myPick === featPost.id, set: (on: boolean) => choose(on ? featPost.id : null) }
               : undefined
           }
-          story={{ songs: mySongs, colors: look?.colors ?? null, sky: () => skyNow(weather, m.current.geo) }}
+          story={storyOf}
           rootRef={(el) => void (R.current.feat = el)}
           backdropRef={(el) => void (R.current.featBack = el)}
           cardRef={(el) => void (R.current.featCard = el)}
@@ -2275,7 +2294,7 @@ function Globe({
                 ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
                 : undefined
             }
-            story={{ songs: mySongs, colors: look?.colors ?? null, sky: () => skyNow(weather, m.current.geo) }}
+            story={storyOf}
             rootRef={looseRoot}
             backdropRef={null}
             cardRef={null}
@@ -2355,6 +2374,7 @@ function Globe({
                 onAddBack={onAddBack}
                 onFollowed={onFollowed}
                 onCore={(p) => openCore(null, p)}
+                onInviteStory={onInviteStory}
               />
             )
           }

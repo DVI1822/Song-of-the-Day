@@ -3,32 +3,35 @@
 import { useEffect, useRef, useState } from "react";
 import { inviteUrl } from "@/lib/invite";
 import type { Post } from "@/lib/types";
-import { H_STORY, SECONDS, SKIES, type StorySky, W_STORY, drawFrame, prepare, videoType } from "./storyVideo";
+import { H_STORY, SECONDS, type StoryWorld, W_STORY, drawFrame, prepare, videoType } from "./storyVideo";
 import { CloseIcon } from "./ui";
 
-// Your song as an Instagram Story: a short video of your globe turning under
-// the sky you pick (it starts on the one outside), with your invite link to
-// stick on top. Sites can't post to Instagram, so the video goes through the
-// phone's share sheet (Instagram is in it) and the link goes on with
-// Instagram's own link sticker. Where the browser can't record video, it's a
-// picture.
+// A TopTrack Story for Instagram: a short video of your doodle world and
+// your packed Globe turning, with your song's real cover on top. Opened from
+// the share button on your song, and from Invite > Share to Story. Sites can't post
+// to Instagram, so the video goes through the phone's share sheet
+// (Instagram is in it) and the link goes on with Instagram's own link
+// sticker. Where the browser can't record video, it's a picture.
 
 type Made = { file: File; url: string; video: boolean };
 type Story = Made | "failed" | null;
 
-export type StoryOf = { songs: Post[]; colors: string[] | null; sky(): StorySky };
+// what the Story is made from: covers for the globe (songs on your globe
+// today, then your own) and your world as the Globe shows it right now
+export type StoryOf = { songs: Post[]; world(): StoryWorld };
 
 // Draws the Story into the canvas while it records, so the preview is the
 // recording. The file is ready before the share tap, since iPhone drops
 // shares that wait.
-function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post, name: string, of: StoryOf, sky: StorySky) {
-  const [story, setStory] = useState<{ sky: StorySky; story: Story; at: number }>({ sky, story: null, at: 0 });
+function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post, today: boolean, me: Me, of: StoryOf) {
+  const [story, setStory] = useState<{ story: Story; at: number }>({ story: null, at: 0 });
   useEffect(() => {
     let live = true,
       raf = 0,
       url = "",
-      rec: MediaRecorder | null = null;
-    const done = (s: Story) => live && setStory({ sky, story: s, at: 1 });
+      rec: MediaRecorder | null = null,
+      dispose = () => {};
+    const done = (s: Story) => live && setStory({ story: s, at: 1 });
     const still = async () => {
       const blob = await new Promise<Blob | null>((r) => canvas.current!.toBlob(r, "image/png"));
       if (!blob) throw new Error("no picture");
@@ -37,14 +40,16 @@ function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post,
     (async () => {
       const c = canvas.current!;
       const ctx = c.getContext("2d")!;
-      const s = await prepare({ post, name, songs: of.songs, colors: of.colors, sky });
-      if (!live) return;
+      const s = await prepare({ post, today, name: me.name, username: me.username, avatar: me.avatar, songs: of.songs, world: of.world() });
+      dispose = () => s.dispose();
+      if (!live) return dispose();
       drawFrame(ctx, s, 0);
       const type = videoType();
       if (!type) {
+        drawFrame(ctx, s, 1.5);
         const blob = await still();
         url = URL.createObjectURL(blob);
-        return done({ file: new File([blob], "song-of-the-day.png", { type: "image/png" }), url, video: false });
+        return done({ file: new File([blob], "toptrack.png", { type: "image/png" }), url, video: false });
       }
       const chunks: Blob[] = [];
       rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 8_000_000 });
@@ -55,51 +60,42 @@ function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post,
       const tick = (now: number) => {
         const t = (now - t0) / 1000;
         drawFrame(ctx, s, Math.min(t, SECONDS));
-        if (live) setStory((p) => (p.sky === sky && !p.story ? { ...p, at: Math.min(1, t / SECONDS) } : p));
+        if (live) setStory((p) => (!p.story ? { ...p, at: Math.min(1, t / SECONDS) } : p));
         if (t < SECONDS) raf = requestAnimationFrame(tick);
         else rec!.stop();
       };
       raf = requestAnimationFrame(tick);
       await stopped;
+      dispose();
       if (!live) return;
       const blob = new Blob(chunks, { type: "video/mp4" });
       if (!blob.size) throw new Error("empty video");
       url = URL.createObjectURL(blob);
-      done({ file: new File([blob], "song-of-the-day.mp4", { type: "video/mp4" }), url, video: true });
+      done({ file: new File([blob], "toptrack.mp4", { type: "video/mp4" }), url, video: true });
     })().catch(() => done("failed"));
     return () => {
       live = false;
       cancelAnimationFrame(raf);
       if (rec && rec.state !== "inactive") rec.stop();
+      dispose();
       if (url) URL.revokeObjectURL(url);
     };
-    // the songs and colours are read once when the sheet opens
+    // the songs and the world are read once when the sheet opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [post.id, sky]);
-  return story.sky === sky ? story : { sky, story: null as Story, at: 0 };
+  }, [post.id]);
+  return story;
 }
 
-export function ShareSheet({
-  post,
-  name,
-  username,
-  of,
-  initialSky,
-  onClose,
-}: {
-  post: Post;
-  name: string;
-  username: string;
-  of: StoryOf;
-  initialSky: StorySky;
-  onClose(): void;
-}) {
-  const [sky, setSky] = useState(initialSky);
+type Me = { name: string; username: string; avatar: string | null };
+
+// post: your song (today's, or your latest when it's opened from Invite
+// before you've posted)
+export function ShareSheet({ post, today, me, of, onClose }: { post: Post; today: boolean; me: Me; of: StoryOf; onClose(): void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { story, at } = useStory(canvas, post, name, of, sky);
+  const { story, at } = useStory(canvas, post, today, me, of);
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const link = inviteUrl(typeof window === "undefined" ? "" : window.location.origin, username);
+  const link = inviteUrl(typeof window === "undefined" ? "" : window.location.origin, me.username);
   const ready = story && story !== "failed" ? story : null;
   const canShare = !!ready && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [ready.file] });
 
@@ -153,30 +149,15 @@ export function ShareSheet({
               style={{ visibility: ready?.video ? "hidden" : "visible" }}
             />
             {ready?.video && (
-              <video src={ready.url} autoPlay loop muted playsInline aria-label="Your song on the globe, as a Story" className="absolute inset-0 h-full w-full object-cover" />
+              <video src={ready.url} autoPlay loop muted playsInline aria-label="Your song on your globe, as a Story" className="absolute inset-0 h-full w-full object-cover" />
             )}
             {!ready && (
               <div className="absolute inset-x-3 bottom-3 overflow-hidden rounded-full bg-black/50 text-center text-[11px] text-white backdrop-blur-none">
                 <div className="absolute inset-y-0 left-0 bg-white/25" style={{ width: `${Math.round(at * 100)}%` }} />
-                <div className="relative py-1">{story === "failed" ? "Couldn't make it. Try another sky." : "Making your Story…"}</div>
+                <div className="relative py-1">{story === "failed" ? "Couldn't make it. Close and try again." : "Making your Story…"}</div>
               </div>
             )}
           </div>
-        </div>
-
-        <div className="flex justify-center gap-1.5 px-4 pt-2" role="radiogroup" aria-label="Sky">
-          {SKIES.map((s) => (
-            <button
-              key={s.k}
-              type="button"
-              role="radio"
-              aria-checked={sky === s.k}
-              onClick={() => setSky(s.k)}
-              className={`h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${sky === s.k ? "bg-card-ink text-white" : "bg-card-ink/[0.06]"}`}
-            >
-              {s.label}
-            </button>
-          ))}
         </div>
 
         <div className="px-5 pb-1 pt-3 text-center text-[12px] leading-snug text-muted">

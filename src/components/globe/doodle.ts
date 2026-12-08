@@ -40,7 +40,7 @@ export function doodleScene(k: SettingKind | null): DoodleScene | null {
 
 // the app's weather, in the doodle world's words: a hard storm of rain is a
 // downpour, heavy snow in a strong wind a blizzard
-function doodleWeather(w: Weather | null): string {
+export function doodleWeather(w: Weather | null): string {
   if (!w) return "clear";
   switch (w.kind) {
     case "drizzle":
