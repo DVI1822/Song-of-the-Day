@@ -99,6 +99,8 @@ export function CoreView({
   // your own globe: who crowned your songs, behind the crowns chip
   const [crownsOpen, setCrownsOpen] = useState(false);
   const [crownedBy, setCrownedBy] = useState<CrownedBy[] | null>(null);
+  // goes up when the crown sticker is tapped, so TopTracks opens fresh on Crowned
+  const [tracksJump, setTracksJump] = useState(0);
   if (shown !== id) {
     // a different core: start again with the panels put away
     setShown(id);
@@ -243,7 +245,19 @@ export function CoreView({
               <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
                 {profile?.display_name}
               </div>
-              {extras && crowns > 0 && <CrownCount n={crowns} />}
+              {extras && crowns > 0 && <CrownCount
+                  n={crowns}
+                  onOpen={() => {
+                    // yours: who crowned you; theirs: their songs that were crowned
+                    if (mine && api.crownedBy) {
+                      setTab("taste");
+                      setCrownsOpen(true);
+                    } else {
+                      setTab("tracks");
+                      setTracksJump((j) => j + 1);
+                    }
+                  }}
+                />}
             </div>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
               <span className="min-w-0 truncate">@{profile?.username}</span>
@@ -321,6 +335,7 @@ export function CoreView({
             )}
             {tab === "tracks" && (
               <TracksPane
+                key={tracksJump}
                 posts={posts}
                 today={today}
                 picks={extras?.picks ?? {}}
