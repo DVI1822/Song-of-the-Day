@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CrownCount, type CrownStyle } from "./CrownCount";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { addDays, initials, streak, todayIn } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
@@ -238,8 +239,11 @@ export function CoreView({
             />
           </div>
           <div className="flex min-w-0 flex-col">
-            <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
-              {profile?.display_name}
+            <div className="flex min-w-0 items-center">
+              <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
+                {profile?.display_name}
+              </div>
+              {extras && crowns > 0 && <CrownCount n={crowns} look={crownLook()} ink={ink} />}
             </div>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
               <span className="min-w-0 truncate">@{profile?.username}</span>
@@ -626,4 +630,11 @@ function bestStreak(days: string[]) {
     best = Math.max(best, n);
   }
   return best;
+}
+
+// which crown count look to show while Derek picks one (?crowns=a|b|c|d)
+function crownLook(): CrownStyle {
+  if (typeof window === "undefined") return "a";
+  const v = new URLSearchParams(window.location.search).get("crowns");
+  return v === "b" || v === "c" || v === "d" ? v : "a";
 }
