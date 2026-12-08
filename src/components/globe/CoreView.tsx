@@ -81,11 +81,6 @@ export function CoreView({
   onTab?: (t: Tab) => void;
   under?: boolean; // their song's card is open over the globe: step out of its way
 }) {
-  // MOCKUP: ?paper=1 inks the header dark on the day paper, as on a phone with weather
-  if (!night && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("paper")) {
-    ink = "#0D2A3F";
-    muted = "#3E5566";
-  }
   const [flagging, setFlagging] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
   const onTabRef = useRef(onTab);
@@ -201,8 +196,6 @@ export function CoreView({
     return () => ro.disconnect();
   }, []);
 
-  // MOCKUP SWITCH: ?head=a|b|c picks how a long name fits beside the crown sticker
-  const head = typeof window === "undefined" ? "a" : new URLSearchParams(window.location.search).get("head") ?? "a";
   const sticker =
     extras && crowns > 0 ? (
       <CrownCount
@@ -256,28 +249,18 @@ export function CoreView({
       <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
         {/* the picture alone on the left; name, then @username and globe count, on its right */}
         <div className="flex max-w-full items-center gap-3 text-left">
-          <div className="pointer-events-auto relative flex-none">
+          <div className="pointer-events-auto flex-none">
             <Avatar
               url={profile?.avatar_url ?? null}
               name={profile?.display_name ?? ""}
               onPick={mine ? onAvatar : undefined}
               onOpen={profile ? (r) => setBig(r) : undefined}
             />
-            {head === "c" && sticker && <div className="absolute -right-5 -top-6 z-[2] origin-center scale-[0.78]">{sticker}</div>}
           </div>
           <div className="flex min-w-0 flex-col">
             <div className="flex min-w-0 items-center">
-              {head === "b" ? (
-                <FitName text={profile?.display_name ?? ""} color={ink} />
-              ) : (
-                <div
-                  className="display min-w-0 text-[28px] leading-[1.08] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [display:-webkit-box] overflow-hidden"
-                  style={{ color: ink }}
-                >
-                  {profile?.display_name}
-                </div>
-              )}
-              {head !== "c" && sticker}
+              <FitName text={profile?.display_name ?? ""} color={ink} beside={!!sticker} />
+              {sticker}
             </div>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
               <span className="min-w-0 truncate">@{profile?.username}</span>
@@ -667,30 +650,50 @@ function bestStreak(days: string[]) {
   return best;
 }
 
-
-// The name on one line, the type shrinking (to 18px at the least) until it fits.
-function FitName({ text, color }: { text: string; color: string }) {
+// The name, big, over up to two lines beside the crown sticker. A name too
+// long for that shrinks (to 18px at the least) until it fits; past that the
+// second line ends in "...".
+const NAME_MAX = 28;
+const NAME_MIN = 18;
+const NAME_LEAD = 1.08;
+// beside: the crown sticker is there (it turns up later, once the crowns load)
+function FitName({ text, color, beside }: { text: string; color: string; beside: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState(28);
+  const [size, setSize] = useState(NAME_MAX);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
-      let s = 28;
+      // measure unclamped and unbroken: too tall (3+ lines), or one word too wide
+      el.style.webkitLineClamp = "unset";
+      el.style.overflowWrap = "normal";
+      let s = NAME_MAX;
+      const over = () => el.scrollHeight > s * NAME_LEAD * 2 + 2 || el.scrollWidth > el.clientWidth + 0.5;
       el.style.fontSize = `${s}px`;
-      while (s > 18 && el.scrollWidth > el.clientWidth + 0.5) {
+      while (s > NAME_MIN && over()) {
         s -= 1;
         el.style.fontSize = `${s}px`;
       }
+      el.style.webkitLineClamp = "2";
+      el.style.overflowWrap = "anywhere";
       setSize(s);
     };
     fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el.parentElement!);
-    return () => ro.disconnect();
-  }, [text]);
+    // again once the hand-drawn font has loaded (it's wider), and on resize
+    let live = true;
+    document.fonts?.ready.then(() => live && fit());
+    window.addEventListener("resize", fit);
+    return () => {
+      live = false;
+      window.removeEventListener("resize", fit);
+    };
+  }, [text, beside]);
   return (
-    <div ref={ref} className="display min-w-0 truncate leading-tight" style={{ color, fontSize: size }}>
+    <div
+      ref={ref}
+      className="display min-w-0 overflow-hidden [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere]"
+      style={{ color, fontSize: size, lineHeight: NAME_LEAD, WebkitLineClamp: 2 }}
+    >
       {text}
     </div>
   );
