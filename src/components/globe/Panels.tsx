@@ -804,7 +804,7 @@ const CoreButton = ({ name, onClick }: { name: string; onClick(): void }) => (
     aria-label={`Open ${name}'s core`}
     className="flex h-11 w-11 flex-none items-center justify-center rounded-full"
   >
-    <SignalCore className="h-[18px] w-[18px] drop-shadow-[0_1px_4px_rgba(60,90,110,0.45)]" />
+    <SignalCore className="h-[20px] w-[20px]" />
   </button>
 );
 

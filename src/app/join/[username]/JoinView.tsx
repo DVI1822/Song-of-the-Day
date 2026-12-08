@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Artwork } from "@/components/Artwork";
-import { CoreOrb } from "@/components/CoreOrb";
+import { SignalCore } from "@/components/globe/SignalCore";
 import { LegalLinks } from "@/components/Legal";
 import { buttonClass } from "@/components/Shell";
 import { APP_STORE_URL } from "@/lib/appStore";
@@ -50,7 +50,7 @@ export function JoinView({
         <div className="relative mt-4 flex h-[340px] w-full items-center justify-center" style={{ perspective: 900 }}>
           <div className="preserve-3d relative" style={{ transform: `rotateX(${-TILT}deg) rotateZ(-23.4deg)` }}>
             <div className="preserve-3d absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <CoreOrb size={96} />
+              <SignalCore className="block h-[96px] w-[96px]" />
             </div>
             <div className="preserve-3d" style={{ animation: "orbit 45s linear infinite" }}>
               {tiles.map((t, i) => (
