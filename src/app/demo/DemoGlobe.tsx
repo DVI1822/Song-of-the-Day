@@ -111,6 +111,7 @@ function history(user: string, seed: number, days: number, from = 1) {
 }
 
 const ME = profile(0, "You");
+if (typeof window !== "undefined") { const n = new URLSearchParams(window.location.search).get("name"); if (n) { ME.display_name = n; ME.username = "dvi22"; ME.avatar_url = demoFace(3); } }
 const FRIENDS: Friend[] = NAMES.map((name, i) => ({
   ...profile(i + 1, name),
   followed_at: now.toISOString(),

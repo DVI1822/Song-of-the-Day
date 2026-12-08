@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CrownCount } from "./CrownCount";
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { addDays, initials, streak, todayIn } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { BIO_MAX, type GlobeApi } from "./api";
@@ -81,6 +81,11 @@ export function CoreView({
   onTab?: (t: Tab) => void;
   under?: boolean; // their song's card is open over the globe: step out of its way
 }) {
+  // MOCKUP: ?paper=1 inks the header dark on the day paper, as on a phone with weather
+  if (!night && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("paper")) {
+    ink = "#0D2A3F";
+    muted = "#3E5566";
+  }
   const [flagging, setFlagging] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
   const onTabRef = useRef(onTab);
@@ -196,6 +201,25 @@ export function CoreView({
     return () => ro.disconnect();
   }, []);
 
+  // MOCKUP SWITCH: ?head=a|b|c picks how a long name fits beside the crown sticker
+  const head = typeof window === "undefined" ? "a" : new URLSearchParams(window.location.search).get("head") ?? "a";
+  const sticker =
+    extras && crowns > 0 ? (
+      <CrownCount
+        n={crowns}
+        onOpen={() => {
+          // yours: who crowned you; theirs: their songs that were crowned
+          if (mine && api.crownedBy) {
+            setTab("taste");
+            setCrownsOpen(true);
+          } else {
+            setTab("tracks");
+            setTracksJump((j) => j + 1);
+          }
+        }}
+      />
+    ) : null;
+
   return (
     <div ref={rootRef} className={`pointer-events-none fixed inset-0 z-[500] [&>*]:transition-opacity [&>*]:duration-300 ${under ? "[&>*]:!opacity-0" : ""}`} style={{ opacity: 0 }}>
       {big && profile && <Person key={profile.id} person={profile} from={big} api={api} onClose={() => setBig(null)} />}
@@ -232,32 +256,28 @@ export function CoreView({
       <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
         {/* the picture alone on the left; name, then @username and globe count, on its right */}
         <div className="flex max-w-full items-center gap-3 text-left">
-          <div className="pointer-events-auto flex-none">
+          <div className="pointer-events-auto relative flex-none">
             <Avatar
               url={profile?.avatar_url ?? null}
               name={profile?.display_name ?? ""}
               onPick={mine ? onAvatar : undefined}
               onOpen={profile ? (r) => setBig(r) : undefined}
             />
+            {head === "c" && sticker && <div className="absolute -right-5 -top-6 z-[2] origin-center scale-[0.78]">{sticker}</div>}
           </div>
           <div className="flex min-w-0 flex-col">
             <div className="flex min-w-0 items-center">
-              <div className="display min-w-0 truncate text-[28px] leading-tight" style={{ color: ink }}>
-                {profile?.display_name}
-              </div>
-              {extras && crowns > 0 && <CrownCount
-                  n={crowns}
-                  onOpen={() => {
-                    // yours: who crowned you; theirs: their songs that were crowned
-                    if (mine && api.crownedBy) {
-                      setTab("taste");
-                      setCrownsOpen(true);
-                    } else {
-                      setTab("tracks");
-                      setTracksJump((j) => j + 1);
-                    }
-                  }}
-                />}
+              {head === "b" ? (
+                <FitName text={profile?.display_name ?? ""} color={ink} />
+              ) : (
+                <div
+                  className="display min-w-0 text-[28px] leading-[1.08] [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [display:-webkit-box] overflow-hidden"
+                  style={{ color: ink }}
+                >
+                  {profile?.display_name}
+                </div>
+              )}
+              {head !== "c" && sticker}
             </div>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
               <span className="min-w-0 truncate">@{profile?.username}</span>
@@ -647,3 +667,31 @@ function bestStreak(days: string[]) {
   return best;
 }
 
+
+// The name on one line, the type shrinking (to 18px at the least) until it fits.
+function FitName({ text, color }: { text: string; color: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(28);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      let s = 28;
+      el.style.fontSize = `${s}px`;
+      while (s > 18 && el.scrollWidth > el.clientWidth + 0.5) {
+        s -= 1;
+        el.style.fontSize = `${s}px`;
+      }
+      setSize(s);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el.parentElement!);
+    return () => ro.disconnect();
+  }, [text]);
+  return (
+    <div ref={ref} className="display min-w-0 truncate leading-tight" style={{ color, fontSize: size }}>
+      {text}
+    </div>
+  );
+}
