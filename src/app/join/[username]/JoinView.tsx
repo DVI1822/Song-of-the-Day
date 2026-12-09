@@ -40,7 +40,7 @@ export function JoinView({
 
   return (
     <div
-      className="relative min-h-dvh overflow-hidden"
+      className="page-scroll relative min-h-dvh overflow-hidden"
       style={{ background: "linear-gradient(180deg, #BFE2F5 0%, #E4F3FB 55%, #FFFFFF 100%)" }}
     >
       <div className="aura fixed left-1/2 top-[34%] h-[640px] w-[640px] -translate-x-1/2 -translate-y-1/2" />

@@ -35,6 +35,20 @@ body {
   overscroll-behavior: none;
 }
 
+/* Inside the iPhone app the web view's own page scrolling is switched off
+   (capacitor.config.ts, scrollEnabled: false, so the Globe never bounces).
+   A page taller than the screen (Settings, profiles, the admin dashboard)
+   would then never move, so each plain page scrolls itself instead. Safari
+   keeps ordinary page scrolling. */
+html[data-app="ios"] .page-scroll {
+  position: fixed;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* A faint warm glow behind the plain pages. */
 .aura {
   pointer-events: none;
