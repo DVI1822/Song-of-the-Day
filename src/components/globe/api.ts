@@ -21,6 +21,7 @@ import {
   saveFindMe,
   previewSong,
   reportUser,
+  searchSongs,
   searchPeople,
   type ContactMatch,
   type FindMe,
@@ -29,6 +30,7 @@ import {
 } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
 import type { ResolvedSong } from "@/lib/songs";
+import { itunesSearch, type SongHit } from "@/lib/songSearch";
 import type { News } from "@/lib/data";
 import type { Core, CoreExtras, CrownedBy, Friend, MayKnow, Message, Note, Post, Profile, Reactions, SavedSong, Score, Taste } from "@/lib/types";
 
@@ -37,6 +39,8 @@ export const BIO_MAX = 50;
 // Everything the Globe asks the server for. The demo swaps in fakes.
 export type GlobeApi = {
   previewSong(url: string): Promise<{ song?: ResolvedSong; error?: string }>;
+  // find a song by typing its name (lib/songSearch.ts)
+  searchSongs?(q: string, signal?: AbortSignal): Promise<SongHit[]>;
   setAvatar?(userId: string, photo: Blob): Promise<{ url?: string; error?: string }>;
   // the short bio under someone's name on their globe, and setting your own
   bio?(userId: string): Promise<string | null>;
@@ -259,6 +263,15 @@ const supabaseChat: ChatApi = {
 
 export const serverApi: GlobeApi = {
   previewSong,
+  // the phone asks Apple itself; if that's refused, the server asks instead
+  async searchSongs(q, signal) {
+    try {
+      return await itunesSearch(q, signal);
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      return searchSongs(q);
+    }
+  },
   createPost,
   deleteTodayPost,
   setPostPhoto,

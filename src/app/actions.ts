@@ -8,6 +8,7 @@ import { supabaseUrl } from "@/lib/supabase/env";
 import { needsFullName } from "@/lib/types";
 import type { Core, Friend, MayKnow, Note, Post, Profile, Reactions, SavedSong } from "@/lib/types";
 import { cleanLinks, parseSongUrl, resolveSong, type ResolvedSong } from "@/lib/songs";
+import { itunesSearch, type SongHit } from "@/lib/songSearch";
 import { INVITE_COOKIE, cleanInvite } from "@/lib/invite";
 import { fingerprint, phoneKey } from "@/lib/contactKey";
 
@@ -162,6 +163,15 @@ export async function previewSong(url: string): Promise<{ song?: ResolvedSong; e
   const song = await resolveSong(url);
   if (!song) return { error: "Couldn't find that song. Check the link and try again." };
   return { song };
+}
+
+// Typing a song's name instead of pasting a link: Apple's free catalog
+// search. The phone asks Apple itself first (lib/songSearch.ts), so launch-day
+// traffic doesn't all come from one server address; this is the fallback.
+export async function searchSongs(q: string): Promise<SongHit[]> {
+  const { userId } = await getSession();
+  if (!userId) return [];
+  return itunesSearch(q);
 }
 
 export type NewPost = {

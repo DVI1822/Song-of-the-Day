@@ -5,6 +5,7 @@ import type { ResolvedSong } from "@/lib/songs";
 import type { Post } from "@/lib/types";
 import { shrinkPhoto, type GlobeApi } from "./api";
 import { Cover, CloseIcon, coverRadius } from "./ui";
+import type { SongHit } from "@/lib/songSearch";
 
 type Step = "paste" | "finding" | "ready" | "posting";
 
@@ -14,8 +15,17 @@ const LinkIcon = () => (
   </svg>
 );
 
-// The sheet for today's song: paste a link, the song fills itself in, add an
-// optional comment and photo, post.
+const SearchIcon = () => (
+  <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="flex-none opacity-70">
+    <circle cx="10.5" cy="10.5" r="6" />
+    <path d="M15 15l5 5" strokeLinecap="round" />
+  </svg>
+);
+
+const isLink = (t: string) => /^\s*https?:\/\//i.test(t);
+
+// The sheet for today's song: type its name (or paste a link), the song
+// fills itself in, add an optional comment and photo, post.
 export function Compose({
   api,
   userId,
@@ -34,8 +44,28 @@ export function Compose({
   const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canPaste, setCanPaste] = useState(() => typeof navigator !== "undefined" && !!navigator.clipboard?.readText);
+  const [found, setFound] = useState<{ q: string; hits: SongHit[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const asked = useRef("");
+
+  // typing a name searches as you go (a link goes straight to find)
+  const q = url.trim();
+  const searchable = step === "paste" && !!api.searchSongs && !isLink(q) && q.length >= 2;
+  const hits = searchable && found?.q === q ? found.hits : null;
+  const searching = searchable && !hits;
+  useEffect(() => {
+    if (!searchable) return;
+    const stop = new AbortController();
+    const t = setTimeout(() => {
+      api.searchSongs!(q, stop.signal)
+        .catch(() => [] as SongHit[])
+        .then((h) => !stop.signal.aborted && setFound({ q, hits: h }));
+    }, 280);
+    return () => {
+      stop.abort();
+      clearTimeout(t);
+    };
+  }, [q, searchable, api]);
 
   useEffect(() => () => void (photo && URL.revokeObjectURL(photo.preview)), [photo]);
 
@@ -131,7 +161,7 @@ export function Compose({
         </div>
 
         <label className="flex h-[50px] items-center gap-2.5 rounded-2xl border border-card-ink/12 bg-card-ink/[0.04] pl-4 pr-1.5">
-          <LinkIcon />
+          {linked || isLink(url) || !api.searchSongs ? <LinkIcon /> : <SearchIcon />}
           <input
             value={url}
             readOnly={linked}
@@ -140,15 +170,15 @@ export function Compose({
               find(e.target.value);
             }}
             onFocus={(e) => linked && e.currentTarget.select()}
-            placeholder="Paste a song link"
-            aria-label="Song link"
-            inputMode="url"
+            placeholder={api.searchSongs ? "Search a song, or paste a link" : "Paste a song link"}
+            aria-label="Song name or link"
+            enterKeyHint="search"
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
             className="h-full min-w-0 flex-1 truncate bg-transparent text-base outline-none placeholder:text-muted read-only:text-[13px] read-only:text-muted"
           />
-          {!linked && canPaste && (
+          {!linked && canPaste && !url.trim() && (
             <button type="button" onClick={paste} className="h-[38px] rounded-xl bg-accent px-4 text-[13px] font-semibold text-white">
               Paste
             </button>
@@ -169,6 +199,29 @@ export function Compose({
             </button>
           )}
         </label>
+
+        {(hits || searching) && (
+          <div className="-mt-1 flex max-h-[min(46vh,360px)] flex-col overflow-y-auto">
+            {hits?.map((h) => (
+              <button
+                type="button"
+                key={`${h.title}|${h.artist}`}
+                onClick={() => void find(h.url)}
+                className="flex items-center gap-3 rounded-xl px-1 py-1.5 text-left active:bg-card-ink/[0.06]"
+              >
+                <Cover src={h.artworkUrl} seed={h.title} size={44} />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="truncate text-[15px] font-semibold leading-tight">{h.title}</div>
+                  <div className="truncate text-[13px] text-muted">{h.artist}</div>
+                </div>
+              </button>
+            ))}
+            {hits && !hits.length && !searching && (
+              <p className="px-1 py-2 text-[13px] text-muted">No songs by that name. Try the artist too, or paste a link.</p>
+            )}
+            {!hits && searching && <p className="px-1 py-2 text-[13px] text-muted">Searching…</p>}
+          </div>
+        )}
 
         {step === "finding" && (
           <div className="flex items-center gap-3.5 py-0.5">
