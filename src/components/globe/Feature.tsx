@@ -7,7 +7,7 @@ import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
 import { CoverCrown, CrownButton } from "./Ranks";
-import { CoverJester, LolButton } from "./Jester";
+import { CautionTape, CoverJester, LolButton, tapeLook } from "./Jester";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
@@ -627,6 +627,11 @@ export function Feature({
                 }}
               >
                 <Cover src={post.artwork_url} seed={post.title} size={cover} style={{ borderRadius: radius }} />
+                {post.repeat && tapeLook() && (
+                  <div className="pointer-events-none absolute inset-0">
+                    <CautionTape size={cover} look={tapeLook()!} />
+                  </div>
+                )}
               </div>
               <div className={face} style={{ borderRadius: radius, transform: "rotateY(180deg)" }}>
                 <Cover

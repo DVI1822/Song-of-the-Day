@@ -17,11 +17,85 @@ const MINT = "#b9e4c9";
 const PAPER = "#fffdf6";
 
 export type JesterLook = "a" | "b" | "c";
+export type HatLook = JesterLook | "d" | "e"; // d, e: dunce caps (Derek's idea)
 
-export function jesterLook(): JesterLook {
+export function jesterLook(): HatLook {
   if (typeof window === "undefined") return "a";
   const v = new URLSearchParams(window.location.search).get("jester");
-  return v === "b" || v === "c" ? v : "a";
+  return v === "b" || v === "c" || v === "d" || v === "e" ? v : "a";
+}
+// the red caution tape X across a repeat's cover: a (red and white stripes),
+// b (REPEAT), c (NO CROWN), or none
+export function tapeLook(): JesterLook | null {
+  if (typeof window === "undefined") return null;
+  const v = new URLSearchParams(window.location.search).get("tape");
+  return v === "a" || v === "b" || v === "c" ? v : null;
+}
+
+// The dunce cap: a tall paper cone with a D, drawn in the same ink.
+function DunceCap({ width, look, stroke }: { width: number; look: "d" | "e"; stroke: number }) {
+  const CONE = "M8 26 21 -14 33 26Q20.5 23 8 26Z";
+  return (
+    <svg aria-hidden width={width} height={(width * 46) / 30} viewBox="5.5 -16.5 30 46" className="block overflow-visible drop-shadow-[2px_3px_0_rgba(13,42,63,0.3)]">
+      <defs>
+        <clipPath id="dunce-cone">
+          <path d={CONE} />
+        </clipPath>
+      </defs>
+      <g stroke={INK} strokeWidth={stroke} strokeLinejoin="round" strokeLinecap="round">
+        <path d={CONE} fill={PAPER} />
+        {look === "d" ? (
+          <>
+            <text x="20.6" y="16" textAnchor="middle" fontFamily="var(--font-fredoka), sans-serif" fontWeight={700} fontSize="11" fill={INK} stroke="none">
+              D
+            </text>
+            <path d="M7 25.5q13.5-3 27 0V29q-13.5-2.7-27 0Z" fill={CORAL} />
+          </>
+        ) : (
+          <>
+            <g clipPath="url(#dunce-cone)" fill={CORAL} stroke="none">
+              <path d="M0-6 40-14v4L0-2Zm0 12 40-8v4L0 10Zm0 12 40-8v4L0 22Z" />
+            </g>
+            <path d={CONE} fill="none" />
+            <circle cx="21" cy="5" r="5.2" fill={PAPER} />
+            <text x="21" y="8.6" textAnchor="middle" fontFamily="var(--font-fredoka), sans-serif" fontWeight={700} fontSize="9.5" fill={INK} stroke="none">
+              D
+            </text>
+            <circle cx="21" cy="-14" r="2.2" fill={GOLD} />
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
+
+// Red caution tape in an X over a repeat's cover, one strip over the other,
+// running off the edges. Drawn in a 100 box over the tile.
+export function CautionTape({ size, look }: { size: number; look: JesterLook }) {
+  const RED = "#e8322b";
+  const words = look === "b" ? "REPEAT · REPEAT · REPEAT" : look === "c" ? "NO CROWN · NO CROWN" : null;
+  const strip = (deg: number, k: string) => (
+    <g key={k} transform={`rotate(${deg} 50 50)`}>
+      <path d="M-12 41 -9 44.5-12 48-9 51.5-12 55 -9 58H109l3-3.5-3-3.5 3-3.5-3-3.5 3-3.5H-9Z" transform="translate(0 0)" fill={look === "a" ? "url(#tape-stripes)" : RED} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+      {words && (
+        <text x="50" y="52.9" textAnchor="middle" fontFamily="var(--font-fredoka), sans-serif" fontWeight={700} fontSize="8.4" letterSpacing=".6" fill={PAPER}>
+          {words}
+        </text>
+      )}
+    </g>
+  );
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 100 100" className="block overflow-visible" style={{ filter: `drop-shadow(1.5px 2px 0 rgba(13,42,63,0.35))` }}>
+      <defs>
+        <pattern id="tape-stripes" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="12" height="12" fill={RED} />
+          <rect width="5" height="12" fill={PAPER} />
+        </pattern>
+      </defs>
+      {strip(-40, "under")}
+      {strip(40, "over")}
+    </svg>
+  );
 }
 export function laughLook(): JesterLook {
   if (typeof window === "undefined") return "a";
@@ -31,7 +105,8 @@ export function laughLook(): JesterLook {
 
 // The hat, drawn in a 48 x 34 box (4:3-ish, like the crown): ink outline,
 // coral, mint and gold bells.
-export function JesterHat({ width, look = jesterLook(), stroke = 1.2 }: { width: number; look?: JesterLook; stroke?: number }) {
+export function JesterHat({ width, look = jesterLook(), stroke = 1.2 }: { width: number; look?: HatLook; stroke?: number }) {
+  if (look === "d" || look === "e") return <DunceCap width={width * 0.62} look={look} stroke={stroke} />;
   return (
     <svg
       aria-hidden
@@ -222,7 +297,7 @@ export function LolButton({ on, onTap }: { on: boolean; onTap(): void }) {
 export function CoverJester({ top }: { top: number }) {
   return (
     <div aria-hidden className="pointer-events-none absolute left-1/2 z-[4] -translate-x-1/2" style={{ width: 0, height: 0, top }}>
-      <span className="absolute -left-[42px] -top-[52px] block -rotate-[6deg]">
+      <span className={`absolute block -rotate-[6deg] ${jesterLook() === "d" || jesterLook() === "e" ? "-left-[20px] -top-[74px]" : "-left-[42px] -top-[52px]"}`}>
         <JesterHat width={84} stroke={1} />
       </span>
     </div>

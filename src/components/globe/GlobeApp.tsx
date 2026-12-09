@@ -34,7 +34,7 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, Leaderboard } from "./Ranks";
-import { JesterHat, TileLaughs } from "./Jester";
+import { CautionTape, JesterHat, TileLaughs, jesterLook, tapeLook } from "./Jester";
 import { CROWN_EVENT, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
@@ -3133,10 +3133,19 @@ const TileLayer = memo(function TileLayer({
               aria-hidden
               data-jester=""
               className="backface-hidden pointer-events-none absolute block"
-              style={{ left: W * 0.06, top: -W * 0.46, transform: "translateZ(5px) rotate(-7deg)" }}
+              style={
+                jesterLook() === "d" || jesterLook() === "e"
+                  ? { left: W * 0.2, top: -W * 0.72, transform: "translateZ(5px) rotate(-6deg)" }
+                  : { left: W * 0.06, top: -W * 0.46, transform: "translateZ(5px) rotate(-7deg)" }
+              }
             >
               <JesterHat width={W * 0.9} stroke={1.5} />
             </span>
+            {tapeLook() && (
+              <span aria-hidden className="backface-hidden pointer-events-none absolute inset-0 block" style={{ transform: "translateZ(3px)" }}>
+                <CautionTape size={W} look={tapeLook()!} />
+              </span>
+            )}
             <TileLaughs W={W} n={lols ?? 0} />
           </>
         )}

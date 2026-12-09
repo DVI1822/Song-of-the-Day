@@ -7,7 +7,7 @@ import type { GlobeApi } from "./api";
 import { CrownedByCard } from "./CoreTabs";
 import { PullTab, useSwipeAway } from "./pull";
 import { CloseIcon, Face, glass } from "./ui";
-import { JesterHat } from "./Jester";
+import { JesterHat, jesterLook } from "./Jester";
 
 // Your TopTrack: once you've posted, you crown the one song on your globe
 // that hit hardest today (never your own) with the crown button in the row
@@ -353,8 +353,8 @@ export function Leaderboard({
                     <span className="relative flex-none">
                       <Face p={r.p} size={32} />
                       {jesters.has(r.p.id) && (
-                        <span aria-hidden className="absolute -top-[17px] left-1/2 block -translate-x-1/2 -rotate-[8deg]">
-                          <JesterHat width={34} stroke={1.6} />
+                        <span aria-hidden className={`absolute left-1/2 block -translate-x-1/2 -rotate-[8deg] ${jesterLook() === "d" || jesterLook() === "e" ? "-top-[30px]" : "-top-[17px]"}`}>
+                          <JesterHat width={jesterLook() === "d" || jesterLook() === "e" ? 44 : 34} stroke={1.6} />
                         </span>
                       )}
                       {i === 0 && r.month > 0 && !jesters.has(r.p.id) && (
