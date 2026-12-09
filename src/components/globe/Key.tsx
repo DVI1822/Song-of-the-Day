@@ -113,7 +113,7 @@ const PAGES: Page[] = [
       { icon: <Round><CalendarIcon /></Round>, name: "Your archive", text: "At midnight your song moves into your core, sorted into a playlist for each month." },
       { icon: <Half><CoreIcon on /></Half>, name: "Saved", text: "Songs you saved from friends, kept in your core." },
       { icon: <Round><PersonIcon /></Round>, name: "Your picture", text: "Tap your picture in your core to add or change it." },
-      { icon: <Round><GearIcon /></Round>, name: "Settings", text: "The gear at the top of your core: your name, which notifications you get (friends posting, likes and notes, crowns, laughs, reminders), people you've blocked, sign out, or delete your account." },
+      { icon: <Round><GearIcon /></Round>, name: "My profile", text: "The My profile button at the top of My Globe: your name, your phone number (so friends find you from their contacts), which notifications you get (friends posting, likes and notes, crowns, laughs, reminders), people you've blocked, sign out, or delete your account." },
     ],
   },
 ];

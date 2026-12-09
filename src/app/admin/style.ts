@@ -7,7 +7,8 @@ export const ADMIN_CSS = `
   --good: #0f7a3d; --bad: #c43b3b;
   --heat: 42, 120, 214;
   position: relative; z-index: 1; min-height: 100vh; background: var(--bg); color: var(--ink);
-  font: 14px/1.45 var(--font-sans), system-ui, sans-serif; padding: 24px 16px 64px;
+  font: 14px/1.45 var(--font-sans), system-ui, sans-serif;
+  padding: calc(24px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   touch-action: auto; color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -112,7 +113,7 @@ export const ADMIN_CSS = `
 .adm .table-tools button, .adm .more { margin-left: auto; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .adm .more { display: block; margin: 12px auto 0; }
 
-.adm .back { display: inline-block; margin-bottom: 6px; color: var(--ink2); font-weight: 600; font-size: 13px; }
+.adm .back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 2px; color: var(--ink2); font-weight: 600; font-size: 13px; }
 .adm .report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .adm .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--grid); font-weight: 600; font-size: 12px; }
 .adm .bad { color: var(--bad); }

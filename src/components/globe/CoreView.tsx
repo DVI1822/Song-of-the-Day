@@ -11,7 +11,7 @@ import { CrownedByCard, PeoplePane, Shelf, TastePane, TracksPane, type ShelfItem
 import { Safety } from "./Safety";
 import { Person } from "./Person";
 import { PanelSwipe } from "./pull";
-import { BackIcon, GearIcon, glass, TabIcon } from "./ui";
+import { BackIcon, glass, TabIcon } from "./ui";
 
 export type CoreTab = "taste" | "tracks" | "friends";
 type Tab = CoreTab;
@@ -238,11 +238,12 @@ export function CoreView({
         {mine && (
           <Link
             href="/settings"
-            aria-label="Settings: sign out, delete account"
-            className="flex h-11 w-11 items-center justify-center rounded-full"
+            aria-label="My profile: name, phone, notifications, settings"
+            className="flex h-[38px] flex-none items-center gap-1.5 self-center rounded-[19px] px-3.5 text-[13px] font-semibold"
             style={glass(night)}
           >
-            <GearIcon />
+            <ProfileIcon />
+            My profile
           </Link>
         )}
       </div>
@@ -422,6 +423,13 @@ function CoreTabIcon({ name }: { name: Tab }) {
 }
 
 // Message someone from their core; the conversation opens in the globe chat.
+const ProfileIcon = () => (
+  <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" />
+  </svg>
+);
+
 function MessagePill({ name, onMessage }: { name: string; onMessage(): void }) {
   return (
     <button

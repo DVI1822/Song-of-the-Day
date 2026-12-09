@@ -57,7 +57,7 @@ export default async function WelcomePage() {
           <p className="mt-2 text-muted">Add your first and last name and pick a username so your friends can find you.</p>
         </div>
         <Card>
-          <ProfileForm submitLabel="Start sharing" />
+          <ProfileForm submitLabel="Start sharing" askPhone />
         </Card>
       </div>
     </Shell>

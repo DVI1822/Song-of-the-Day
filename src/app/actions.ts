@@ -32,6 +32,10 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
     return { error: "Names can be up to 30 characters each." };
   if (!/^[a-z0-9_]{3,20}$/.test(username))
     return { error: "Usernames are 3 to 20 letters, numbers or underscores." };
+  // optional, new accounts only: so friends find them from their contacts
+  const phone = String(form.get("phone") ?? "").trim();
+  const phoneK = phone ? phoneKey(phone) : null;
+  if (phone && !phoneK) return { error: "That phone number doesn't look right. Fix it, or leave it empty." };
 
   const row = {
     id: userId,
@@ -49,6 +53,12 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
     if (error.code === "23505") return { error: "That username is taken. Try another." };
     if (error.code === "42501") return { error: "Your email isn't on the invite list yet." };
     return { error: error.message };
+  }
+  if (!profile && phoneK) {
+    await supabase.from("contact_keys").upsert(
+      { user_id: userId, phone_hash: await fingerprint(phoneK), phone_hint: phoneK.slice(-2), updated_at: new Date().toISOString() },
+      { onConflict: "user_id" },
+    );
   }
   // Came in through someone's invite link: you're on each other's globes.
   if (!profile) {
