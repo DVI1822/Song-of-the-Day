@@ -256,11 +256,24 @@ async function fromItunes(song: ResolvedSong): Promise<ItunesTrack | null> {
 // Try the full credit, then the lead artist only, then the title alone (and
 // check the artist ourselves), since iTunes' search is picky about extra names
 // and punctuation.
+// "Never Say Die - 2014 Remaster" -> "Never Say Die": Spotify tacks edition
+// notes onto titles that Apple and Deezer list without them, and their
+// searches need every word to match.
+const EDITION = /remaster|version|edit\b|mix\b|live\b|mono\b|stereo|deluxe|anniversary|feat\.?|ft\.|with\b|single|acoustic|demo\b|\b(19|20)\d\d\b/i;
+export function cleanTitle(title: string) {
+  return title
+    .replace(/\s*[([]([^)\]]*)[)\]]/g, (m, inner: string) => (EDITION.test(inner) ? "" : m))
+    .replace(/\s+-\s+(.*)$/, (m, tail: string) => (EDITION.test(tail) ? "" : m))
+    .trim() || title;
+}
+
 async function findItunes(title: string, artist: string): Promise<ItunesTrack | null> {
   const lead = leadArtist(artist);
-  const terms = [`${title} ${artist}`, `${title} ${lead}`, title].map((t) => t.trim());
-  for (const [i, term] of [...new Set(terms)].filter(Boolean).entries()) {
-    const hit = bestMatch(await itunesSearch(term), title, artist, i === 0);
+  const clean = cleanTitle(title);
+  const terms = [`${title} ${artist}`, `${clean} ${artist}`, `${clean} ${lead}`, clean].map((t) => t.trim());
+  for (const term of [...new Set(terms)].filter(Boolean)) {
+    // a search that named the whole credit may take the title alone
+    const hit = bestMatch(await itunesSearch(term), title, artist, !!artist && term.endsWith(artist));
     if (hit) return hit;
   }
   return null;
@@ -269,7 +282,7 @@ async function findItunes(title: string, artist: string): Promise<ItunesTrack | 
 // Deezer's free catalog, for songs iTunes doesn't carry. Its sample links
 // expire after a while, so they're looked up when needed, never saved.
 async function findDeezer(title: string, artist: string): Promise<string | null> {
-  const q = `track:"${title.replace(/"/g, "")}" artist:"${leadArtist(artist).replace(/"/g, "")}"`;
+  const q = `track:"${cleanTitle(title).replace(/"/g, "")}" artist:"${leadArtist(artist).replace(/"/g, "")}"`;
   const res = await fetch(`https://api.deezer.com/search?limit=25&q=${encodeURIComponent(q)}`, {
     signal: AbortSignal.timeout(6000),
   });
@@ -460,7 +473,7 @@ export async function findSpotifyLink(title: string, artist: string): Promise<st
   return attempt(async () => {
     const token = await spotifyAppToken();
     if (!token || !title) return null;
-    const q = `track:${title.replace(/["()]/g, " ")} artist:${leadArtist(artist).replace(/["()]/g, " ")}`;
+    const q = `track:${cleanTitle(title).replace(/["()]/g, " ")} artist:${leadArtist(artist).replace(/["()]/g, " ")}`;
     const res = await fetch(`https://api.spotify.com/v1/search?type=track&limit=10&q=${encodeURIComponent(q)}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(5000),
