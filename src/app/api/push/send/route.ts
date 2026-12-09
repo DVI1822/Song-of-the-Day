@@ -37,8 +37,11 @@ export async function POST(req: Request) {
   if (!secret || !pub || !priv) return new Response("Push isn't set up", { status: 503 });
   if (req.headers.get("x-push-secret") !== secret) return new Response("Not allowed", { status: 401 });
 
-  const { subs } = (await req.json().catch(() => ({}))) as { subs?: Sub[] };
+  let { subs } = (await req.json().catch(() => ({}))) as { subs?: Sub[] };
   if (!Array.isArray(subs)) return new Response("Bad request", { status: 400 });
+
+  // Settings > Notifications: leave out anyone who turned this kind off
+  subs = await withoutMuted(subs, secret);
 
   webpush.setVapidDetails("https://mysong.day", pub, priv);
   const message = (s: Sub): ApnsMessage =>
@@ -79,4 +82,32 @@ export async function POST(req: Request) {
     apple: apple.length,
     apnsReady: apnsReady(),
   });
+}
+
+// Which switch in Settings > Notifications a push belongs to
+// (supabase/migrations/20261210000000_push_prefs.sql).
+function pushKind(s: Sub): string {
+  if (s.kind === "noon" || s.kind === "night") return "nudge";
+  if (s.kind === "crown" || s.kind === "crownpost") return "crownnudge";
+  if (s.kind === "post") return "post";
+  const tag = "tag" in s ? s.tag : "";
+  if (tag.startsWith("crowned-")) return "crowned";
+  if (tag.startsWith("lol-")) return "lol";
+  if (tag.startsWith("posted-")) return "post";
+  return "reaction";
+}
+
+async function withoutMuted(subs: Sub[], secret: string): Promise<Sub[]> {
+  const byKind = new Map<string, string[]>();
+  for (const s of subs) byKind.set(pushKind(s), [...(byKind.get(pushKind(s)) ?? []), s.endpoint]);
+  const db = createClient(supabaseUrl, supabaseKey);
+  const muted = new Set<string>();
+  await Promise.all(
+    [...byKind].map(async ([kind, endpoints]) => {
+      // before the SQL is run (or if it fails), everything still sends
+      const { data, error } = await db.rpc("push_muted", { key: secret, endpoints, kind });
+      if (!error) for (const e of (data as string[] | null) ?? []) muted.add(e);
+    }),
+  );
+  return muted.size ? subs.filter((s) => !muted.has(s.endpoint)) : subs;
 }

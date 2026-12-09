@@ -549,3 +549,19 @@ export async function unfollow(profileId: string) {
   revalidatePath("/", "layout");
 }
 
+
+// Settings > Notifications: the kinds of push someone turned off
+// (supabase/migrations/20261210000000_push_prefs.sql).
+const PUSH_KINDS = ["post", "reaction", "crowned", "lol", "nudge", "crownnudge"] as const;
+export type PushKind = (typeof PUSH_KINDS)[number];
+
+export async function savePushOff(off: PushKind[]): Promise<{ off?: PushKind[]; error?: string }> {
+  const { supabase, userId } = await getSession();
+  if (!userId) return { error: "Sign in first." };
+  const clean = PUSH_KINDS.filter((k) => off.includes(k));
+  const { error } = await supabase
+    .from("push_prefs")
+    .upsert({ user_id: userId, off: clean, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) return { error: "Couldn't save that. Try again." };
+  return { off: clean };
+}
