@@ -17,7 +17,7 @@ export async function Landing() {
   // an iPhone in Safari gets the App Store first (inside the app, it doesn't)
   const ios = onIos((await headers()).get("user-agent"));
   return (
-    <div data-motion className="landing relative min-h-dvh overflow-hidden" style={{ background: "#fffdf6", color: INK }}>
+    <div data-motion className="landing page-scroll relative min-h-dvh overflow-hidden" style={{ background: "#fffdf6", color: INK }}>
       <svg aria-hidden width="0" height="0" className="absolute">
         <filter id="pen">
           <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" />

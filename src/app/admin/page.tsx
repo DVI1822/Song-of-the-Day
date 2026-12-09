@@ -62,7 +62,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   // home screen app keeps its own sign-in): say so instead of a bare 404.
   if (!data?.claims?.sub) {
     return (
-      <div className="adm">
+      <div className="adm page-scroll">
         <style dangerouslySetInnerHTML={{ __html: ADMIN_CSS }} />
         <main>
           <div className="card" style={{ maxWidth: 420, margin: "15vh auto 0" }}>
@@ -85,7 +85,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const [s, reports] = await Promise.all([loadStats(range.days), loadReports()]);
 
   return (
-    <div className="adm">
+    <div className="adm page-scroll">
       <style dangerouslySetInnerHTML={{ __html: ADMIN_CSS }} />
       <header className="top">
         <div>

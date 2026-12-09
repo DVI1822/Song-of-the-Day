@@ -12,7 +12,7 @@ export function Shell({
   back?: { href: string; label: string };
 }) {
   return (
-    <div className="relative min-h-dvh overflow-hidden">
+    <div className="page-scroll relative min-h-dvh overflow-hidden">
       <div className="aura fixed left-1/2 top-[30%] h-[640px] w-[640px] -translate-x-1/2 -translate-y-1/2" />
       <div
         className={`relative mx-auto flex min-h-dvh flex-col px-5 pb-16 pt-6 ${narrow ? "max-w-md" : "max-w-2xl"}`}
