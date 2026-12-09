@@ -1065,6 +1065,7 @@ export function FriendsTab({
   onCore,
   onInviteStory,
   inline = false,
+  startAdd = false,
 }: {
   api: GlobeApi;
   me: Profile;
@@ -1080,8 +1081,9 @@ export function FriendsTab({
   onCore(p: Profile): void;
   onInviteStory?(): void; // make an invite Story
   inline?: boolean; // inside My Globe's tab, which scrolls itself
+  startAdd?: boolean; // open on Add (from the "Find my friends" card)
 }) {
-  const [sub, setSub] = useState<"friends" | "add">("friends");
+  const [sub, setSub] = useState<"friends" | "add">(startAdd ? "add" : "friends");
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
   const [known, setKnown] = useState<MayKnow[] | null>(api.mayKnow ? null : []);
