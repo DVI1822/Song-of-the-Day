@@ -77,10 +77,44 @@ export type GlobeApi = {
   chat: ChatApi;
   // your TopTrack pick today, and the month's leaderboard
   ranks?: RankApi;
+  // laughing at today's repeats (the dunce cap, Jester.tsx)
+  lols?: LolApi;
   // keep this browser's push subscription for the noon and 9 PM nudges
   savePush?(sub: { endpoint: string; p256dh: string; auth: string }): Promise<void>;
   // what's new since the Globe opened; the demo has nothing new
   news?(): Promise<News | null>;
+};
+
+// lols on today's repeats: how many each has, and whether you're one of them.
+// Straight to the database from the browser; its rules only take a lol on
+// someone else's repeat from today (20261209000000_repeat_dunce.sql).
+export type LolCount = { n: number; mine: boolean };
+export type LolApi = {
+  load(postIds: string[], meId: string): Promise<Record<string, LolCount>>;
+  set(postId: string, on: boolean): Promise<string | null>;
+};
+
+const supabaseLols: LolApi = {
+  async load(postIds, meId) {
+    if (!postIds.length) return {};
+    const { data } = await createClient().from("lols").select("post_id, user_id").in("post_id", postIds).limit(5000);
+    const out: Record<string, LolCount> = {};
+    for (const r of (data ?? []) as { post_id: string; user_id: string }[]) {
+      const c = (out[r.post_id] ??= { n: 0, mine: false });
+      c.n++;
+      if (r.user_id === meId) c.mine = true;
+    }
+    return out;
+  },
+  async set(postId, on) {
+    const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return "Sign in to laugh at repeats.";
+    const { error } = on
+      ? await supabase.from("lols").insert({ post_id: postId })
+      : await supabase.from("lols").delete().eq("post_id", postId).eq("user_id", data.user.id);
+    return error && error.code !== "23505" ? "Couldn't do that. Try again." : null;
+  },
 };
 
 // The globe chat and messages to one person. These go straight to the
@@ -281,6 +315,7 @@ export const serverApi: GlobeApi = {
   deleteNote,
   chat: supabaseChat,
   ranks: supabaseRanks,
+  lols: supabaseLols,
   async savePush(sub) {
     const { error } = await createClient().rpc("save_push", { sub_endpoint: sub.endpoint, sub_p256dh: sub.p256dh, sub_auth: sub.auth });
     if (error) throw new Error(error.message);

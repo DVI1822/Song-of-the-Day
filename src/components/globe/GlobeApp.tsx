@@ -34,7 +34,8 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, Leaderboard } from "./Ranks";
-import { CautionTape, JesterHat, TileLaughs, jesterLook, tapeLook } from "./Jester";
+import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
+import type { LolCount } from "./api";
 import { CROWN_EVENT, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
@@ -91,8 +92,8 @@ const WAIT_SIZE = 1 / 3;
 const LAUNCH_WAIT = 1200;
 type PanelName = "friends";
 // gold: the leaderboard's #1 this month (TileLayer draws the glow and crown)
-// jester: a repeat song today (Jester.tsx), with its lols
-type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; jester?: boolean; lols?: number };
+// dunce: a repeat song today (Dunce.tsx), with its lols; burst pops the newest
+type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; dunce?: boolean; lols?: number; burst?: number };
 type TileEls = {
   box: HTMLDivElement | null;
   face: HTMLButtonElement | null; // the cover's facets, hidden round the far side
@@ -401,6 +402,35 @@ function Globe({
   const [rankTick, setRankTick] = useState(0);
   const [crownOn, setCrownOn] = useState(false); // the crown reminder's square is opened
   const [crownGone, setCrownGone] = useState(false); // swiped away, until the app is next opened
+  // lols on today's repeats (Dunce.tsx), fetched when the repeats change and
+  // every minute; lolBurst goes up on a song when you lol it, so a face pops in
+  const [lolMap, setLolMap] = useState<Record<string, LolCount>>({});
+  const [lolBurst, setLolBurst] = useState<Record<string, number>>({});
+  const repeatIds = [myPost, ...friends.map((f) => f.post)]
+    .filter((p): p is Post => !!p?.repeat)
+    .map((p) => p.id)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (!api.lols || !repeatIds) return;
+    let on = true;
+    const get = () => api.lols!.load(repeatIds.split(","), me.id).then((m) => on && setLolMap(m)).catch(() => {});
+    get();
+    const t = setInterval(get, 60_000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [api, repeatIds, me.id]);
+  const lolSet = async (postId: string, on: boolean) => {
+    const was = lolMap[postId] ?? { n: 0, mine: false };
+    if (was.mine === on) return null;
+    setLolMap((m) => ({ ...m, [postId]: { n: Math.max(0, was.n + (on ? 1 : -1)), mine: on } }));
+    if (on) setLolBurst((b) => ({ ...b, [postId]: (b[postId] ?? 0) + 1 }));
+    const e = await api.lols!.set(postId, on);
+    if (e) setLolMap((m) => ({ ...m, [postId]: was }));
+    return e;
+  };
   // whoever is #1 on the leaderboard this month (more than one on a tie):
   // their song gets the gold glow and the crown on the Globe
   const [leaderIds, setLeaderIds] = useState<string[]>([]);
@@ -1654,30 +1684,31 @@ function Globe({
         }
         if (k === ME) {
           const wait = !landed || !myPost;
-          const gold = !wait && leaderIds.includes(me.id);
+          const gold = !wait && !myPost?.repeat && leaderIds.includes(me.id);
           return {
             k,
             wait,
             gold,
-            jester: !wait && !!myPost?.repeat,
-            lols: myPost?.lols ?? 0,
+            dunce: !wait && !!myPost?.repeat,
+            lols: myPost ? (lolMap[myPost.id]?.n ?? 0) : 0,
             art: myPost ? coverBackground(myPost.artwork_url, myPost.title) : "",
-            label: wait ? "Your spot. Add today's song" : `Your song, ${myPost!.title}. Open${gold ? ". Number one on the leaderboard" : ""}`,
+            label: wait ? "Your spot. Add today's song" : `Your song, ${myPost!.title}${myPost!.repeat ? ", a repeat" : ""}. Open${gold ? ". Number one on the leaderboard" : ""}`,
           };
         }
         const f = friends[k];
-        const gold = !!f.post && leaderIds.includes(f.id);
+        const gold = !!f.post && !f.post.repeat && leaderIds.includes(f.id);
         return {
           k,
           wait: !f.post,
           gold,
-          jester: !!f.post?.repeat,
-          lols: f.post?.lols ?? 0,
+          dunce: !!f.post?.repeat,
+          lols: f.post ? (lolMap[f.post.id]?.n ?? 0) : 0,
+          burst: f.post ? (lolBurst[f.post.id] ?? 0) : 0,
           art: f.post ? coverBackground(f.post.artwork_url, f.post.title) : "",
-          label: f.post ? `${f.display_name}, ${f.post.title}. Open${gold ? ". Number one on the leaderboard" : ""}` : `${f.display_name} hasn't posted yet`,
+          label: f.post ? `${f.display_name}, ${f.post.title}${f.post.repeat ? ", a repeat" : ""}. Open${gold ? ". Number one on the leaderboard" : ""}` : `${f.display_name} hasn't posted yet`,
         };
       }),
-    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, me.id],
+    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, me.id, lolMap, lolBurst],
   );
 
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
@@ -1687,7 +1718,7 @@ function Globe({
   // The crown reminder (CrownCall.tsx): today's songs on your globe you could
   // crown, the pill under the clock while you haven't, and the picker it and
   // the 7 PM push open.
-  const crownable = friends.some((f) => f.post && !f.hidden && f.id !== me.id);
+  const crownable = friends.some((f) => f.post && !f.post.repeat && !f.hidden && f.id !== me.id);
   const hourNow = useLocalHour(me.timezone);
   const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
   const crownDue = posted && !myPick && !!api.ranks && crownable;
@@ -2268,6 +2299,11 @@ function Globe({
               ? { on: myPick === featPost.id, set: (on: boolean) => choose(on ? featPost.id : null) }
               : undefined
           }
+          lol={
+            feat !== ME && featPost.repeat && api.lols
+              ? { on: !!lolMap[featPost.id]?.mine, n: lolMap[featPost.id]?.n ?? 0, set: (on: boolean) => lolSet(featPost.id, on) }
+              : undefined
+          }
           story={storyOf}
           rootRef={(el) => void (R.current.feat = el)}
           backdropRef={(el) => void (R.current.featBack = el)}
@@ -2301,6 +2337,11 @@ function Globe({
             crown={
               coreWho && coreAdded && myPost && landed && api.ranks
                 ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
+                : undefined
+            }
+            lol={
+              coreWho && loose.post.repeat && api.lols
+                ? { on: !!lolMap[loose.post.id]?.mine, n: lolMap[loose.post.id]?.n ?? 0, set: (on: boolean) => lolSet(loose.post.id, on) }
                 : undefined
             }
             story={storyOf}
@@ -3022,7 +3063,7 @@ const TileLayer = memo(function TileLayer({
     if (col === 2) add(-1, 0);
     return out.join(", ") || undefined;
   };
-  return tiles.map(({ k, wait, art, label, gold, jester, lols }) => {
+  return tiles.map(({ k, wait, art, label, gold, dunce, lols, burst }) => {
     if (!els.current.has(k)) els.current.set(k, { box: null, face: null, facets: [], shades: [] });
     const te = els.current.get(k)!;
     const facets = [];
@@ -3126,27 +3167,21 @@ const TileLayer = memo(function TileLayer({
             </svg>
           </>
         )}
-        {jester && !wait && (
+        {dunce && !wait && (
           <>
-            {/* a repeat: the jester hat on its top edge, and the laughs round it */}
+            {/* a repeat: the dunce cap on its top edge, the REPEAT tape crossed over it, and the laughs */}
             <span
               aria-hidden
-              data-jester=""
+              data-dunce=""
               className="backface-hidden pointer-events-none absolute block"
-              style={
-                jesterLook() === "d" || jesterLook() === "e"
-                  ? { left: W * 0.2, top: -W * 0.72, transform: "translateZ(5px) rotate(-6deg)" }
-                  : { left: W * 0.06, top: -W * 0.46, transform: "translateZ(5px) rotate(-7deg)" }
-              }
+              style={{ left: W * 0.2, top: -W * 0.72, transform: "translateZ(5px) rotate(-6deg)" }}
             >
-              <JesterHat width={W * 0.9} stroke={1.5} />
+              <DunceCap width={W * 0.56} stroke={1.5} />
             </span>
-            {tapeLook() && (
-              <span aria-hidden className="backface-hidden pointer-events-none absolute inset-0 block" style={{ transform: "translateZ(3px)" }}>
-                <CautionTape size={W} look={tapeLook()!} />
-              </span>
-            )}
-            <TileLaughs W={W} n={lols ?? 0} />
+            <span aria-hidden className="backface-hidden pointer-events-none absolute inset-0 block" style={{ transform: "translateZ(3px)" }}>
+              <CautionTape size={W} />
+            </span>
+            <TileLaughs W={W} n={lols ?? 0} burst={burst} />
           </>
         )}
         {focus === k && (

@@ -213,6 +213,9 @@ const STEPS: Step[] = [
           Each crown is a point on the <b>Leaderboard</b>, the tab on the right. Forget, and a little crown reminds you
           at 7 PM.
         </p>
+        <p>
+          Post a song you&apos;ve posted before and you wear the <b>dunce cap</b> for the day: no crowns, just lols.
+        </p>
       </>
     ),
   },
