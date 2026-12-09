@@ -70,6 +70,9 @@ export type SavedSong = Post & { by: Profile; saved_at: string };
 // One crown on one of your own songs, and who gave it.
 export type CrownedBy = { post_id: string; day: string; by: Profile };
 
+// Someone who crowned one of your songs, live (only the poster sees this).
+export type CrownOn = { by: Profile; at: string };
+
 // Something someone did on your song today: felt it, or left a note.
 export type Activity = { kind: "feel" | "note"; id: string; at: string; user: Profile; body?: string };
 

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { DunceCap, LolIcon } from "./Dunce";
 import { ChatIcon } from "./Chat";
-import { CrownIcon } from "./Ranks";
+import { CrownIcon, GoldCrown } from "./Ranks";
 import { OpenIcon } from "./Preview";
 import { CoreIcon, LevelsIcon, NoteIcon } from "./Reactions";
 import { MoreIcon } from "./Safety";
@@ -88,6 +88,7 @@ const PAGES: Page[] = [
         text: "The globe with a plus at the top right of someone's globe, across from Recenter. Puts their songs on your globe; it turns into a tick once they're on it. When they add you back, you're mutual friends.",
       },
       { icon: <span className="flex h-10 w-10 items-center justify-center text-card-ink"><CrownIcon on size={34} stroke={1.4} /></span>, name: "Your TopTrack", text: "Once you've posted, tap the crown, the fourth button under a friend's song, to crown it your TopTrack today. The crown lands on their cover with confetti. One crown a day, never your own, and you can move it until midnight. Each crown is a point for them. Only they can see who crowned their songs, on My Globe." },
+      { icon: <span className="flex h-10 w-10 items-center justify-center"><GoldCrown width={30} /></span>, name: "Crowns on your song", text: "On your own song, the crown in its button row shows how many friends have crowned it so far today, live, with the count beside it. The same count sits on your song at the top of TopTracks and on the tile under your globe. Tap it to see who crowned you and when. Only you see it; the points land on the Leaderboard and your globe the next morning." },
       { icon: <span className="flex h-10 w-10 items-center justify-center"><DunceCap width={22} stroke={1.4} /></span>, name: "Dunce cap", text: "Post a song you've already posted on an earlier day and your tile wears a paper dunce cap for the day, with red REPEAT tape crossed over it. The cap's on your picture on the Leaderboard too. A repeat can't be crowned. Friends get an lol button instead, and every lol puts a laughing face on your tile. Your redo takes it off if you swap the song." },
       { icon: <span className="flex h-10 w-10 items-center justify-center text-card-ink"><LolIcon on size={34} stroke={1.4} /></span>, name: "lol", text: "Where the crown would be, under a friend's repeat. Tap it to laugh at them; tap again to take it back. Your laughing face pops onto their tile. It doesn't show who laughed." },
       { icon: <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-card-ink bg-[#ffc94a] text-card-ink"><CrownIcon on size={26} stroke={1.6} /></span>, name: "Crown reminder", text: "From 7 PM, if you've posted but haven't crowned a song yet, a gold crown in a white square pops up low on the left with a \"!\" bouncing over it, and jingles with confetti now and then. Tap it, or the 7 PM notification, and it grows into a bigger square asking who had the best track. Swipe it away to put it away. It goes away for good once you've crowned. The Leaderboard says up top whether you still have a crown to give." },

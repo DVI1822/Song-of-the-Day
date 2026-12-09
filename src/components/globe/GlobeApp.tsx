@@ -20,6 +20,7 @@ import { LocateCard } from "./Locate";
 import { SceneWheel, SCENE_EVENT } from "./SceneWheel";
 import { CoreView } from "./CoreView";
 import { AddToGlobe, TODAY_TILE, TodayTile } from "./CoreToday";
+import { useLiveCrowns } from "./LiveCrowns";
 import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { HalloweenScene } from "./HalloweenScene";
@@ -913,6 +914,8 @@ function Globe({
         : null
       : (friends.find((f) => f.id === coreWho.id)?.post ??
         (friendCore?.id === coreWho.id ? (friendCore.posts.find((p) => p.day === todayIn(friendCore.profile.timezone ?? "UTC")) ?? null) : undefined));
+  // on your own globe, the crowns on today's song so far (LiveCrowns.tsx)
+  const ownTileCrowns = useLiveCrowns(api, coreOpen && !coreWho && coreToday && !coreToday.repeat ? coreToday.id : null);
   const [loose, setLoose] = useState<{ post: Post; from: DOMRect } | null>(null);
   const todayTile = useRef<HTMLDivElement>(null); // that tile's cover
   const looseRoot = useRef<HTMLDivElement | null>(null);
@@ -1981,6 +1984,7 @@ function Globe({
             onOpen={openToday}
             coverRef={todayTile}
             rootRef={(el) => void (R.current.coreUi[2] = el)}
+            {...(coreWho ? {} : { crowns: ownTileCrowns })}
           />
         )}
         </div>

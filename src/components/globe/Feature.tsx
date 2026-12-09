@@ -11,6 +11,7 @@ import { CautionTape, CoverDunce, LolButton } from "./Dunce";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
+import { CrownsSheet, OwnCrownButton, useLiveCrowns } from "./LiveCrowns";
 import { MoreIcon, Safety } from "./Safety";
 import { Cover, CloseIcon } from "./ui";
 import { RedoButton, Singularity } from "./Redo";
@@ -149,6 +150,9 @@ export function Feature({
   const [flagging, setFlagging] = useState(false);
   const mine = who === "You";
   const [r, setR] = useReactions(api, post.id);
+  // your own song: who's crowned it so far, live (LiveCrowns.tsx)
+  const liveCrowns = useLiveCrowns(api, mine && !post.repeat ? post.id : null);
+  const [crownsOpen, setCrownsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [likesOpen, setLikesOpen] = useState(false);
   // the sky the Story starts on: the one outside when you tap share
@@ -728,7 +732,9 @@ export function Feature({
               crown={
                 post.repeat
                   ? lol && <LolButton on={lol.on} n={lol.n} onTap={lolTap} />
-                  : crown && <CrownButton on={crown.on} onTap={crownTap} />
+                  : mine && api.postCrowns
+                    ? <OwnCrownButton list={liveCrowns} onOpen={() => setCrownsOpen(true)} />
+                    : crown && <CrownButton on={crown.on} onTap={crownTap} />
               }
             />
             {crownError && (
@@ -754,6 +760,7 @@ export function Feature({
           onClose={() => setNotesOpen(false)}
         />
       )}
+      {crownsOpen && <CrownsSheet list={liveCrowns} title={post.title} onClose={() => setCrownsOpen(false)} />}
       {likesOpen && <LikesSheet r={r} meId={me.id} title={post.title} onClose={() => setLikesOpen(false)} />}
       {sharing && (
         <ShareSheet post={post} today={post.day === todayIn(me.timezone)} me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }} of={story} onClose={() => setSharing(false)} />

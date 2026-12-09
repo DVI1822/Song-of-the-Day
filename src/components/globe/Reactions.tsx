@@ -183,7 +183,7 @@ export function ReactionButtons({
   const btn = "relative flex h-14 w-14 items-center justify-center rounded-full text-card-ink";
   const badge = `pointer-events-none absolute left-[52px] top-1/2 -translate-y-1/2 ${count}`;
   return (
-    <div data-motion className={`grid ${mine ? "grid-cols-2" : crown ? "grid-cols-4" : "grid-cols-3"} justify-items-center`}>
+    <div data-motion className={`grid ${COLS[(mine ? 2 : 3) + (crown ? 1 : 0)]} justify-items-center`}>
       {!mine && (
         <button
           ref={saveRef}
@@ -245,6 +245,8 @@ export function ReactionButtons({
     </div>
   );
 }
+
+const COLS: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
 
 // Who liked the song, its notes, and a place to leave one.
 export function NotesSheet({
