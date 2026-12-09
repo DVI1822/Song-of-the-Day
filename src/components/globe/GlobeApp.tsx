@@ -2083,7 +2083,7 @@ function Globe({
       {welcomeSeen && !sheet && !tour && !fillDue && <InstallCard />}
       {welcomeSeen && !sheet && !tour && !fillDue && <LocateCard />}
       {welcomeSeen && !sheet && !tour && !fillDue && <NotifyCard api={api} />}
-      {welcomeSeen && !sheet && !tour && !fillDue && <NewsCard />}
+      {welcomeSeen && !sheet && !tour && !fillDue && <NewsCard userId={me.id} />}
 
       {/* the drawn look's wobbly ink edge (globals.css, [data-ink]) */}
       <svg aria-hidden width="0" height="0" className="absolute">
