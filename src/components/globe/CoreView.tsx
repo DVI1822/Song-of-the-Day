@@ -11,7 +11,7 @@ import { CrownedByCard, PeoplePane, Shelf, TastePane, TracksPane, type ShelfItem
 import { Safety } from "./Safety";
 import { Person } from "./Person";
 import { PanelSwipe } from "./pull";
-import { BackIcon, GearIcon, glass, TabIcon } from "./ui";
+import { BackIcon, glass, TabIcon } from "./ui";
 
 export type CoreTab = "taste" | "tracks" | "friends";
 type Tab = CoreTab;
@@ -235,16 +235,6 @@ export function CoreView({
           {mine ? "My Globe" : `${first}'s globe`}
         </div>
         {onMessage && <MessagePill name={first} onMessage={onMessage} />}
-        {mine && (
-          <Link
-            href="/settings"
-            aria-label="Settings: sign out, delete account"
-            className="flex h-11 w-11 items-center justify-center rounded-full"
-            style={glass(night)}
-          >
-            <GearIcon />
-          </Link>
-        )}
       </div>
 
       {/* who it is */}
@@ -381,6 +371,19 @@ export function CoreView({
         </PanelSwipe>
       )}
 
+      {/* your profile and settings: a tab on the right, straight across from TopTracks */}
+      {mine && (
+        <Link
+          href="/settings"
+          aria-label="My profile: name, phone, notifications, settings"
+          className="pointer-events-auto absolute right-0 z-[4] box-border flex h-[104px] w-[38px] flex-col items-center justify-center gap-2 rounded-l-[18px] !border-r-0"
+          style={{ ...glass(night), top: tabTop }}
+        >
+          <ProfileIcon />
+          <span className="whitespace-nowrap text-[11px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">My profile</span>
+        </Link>
+      )}
+
       {/* back to the daily Globe: a red tab on the right, straight across from where My Globe was */}
       <button
         type="button"
@@ -422,6 +425,13 @@ function CoreTabIcon({ name }: { name: Tab }) {
 }
 
 // Message someone from their core; the conversation opens in the globe chat.
+const ProfileIcon = () => (
+  <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" />
+  </svg>
+);
+
 function MessagePill({ name, onMessage }: { name: string; onMessage(): void }) {
   return (
     <button

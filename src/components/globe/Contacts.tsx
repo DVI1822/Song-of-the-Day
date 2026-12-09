@@ -271,18 +271,18 @@ export function InviteContacts({ c, username, firstName }: { c: ContactsState; u
   );
 }
 
-// "Let friends find you too", once your contacts are connected and you
-// haven't given a number.
-export function FindMeNudge({ api, c }: { api: GlobeApi; c: ContactsState }) {
+// "Let friends find you too", on the Add tab for anyone who hasn't given a
+// number yet (connected contacts or not: it's how others find you).
+export function FindMeNudge({ api }: { api: GlobeApi; c?: ContactsState }) {
   const [me, setMe] = useState<FindMe | null>(null);
   useEffect(() => {
-    if (!c.connected || !api.findMe) return;
+    if (!api.findMe) return;
     let live = true;
     api.findMe().then((m) => live && setMe(m)).catch(() => {});
     return () => {
       live = false;
     };
-  }, [c.connected, api]);
+  }, [api]);
   if (!me || me.phoneHint || !me.findable || !api.saveFindMe) return null;
   return <PhoneNudge onSave={(phone) => api.saveFindMe!({ phone })} onSaved={setMe} />;
 }

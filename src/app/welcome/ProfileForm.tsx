@@ -7,8 +7,10 @@ import { buttonClass, inputClass } from "@/components/Shell";
 export function ProfileForm({
   submitLabel,
   initial,
+  askPhone = false,
 }: {
   submitLabel: string;
+  askPhone?: boolean; // new accounts: an optional number so friends find them from contacts
   initial?: { username: string; display_name: string; first_name?: string | null; last_name?: string | null };
 }) {
   const [state, action, pending] = useActionState(saveProfile, undefined);
@@ -71,6 +73,25 @@ export function ProfileForm({
           />
         </div>
       </label>
+      {askPhone && (
+        <label className="flex flex-col gap-2">
+          <span className="text-sm font-semibold">
+            Phone number <span className="font-normal text-card-muted">(optional)</span>
+          </span>
+          <input
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="(555) 555-0134"
+            className={inputClass}
+          />
+          <span className="text-xs text-card-muted">
+            So friends who have your number in their contacts can find you. Only a scrambled fingerprint is kept,
+            never the number.
+          </span>
+        </label>
+      )}
       <input type="hidden" name="timezone" value={timezone} />
       {state?.error && <p className="text-sm text-accent-deep">{state.error}</p>}
       <button className={buttonClass} disabled={pending}>
