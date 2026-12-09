@@ -86,11 +86,11 @@ function MiniGlobe() {
   );
 }
 
-// The link you paste, in the add-song box.
+// What you type (a name, or a link you paste) in the add-song box.
 const PasteBox = () => (
   <div className="flex flex-col items-start gap-2">
     <span className="flex h-9 w-[168px] items-center rounded-full bg-white px-3 text-[11px] text-muted" style={{ boxShadow: `inset 0 0 0 1.5px rgba(13,42,63,0.18)` }}>
-      open.spotify.com/track/…<span className="ml-0.5 h-4 w-px bg-card-ink" />
+      molecule sea tur<span className="ml-0.5 h-4 w-px bg-card-ink" />
     </span>
     <span className="flex items-center gap-2">
       <Cover size={34} i={0} />
@@ -154,8 +154,8 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          Copy a song&apos;s link in Spotify, Apple Music or any music app, tap the red <b>+</b> and paste. The song,
-          artist and cover fill in by themselves.
+          Tap the red <b>+</b> and type the song&apos;s name, or paste its link from Spotify, Apple Music or any
+          music app. The song, artist and cover fill in by themselves.
         </p>
         <p>
           Add a comment or photo if you like; they go on the back of the cover. Changed your mind? You get{" "}

@@ -8,6 +8,7 @@ import { supabaseUrl } from "@/lib/supabase/env";
 import { needsFullName } from "@/lib/types";
 import type { Core, Friend, MayKnow, Note, Post, Profile, Reactions, SavedSong } from "@/lib/types";
 import { cleanLinks, parseSongUrl, resolveSong, type ResolvedSong } from "@/lib/songs";
+import { itunesSearch, type SongHit } from "@/lib/songSearch";
 import { INVITE_COOKIE, cleanInvite } from "@/lib/invite";
 import { fingerprint, phoneKey } from "@/lib/contactKey";
 
@@ -162,6 +163,15 @@ export async function previewSong(url: string): Promise<{ song?: ResolvedSong; e
   const song = await resolveSong(url);
   if (!song) return { error: "Couldn't find that song. Check the link and try again." };
   return { song };
+}
+
+// Typing a song's name instead of pasting a link: Apple's free catalog
+// search. The phone asks Apple itself first (lib/songSearch.ts), so launch-day
+// traffic doesn't all come from one server address; this is the fallback.
+export async function searchSongs(q: string): Promise<SongHit[]> {
+  const { userId } = await getSession();
+  if (!userId) return [];
+  return itunesSearch(q);
 }
 
 export type NewPost = {
@@ -539,3 +549,19 @@ export async function unfollow(profileId: string) {
   revalidatePath("/", "layout");
 }
 
+
+// Settings > Notifications: the kinds of push someone turned off
+// (supabase/migrations/20261210000000_push_prefs.sql).
+const PUSH_KINDS = ["post", "reaction", "crowned", "lol", "nudge", "crownnudge"] as const;
+export type PushKind = (typeof PUSH_KINDS)[number];
+
+export async function savePushOff(off: PushKind[]): Promise<{ off?: PushKind[]; error?: string }> {
+  const { supabase, userId } = await getSession();
+  if (!userId) return { error: "Sign in first." };
+  const clean = PUSH_KINDS.filter((k) => off.includes(k));
+  const { error } = await supabase
+    .from("push_prefs")
+    .upsert({ user_id: userId, off: clean, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) return { error: "Couldn't save that. Try again." };
+  return { off: clean };
+}

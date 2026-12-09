@@ -52,6 +52,7 @@ export function CoreView({
   friendsPane,
   newPeople = 0,
   onTab,
+  startTab,
   under = false,
 }: {
   profile: Profile | null;
@@ -79,10 +80,11 @@ export function CoreView({
   friendsPane?: ReactNode; // your own core: everyone on your globe, who added you, finding friends
   newPeople?: number; // your own core: who added you or liked your song, counted on Friends
   onTab?: (t: Tab) => void;
+  startTab?: Tab; // open on this tab (the "Find my friends" card opens Friends)
   under?: boolean; // their song's card is open over the globe: step out of its way
 }) {
   const [flagging, setFlagging] = useState(false);
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTab] = useState<Tab | null>(startTab ?? null);
   const onTabRef = useRef(onTab);
   useEffect(() => void (onTabRef.current = onTab));
   // braces: an effect may only return a clean-up function
@@ -110,7 +112,7 @@ export function CoreView({
     setRank(null);
     setCrownsOpen(false);
     setCrownedBy(null);
-    setTab(null);
+    setTab(startTab ?? null);
     setFlagging(false);
   }
   useEffect(() => {

@@ -11,6 +11,7 @@ import { Shuffle } from "./Shuffle";
 import { Scene, seasonAt, type Look, type Season } from "./scene";
 import { Compose } from "./Compose";
 import { Chat } from "./Chat";
+import { FillGlobeCard, useFillGlobeDue } from "./FillGlobe";
 import { HelpButton, enablePush, firstWelcomeClose, markWelcomeSeen, useWelcomeSeen } from "./Welcome";
 import { Key, KeyButton, type KeyTab } from "./Key";
 import { AppTour, InstallCard } from "./Install";
@@ -459,6 +460,10 @@ function Globe({
     setKeyOn(null);
   };
   const [tour, setTour] = useState(false); // the Get the app slideshow, from the ? card
+  // fewer than three people on your globe: ask once to add friends (FillGlobe.tsx)
+  const fillDue = useFillGlobeDue(me.id, friends.length);
+  // My Globe opened from that card: straight to Friends > Add
+  const [friendsFirst, setFriendsFirst] = useState(false);
   // a browser that already allowed nudges keeps its subscription fresh
   useEffect(() => void enablePush(api, false), [api]);
   const [dmWith, setDmWith] = useState<{ p: Profile; n: number } | null>(null);
@@ -761,6 +766,7 @@ function Globe({
       setCoreOpen(false);
       setCoreFor(null);
       setTheirPeople(null);
+      setFriendsFirst(false);
     });
   }, []);
 
@@ -2063,10 +2069,21 @@ function Globe({
         />
       )}
       {tour && <AppTour onClose={() => setTour(false)} />}
-      {welcomeSeen && !sheet && !tour && <InstallCard />}
-      {welcomeSeen && !sheet && !tour && <LocateCard />}
-      {welcomeSeen && !sheet && !tour && <NotifyCard api={api} />}
-      {welcomeSeen && !sheet && !tour && <NewsCard />}
+      {/* someone new: fill the globe first, the other cards after */}
+      {welcomeSeen && !sheet && !tour && fillDue && (
+        <FillGlobeCard
+          userId={me.id}
+          empty={!friends.length}
+          onFind={() => {
+            setFriendsFirst(true);
+            void openCore(null);
+          }}
+        />
+      )}
+      {welcomeSeen && !sheet && !tour && !fillDue && <InstallCard />}
+      {welcomeSeen && !sheet && !tour && !fillDue && <LocateCard />}
+      {welcomeSeen && !sheet && !tour && !fillDue && <NotifyCard api={api} />}
+      {welcomeSeen && !sheet && !tour && !fillDue && <NewsCard />}
 
       {/* the drawn look's wobbly ink edge (globals.css, [data-ink]) */}
       <svg aria-hidden width="0" height="0" className="absolute">
@@ -2408,6 +2425,7 @@ function Globe({
           onTab={(t) => {
             if (t === "friends" && !coreWho) seePeople();
           }}
+          startTab={friendsFirst && !coreWho ? "friends" : undefined}
           friendsPane={
             coreWho ? undefined : (
               <FriendsTab
@@ -2425,6 +2443,7 @@ function Globe({
                 onFollowed={onFollowed}
                 onCore={(p) => openCore(null, p)}
                 onInviteStory={onInviteStory}
+                startAdd={friendsFirst}
               />
             )
           }

@@ -50,7 +50,7 @@ const PAGES: Page[] = [
     tab: "Globe",
     title: "On the Globe",
     rows: [
-      { icon: <Round accent><PlusIcon /></Round>, name: "Add today's song", text: "Copy a song's link in your music app, tap +, and paste it. Add a comment or photo if you like. They go on the back of the cover." },
+      { icon: <Round accent><PlusIcon /></Round>, name: "Add today's song", text: "Tap + and type the song's name (pick it from the list), or paste its link from your music app. Add a comment or photo if you like. They go on the back of the cover." },
       { icon: <Tile />, name: "Songs", text: "Each square is a friend's song today. Tap one to open it. Drag anywhere to spin the globe." },
       { icon: <Round><RecenterIcon /></Round>, name: "Bring songs to the front", text: "Turns every song round to face you for a few seconds." },
       { icon: <Round><PlayAllIcon /></Round>, name: "Play", text: "Plays every song on your globe, one after another. The player shows the cover, the song and who picked it, with back, play/pause and next. Tap the cover or the song to open its card." },
@@ -113,7 +113,7 @@ const PAGES: Page[] = [
       { icon: <Round><CalendarIcon /></Round>, name: "Your archive", text: "At midnight your song moves into your core, sorted into a playlist for each month." },
       { icon: <Half><CoreIcon on /></Half>, name: "Saved", text: "Songs you saved from friends, kept in your core." },
       { icon: <Round><PersonIcon /></Round>, name: "Your picture", text: "Tap your picture in your core to add or change it." },
-      { icon: <Round><GearIcon /></Round>, name: "Settings", text: "The gear at the top of your core: your name, people you've blocked, sign out, or delete your account." },
+      { icon: <Round><GearIcon /></Round>, name: "Settings", text: "The gear at the top of your core: your name, which notifications you get (friends posting, likes and notes, crowns, laughs, reminders), people you've blocked, sign out, or delete your account." },
     ],
   },
 ];

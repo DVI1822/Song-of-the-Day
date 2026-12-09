@@ -5,13 +5,17 @@ import { Card, Shell, ghostButtonClass } from "@/components/Shell";
 import { requireProfile } from "@/lib/data";
 import { DeleteAccount } from "./DeleteAccount";
 import { FindMe } from "./FindMe";
+import { PushSwitches } from "./PushSwitches";
+import type { PushKind } from "@/app/actions";
 import { ScenePicker } from "./ScenePicker";
 
 export default async function SettingsPage() {
   const { supabase, profile } = await requireProfile();
-  const [{ data: blocks }, { data: keys }] = await Promise.all([
+  const [{ data: blocks }, { data: keys }, { data: prefs }] = await Promise.all([
     supabase.rpc("my_blocks"),
     supabase.from("contact_keys").select("phone_hint, findable").eq("user_id", profile.id).maybeSingle(),
+    // missing until the push_prefs SQL is run: everything on
+    supabase.from("push_prefs").select("off").eq("user_id", profile.id).maybeSingle(),
   ]);
   const blocked = (blocks ?? []) as { id: string; username: string; display_name: string }[];
 
@@ -28,6 +32,11 @@ export default async function SettingsPage() {
       <h2 className="display mb-3 mt-10 text-xl">Finding you</h2>
       <Card>
         <FindMe initial={{ phoneHint: keys?.phone_hint ?? null, findable: keys?.findable ?? true }} />
+      </Card>
+
+      <h2 className="display mb-3 mt-10 text-xl">Notifications</h2>
+      <Card>
+        <PushSwitches initial={((prefs?.off as PushKind[] | undefined) ?? [])} />
       </Card>
 
       <h2 className="display mb-3 mt-10 text-xl">Your scene</h2>

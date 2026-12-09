@@ -192,6 +192,17 @@ const CHAT: Message[] = [
 let demoPick: string | null = null;
 
 const demoApi: GlobeApi = {
+  async searchSongs(q) {
+    await new Promise((r) => setTimeout(r, 300));
+    return [
+      { title: "Home", artist: "LCD Soundsystem", album: "This Is Happening" },
+      { title: "Home", artist: "Edward Sharpe & The Magnetic Zeros", album: "Up from Below" },
+      { title: "Homesick", artist: "Kings of Convenience", album: "Riot on an Empty Street" },
+      { title: "Home Again", artist: "Michael Kiwanuka", album: "Home Again" },
+    ]
+      .filter(() => q.trim().length > 1)
+      .map((h) => ({ ...h, artworkUrl: null, url: "https://music.apple.com/us/album/demo/1?i=2" }));
+  },
   async previewSong() {
     await new Promise((r) => setTimeout(r, 1100));
     return {
