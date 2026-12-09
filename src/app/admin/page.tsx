@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/supabase/env";
-import { adminEmails, loadStats, type Stats } from "@/lib/admin";
+import { isAdminEmail, loadReports, loadStats, type ReportRow, type Stats } from "@/lib/admin";
+import { Reports } from "./Reports";
 import { BarChart, Columns, HBars, LineChart, Spark } from "./Charts";
 import { People } from "./People";
 import { ADMIN_CSS } from "./style";
@@ -57,18 +58,41 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!isConfigured) notFound();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  const email = typeof data?.claims?.email === "string" ? data.claims.email.toLowerCase() : null;
-  if (!email || !adminEmails().includes(email)) notFound();
+  // Signed out (often a browser other than the one you use TopTrack in; the
+  // home screen app keeps its own sign-in): say so instead of a bare 404.
+  if (!data?.claims?.sub) {
+    return (
+      <div className="adm">
+        <style dangerouslySetInnerHTML={{ __html: ADMIN_CSS }} />
+        <main>
+          <div className="card" style={{ maxWidth: 420, margin: "15vh auto 0" }}>
+            <h3>Sign in first</h3>
+            <p className="muted">This browser isn&apos;t signed in to TopTrack. Sign in, then come back to this page.</p>
+            <p>
+              <a href="/login" className="seg" style={{ padding: "8px 14px", fontWeight: 600 }}>
+                Sign in
+              </a>
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+  if (!isAdminEmail(data.claims.email)) notFound();
 
   const { range: rangeKey } = await searchParams;
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[0];
-  const s = await loadStats(range.days);
+  const [s, reports] = await Promise.all([loadStats(range.days), loadReports()]);
 
   return (
     <div className="adm">
       <style dangerouslySetInnerHTML={{ __html: ADMIN_CSS }} />
       <header className="top">
         <div>
+          {/* inside the app there's no browser back button */}
+          <a href="/settings" className="back">
+            ‹ Back to TopTrack
+          </a>
           <h1>TopTrack dashboard</h1>
           <p className="muted">
             {s
@@ -84,16 +108,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           ))}
         </nav>
       </header>
-      {s ? <Body s={s} /> : <p className="card">SUPABASE_SECRET_KEY isn&apos;t set in Vercel, so the dashboard can&apos;t read the database.</p>}
+      {s ? <Body s={s} reports={reports ?? []} /> : <p className="card">SUPABASE_SECRET_KEY isn&apos;t set in Vercel, so the dashboard can&apos;t read the database.</p>}
     </div>
   );
 }
 
-function Body({ s }: { s: Stats & object }) {
+function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
   const k = s.kpis;
   const posts = s.engagement[0];
   return (
     <main>
+      <Reports reports={reports} />
+      <h2>Overview</h2>
       <section className="kpis">
         <Kpi label="Total users" value={n(k.totalUsers)} hint="People with a finished profile">
           <span className="sub">{k.authOnly ? `+${n(k.authOnly)} signed in but never finished a profile` : "Everyone finished their profile"}</span>

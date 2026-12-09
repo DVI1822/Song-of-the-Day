@@ -14,9 +14,13 @@ export const ADMIN_TZ = process.env.ADMIN_TZ || "America/Denver";
 
 export function adminEmails(): string[] {
   return (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
+    .split(/[,;\s]+/)
+    .map((s) => s.replace(/^["'<]+|[">']+$/g, "").trim().toLowerCase())
     .filter(Boolean);
+}
+
+export function isAdminEmail(email: unknown): boolean {
+  return typeof email === "string" && adminEmails().includes(email.trim().toLowerCase());
 }
 
 function admin(): SupabaseClient | null {
@@ -377,4 +381,94 @@ export async function loadStats(rangeDays: number | null) {
     dormant,
     neverActive,
   };
+}
+
+// --- reports (Report on a song or a globe, Safety.tsx) ----------------------------
+// "Open" = not handled yet. handled_at comes from
+// supabase/migrations/20261211000000_report_handled.sql; before that's run,
+// every report counts as open.
+
+export type ReportRow = {
+  id: string;
+  reason: string;
+  note: string;
+  created_at: string;
+  handled_at: string | null;
+  reporter: { username: string; name: string } | null;
+  reported: { id: string; username: string; name: string } | null;
+  post: { id: string; title: string; artist: string; artwork: string | null; caption: string; photo: string | null; day: string } | null;
+  reportsOnThem: number; // all reports ever against the same person
+};
+
+type RawReport = { id: string; reporter_id: string; reported_id: string; post_id: string | null; reason: string; note: string; created_at: string; handled_at?: string | null };
+
+async function rawReports(db: SupabaseClient): Promise<RawReport[]> {
+  const cols = "id, reporter_id, reported_id, post_id, reason, note, created_at";
+  const withHandled = await db.from("reports").select(`${cols}, handled_at`).order("created_at", { ascending: false }).limit(300);
+  if (!withHandled.error) return (withHandled.data ?? []) as RawReport[];
+  const plain = await db.from("reports").select(cols).order("created_at", { ascending: false }).limit(300);
+  return (plain.data ?? []) as RawReport[];
+}
+
+export async function countOpenReports(): Promise<number> {
+  const db = admin();
+  if (!db) return 0;
+  const r = await db.from("reports").select("id", { count: "exact", head: true }).is("handled_at", null);
+  if (!r.error) return r.count ?? 0;
+  const all = await db.from("reports").select("id", { count: "exact", head: true });
+  return all.count ?? 0;
+}
+
+export async function loadReports(): Promise<ReportRow[] | null> {
+  const db = admin();
+  if (!db) return null;
+  const rows = await rawReports(db);
+  const people = [...new Set(rows.flatMap((r) => [r.reporter_id, r.reported_id]))];
+  const postIds = [...new Set(rows.flatMap((r) => (r.post_id ? [r.post_id] : [])))];
+  const [{ data: profs }, { data: posts }] = await Promise.all([
+    people.length ? db.from("profiles").select("id, username, display_name").in("id", people) : Promise.resolve({ data: [] }),
+    postIds.length
+      ? db.from("posts").select("id, title, artist, artwork_url, caption, photo_url, day").in("id", postIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const prof = new Map(((profs ?? []) as { id: string; username: string; display_name: string }[]).map((p) => [p.id, p]));
+  type P = { id: string; title: string; artist: string; artwork_url: string | null; caption: string; photo_url: string | null; day: string };
+  const post = new Map(((posts ?? []) as P[]).map((p) => [p.id, p]));
+  const against = new Map<string, number>();
+  for (const r of rows) against.set(r.reported_id, (against.get(r.reported_id) ?? 0) + 1);
+  return rows.map((r) => {
+    const a = prof.get(r.reporter_id);
+    const b = prof.get(r.reported_id);
+    const p = r.post_id ? post.get(r.post_id) : undefined;
+    return {
+      id: r.id,
+      reason: r.reason,
+      note: r.note,
+      created_at: r.created_at,
+      handled_at: r.handled_at ?? null,
+      reporter: a ? { username: a.username, name: a.display_name } : null,
+      reported: b ? { id: b.id, username: b.username, name: b.display_name } : null,
+      post: p ? { id: p.id, title: p.title, artist: p.artist, artwork: p.artwork_url, caption: p.caption, photo: p.photo_url, day: p.day } : null,
+      reportsOnThem: against.get(r.reported_id) ?? 0,
+    };
+  });
+}
+
+// What the Reports buttons do. Each one checks ADMIN_EMAILS again first.
+export async function handleReport(id: string) {
+  const db = admin();
+  if (!db) return { error: "Not connected" };
+  const { error } = await db.from("reports").update({ handled_at: new Date().toISOString() }).eq("id", id);
+  return error ? { error: "Run the report_handled SQL first." } : {};
+}
+
+// Takes the reported song down (the post, its photo stays only by random link
+// until the day ends) and marks every report about it handled.
+export async function removeReportedPost(postId: string) {
+  const db = admin();
+  if (!db) return { error: "Not connected" };
+  const { error } = await db.from("posts").delete().eq("id", postId);
+  if (error) return { error: error.message };
+  await db.from("reports").update({ handled_at: new Date().toISOString() }).eq("post_id", postId);
+  return {};
 }
