@@ -398,7 +398,8 @@ function frame(dt,t){
   for(const s of SMOKE){let dx=s.x-off;dx=((dx%L)+L*1.5)%L-L/2;if(Math.abs(dx)>CW*.8)continue;const a=dx/Rg,r=Rg+s.top,x=cx+Math.sin(a)*r,y=cy-Math.cos(a)*r;
     for(let i=0;i<5;i++){const q=((t/1000)*.35+i/5+s.ph)%1;f.globalAlpha=(1-q)*(dark?.45:.75);f.beginPath();f.arc(x+q*28+Math.sin(q*6+i)*4,y-q*80,3+q*9,0,7);f.fillStyle='#f3efe6';f.fill();f.strokeStyle='#1d1b20';f.lineWidth=1;f.stroke()}f.globalAlpha=1}
   runEvents(dt,{sky:cc,front:f,top:g,cars:carC.getContext('2d')});
-  skyC.style.transform=`translateX(${Math.sin(t/7000)*1.2}%)`;
+  // scaled a touch so the sway never shows a sliver of what's behind at the edges
+  skyC.style.transform=`translateX(${Math.sin(t/7000)*1.2}%) scale(1.03)`;
 }
 // ---------- random moments: picked to fit the real time, weather and season
 const rr=(a,b)=>a+(b-a)*Math.random();
