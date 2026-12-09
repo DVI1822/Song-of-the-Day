@@ -256,11 +256,24 @@ async function fromItunes(song: ResolvedSong): Promise<ItunesTrack | null> {
 // Try the full credit, then the lead artist only, then the title alone (and
 // check the artist ourselves), since iTunes' search is picky about extra names
 // and punctuation.
+// "Never Say Die - 2014 Remaster" -> "Never Say Die": Spotify tacks edition
+// notes onto titles that Apple and Deezer list without them, and their
+// searches need every word to match.
+const EDITION = /remaster|version|edit\b|mix\b|live\b|mono\b|stereo|deluxe|anniversary|feat\.?|ft\.|with\b|single|acoustic|demo\b|\b(19|20)\d\d\b/i;
+export function cleanTitle(title: string) {
+  return title
+    .replace(/\s*[([]([^)\]]*)[)\]]/g, (m, inner: string) => (EDITION.test(inner) ? "" : m))
+    .replace(/\s+-\s+(.*)$/, (m, tail: string) => (EDITION.test(tail) ? "" : m))
+    .trim() || title;
+}
+
 async function findItunes(title: string, artist: string): Promise<ItunesTrack | null> {
   const lead = leadArtist(artist);
-  const terms = [`${title} ${artist}`, `${title} ${lead}`, title].map((t) => t.trim());
-  for (const [i, term] of [...new Set(terms)].filter(Boolean).entries()) {
-    const hit = bestMatch(await itunesSearch(term), title, artist, i === 0);
+  const clean = cleanTitle(title);
+  const terms = [`${title} ${artist}`, `${clean} ${artist}`, `${clean} ${lead}`, clean].map((t) => t.trim());
+  for (const term of [...new Set(terms)].filter(Boolean)) {
+    // a search that named the whole credit may take the title alone
+    const hit = bestMatch(await itunesSearch(term), title, artist, !!artist && term.endsWith(artist));
     if (hit) return hit;
   }
   return null;
@@ -269,7 +282,7 @@ async function findItunes(title: string, artist: string): Promise<ItunesTrack | 
 // Deezer's free catalog, for songs iTunes doesn't carry. Its sample links
 // expire after a while, so they're looked up when needed, never saved.
 async function findDeezer(title: string, artist: string): Promise<string | null> {
-  const q = `track:"${title.replace(/"/g, "")}" artist:"${leadArtist(artist).replace(/"/g, "")}"`;
+  const q = `track:"${cleanTitle(title).replace(/"/g, "")}" artist:"${leadArtist(artist).replace(/"/g, "")}"`;
   const res = await fetch(`https://api.deezer.com/search?limit=25&q=${encodeURIComponent(q)}`, {
     signal: AbortSignal.timeout(6000),
   });
@@ -421,4 +434,65 @@ export function embedFor(links: PlatformLinks, songUrl?: string): Embed | null {
     };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// The song's own Spotify link, for songs posted from search or from another
+// app's link (song.link, which used to give us this, shut its API in 2026).
+// One call per post with the app's own credentials (no listener signs in).
+// Without SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET, or if Spotify says no,
+// the card's Open in Spotify falls back to Spotify's search for the song.
+// ---------------------------------------------------------------------------
+
+let spotifyToken: { value: string; until: number } | null = null;
+
+async function spotifyAppToken(): Promise<string | null> {
+  const id = process.env.SPOTIFY_CLIENT_ID,
+    secret = process.env.SPOTIFY_CLIENT_SECRET;
+  if (!id || !secret) return null;
+  if (spotifyToken && spotifyToken.until > Date.now()) return spotifyToken.value;
+  const res = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  if (!data.access_token) return null;
+  spotifyToken = { value: data.access_token, until: Date.now() + ((data.expires_in ?? 3600) - 60) * 1000 };
+  return spotifyToken.value;
+}
+
+type SpotifyTrack = { name?: string; artists?: { name?: string }[]; external_urls?: { spotify?: string } };
+
+export async function findSpotifyLink(title: string, artist: string): Promise<string | null> {
+  return attempt(async () => {
+    const token = await spotifyAppToken();
+    if (!token || !title) return null;
+    const q = `track:${cleanTitle(title).replace(/["()]/g, " ")} artist:${leadArtist(artist).replace(/["()]/g, " ")}`;
+    const res = await fetch(`https://api.spotify.com/v1/search?type=track&limit=10&q=${encodeURIComponent(q)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const items: SpotifyTrack[] = (await res.json()).tracks?.items ?? [];
+    // same title, and an artist that shares the lead artist
+    const want = norm(title);
+    const lead = norm(leadArtist(artist));
+    const hit = items.find(
+      (t) =>
+        t.name &&
+        norm(t.name) === want &&
+        (!lead || (t.artists ?? []).some((a) => {
+          const n = norm(a.name ?? "");
+          return n && (n.includes(lead) || lead.includes(n));
+        })),
+    );
+    const link = httpsOrNull(hit?.external_urls?.spotify);
+    return link && new URL(link).hostname === "open.spotify.com" ? link : null;
+  });
 }

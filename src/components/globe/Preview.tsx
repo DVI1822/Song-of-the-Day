@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { embedFor } from "@/lib/songs";
 import type { Post } from "@/lib/types";
+import { spotifyTrackUri, useSpotifyPlay } from "./SpotifyPlay";
 
 // What's playing, for the whole site. It lives in the root layout, so a song
 // keeps going after you close its card or move to another page, until you
@@ -257,13 +258,25 @@ export function SongPlayer({
   }, [post.id, post.preview_url]);
   const found = post.preview_url ?? (look?.id === post.id ? look.url : undefined);
   const noSample = found === null;
+  // only Spotify has it: the same red button plays Spotify's own preview
+  const sp = useSpotifyPlay(
+    noSample && embed?.platform === "spotify" ? spotifyTrackUri(embed.src) : null,
+    pv.stop,
+  );
+  const viaSpotify = noSample && embed?.platform === "spotify";
+  // a sample starting anywhere else stops Spotify's
+  const { pause: spPause, box: spBox, shown: spShown } = sp;
+  useEffect(() => {
+    if (pv.key || pv.shuffle) spPause();
+  }, [pv.key, pv.shuffle, spPause]);
   const paused = mine && (inShuffle ? pv.shuffle?.paused : pv.track?.paused);
   // while still looking, the button stays, in case there's a sample after all
-  const canPlay = !noSample;
+  const canPlay = !noSample || viaSpotify;
   const size = big ? 54 : 44;
-  const playing = mine && !paused;
+  const playing = viaSpotify ? sp.playing : mine && !paused;
 
   const toggle = () => {
+    if (viaSpotify) return sp.toggle();
     // pause, or carry on, without losing your place
     if (inShuffle) return pv.shuffleToggle();
     if (mine && pv.track) return pv.toggle();
@@ -273,7 +286,13 @@ export function SongPlayer({
     pv.play(key, url, undefined, found ? { ...post, preview_url: found } : post);
   };
 
-  const progress = mine ? { at: pv.at * 1000, of: 30_000 } : null;
+  const progress = viaSpotify
+    ? sp.started
+      ? { at: sp.at, of: sp.of }
+      : null
+    : mine
+      ? { at: pv.at * 1000, of: 30_000 }
+      : null;
   // the other apps it's on, for anyone who doesn't use Spotify
   const also = (
     [
@@ -343,7 +362,16 @@ export function SongPlayer({
           )}
         </p>
       )}
-      {embed && noSample && (
+      {viaSpotify && (
+        // Spotify's own player: out of sight while our button drives it,
+        // shown in place only if the phone won't start it from our button
+        <div
+          ref={spBox}
+          aria-hidden={!spShown}
+          className={spShown ? "rise-in w-full overflow-hidden rounded-2xl" : "pointer-events-none fixed top-0 -left-[10000px] w-[300px] opacity-0"}
+        />
+      )}
+      {embed && noSample && !viaSpotify && (
         <iframe
           title={embed.platform === "spotify" ? "Spotify player" : "Player"}
           src={embed.src}

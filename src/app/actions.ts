@@ -7,7 +7,7 @@ import { getCore, getNews, getReactions, getSaved, getSession, streaksFor, type 
 import { supabaseUrl } from "@/lib/supabase/env";
 import { needsFullName } from "@/lib/types";
 import type { Core, Friend, MayKnow, Note, Post, Profile, Reactions, SavedSong } from "@/lib/types";
-import { cleanLinks, parseSongUrl, resolveSong, type ResolvedSong } from "@/lib/songs";
+import { cleanLinks, findSpotifyLink, parseSongUrl, resolveSong, type ResolvedSong } from "@/lib/songs";
 import { itunesSearch, type SongHit } from "@/lib/songSearch";
 import { INVITE_COOKIE, cleanInvite } from "@/lib/invite";
 import { fingerprint, phoneKey } from "@/lib/contactKey";
@@ -213,6 +213,9 @@ export async function createPost(input: NewPost): Promise<{ post?: Post; error?:
   const photo = input.photoUrl && input.photoUrl.startsWith(photoBase) ? input.photoUrl : null;
 
   const https = (v: string | null) => (v && v.startsWith("https://") ? v : null);
+  // almost everyone listens on Spotify: give every post its direct Spotify link
+  const links = cleanLinks(input.links);
+  links.spotify ??= (await findSpotifyLink(title, input.artist.trim())) ?? undefined;
   const song = {
     song_url: input.songUrl,
     page_url: https(input.pageUrl),
@@ -222,7 +225,7 @@ export async function createPost(input: NewPost): Promise<{ post?: Post; error?:
     artwork_url: https(input.artworkUrl),
     preview_url: https(input.previewUrl),
     photo_url: photo,
-    platform_links: cleanLinks(input.links),
+    platform_links: links,
     caption,
   };
   const place = await postedFrom();
