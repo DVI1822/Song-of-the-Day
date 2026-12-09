@@ -422,3 +422,64 @@ export function embedFor(links: PlatformLinks, songUrl?: string): Embed | null {
   }
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// The song's own Spotify link, for songs posted from search or from another
+// app's link (song.link, which used to give us this, shut its API in 2026).
+// One call per post with the app's own credentials (no listener signs in).
+// Without SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET, or if Spotify says no,
+// the card's Open in Spotify falls back to Spotify's search for the song.
+// ---------------------------------------------------------------------------
+
+let spotifyToken: { value: string; until: number } | null = null;
+
+async function spotifyAppToken(): Promise<string | null> {
+  const id = process.env.SPOTIFY_CLIENT_ID,
+    secret = process.env.SPOTIFY_CLIENT_SECRET;
+  if (!id || !secret) return null;
+  if (spotifyToken && spotifyToken.until > Date.now()) return spotifyToken.value;
+  const res = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  if (!data.access_token) return null;
+  spotifyToken = { value: data.access_token, until: Date.now() + ((data.expires_in ?? 3600) - 60) * 1000 };
+  return spotifyToken.value;
+}
+
+type SpotifyTrack = { name?: string; artists?: { name?: string }[]; external_urls?: { spotify?: string } };
+
+export async function findSpotifyLink(title: string, artist: string): Promise<string | null> {
+  return attempt(async () => {
+    const token = await spotifyAppToken();
+    if (!token || !title) return null;
+    const q = `track:${title.replace(/["()]/g, " ")} artist:${leadArtist(artist).replace(/["()]/g, " ")}`;
+    const res = await fetch(`https://api.spotify.com/v1/search?type=track&limit=10&q=${encodeURIComponent(q)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const items: SpotifyTrack[] = (await res.json()).tracks?.items ?? [];
+    // same title, and an artist that shares the lead artist
+    const want = norm(title);
+    const lead = norm(leadArtist(artist));
+    const hit = items.find(
+      (t) =>
+        t.name &&
+        norm(t.name) === want &&
+        (!lead || (t.artists ?? []).some((a) => {
+          const n = norm(a.name ?? "");
+          return n && (n.includes(lead) || lead.includes(n));
+        })),
+    );
+    const link = httpsOrNull(hit?.external_urls?.spotify);
+    return link && new URL(link).hostname === "open.spotify.com" ? link : null;
+  });
+}
