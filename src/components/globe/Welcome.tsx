@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { GlobeApi } from "./api";
 import { glass } from "./ui";
 import { enableAppPush, isApp } from "@/lib/native";
+import { markNewsSeen } from "./News";
 
 // The first-run Welcome: the Welcome tab of the Key sheet (Guide.tsx) opens
 // by itself the first time each person signs in on a device, and the ? at
@@ -27,6 +28,8 @@ export function markWelcomeSeen(userId: string) {
   try {
     localStorage.setItem(seenKey(userId), "1");
   } catch {}
+  // someone new just saw everything in the Welcome: no "what's new" for them
+  markNewsSeen(userId);
   subs.forEach((f) => f());
 }
 const sub = (f: () => void) => {
