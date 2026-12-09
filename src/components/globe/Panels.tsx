@@ -12,6 +12,7 @@ import { InviteButton } from "./Invite";
 import { SignalCore } from "./SignalCore";
 import { SongPlayer, usePreview } from "./Preview";
 import { LevelsIcon } from "./Reactions";
+import { CrownTally, CrownsSheet, useLiveCrowns } from "./LiveCrowns";
 import { Cover, Face, SearchIcon, coverRadius } from "./ui";
 
 type Found = Profile & { following: boolean };
@@ -173,7 +174,7 @@ export function GlobeTab({
   };
   return (
     <div className="flex-1 overflow-y-auto px-2.5 pb-4">
-      <MyTrack mine={mine} me={me} zone={zone} playing={playing} onOpen={onOpenMine} onPost={onPost} onPlay={(p) => {
+      <MyTrack api={api} mine={mine} me={me} zone={zone} playing={playing} onOpen={onOpenMine} onPost={onPost} onPlay={(p) => {
         if (playing?.post.id === p.id) return pv.toggle();
         if (p.preview_url) pv.play(`song-${p.id}`, p.preview_url, undefined, p);
         else onOpenMine();
@@ -294,6 +295,7 @@ export function GlobeTab({
 // the same row look as everyone else's (tap to fly to your card, play on the
 // right). Not yet: an empty dashed cover and a red + to pick today's song.
 function MyTrack({
+  api,
   mine,
   me,
   zone,
@@ -302,6 +304,7 @@ function MyTrack({
   onPost,
   onPlay,
 }: {
+  api: GlobeApi;
   mine: Post | null;
   me: Profile;
   zone: string;
@@ -311,6 +314,9 @@ function MyTrack({
   onPlay(p: Post): void;
 }) {
   const on = !!mine && playing?.post.id === mine.id && !playing.paused;
+  // who's crowned it so far, live (LiveCrowns.tsx)
+  const crowns = useLiveCrowns(api, mine && !mine.repeat ? mine.id : null);
+  const [crownsOpen, setCrownsOpen] = useState(false);
   return (
     <div className="mb-1 border-b border-card-ink/10 pb-2">
       <div className="px-2 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -340,6 +346,7 @@ function MyTrack({
               </div>
             </div>
           </button>
+          <CrownTally list={crowns} onOpen={() => setCrownsOpen(true)} className="mr-1" />
           <button
             type="button"
             onClick={() => onPlay(mine)}
@@ -378,6 +385,7 @@ function MyTrack({
           </span>
         </button>
       )}
+      {crownsOpen && mine && <CrownsSheet list={crowns} title={mine.title} onClose={() => setCrownsOpen(false)} />}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { useState, type Ref, type RefObject } from "react";
 import type { Post } from "@/lib/types";
 import { Cover, GlobePlusIcon, glass } from "./ui";
 import { CautionTape, DunceCap } from "./Dunce";
+import { CrownTally } from "./LiveCrowns";
+import type { CrownOn } from "@/lib/types";
 
 // The cover on the tile under someone's globe, in px. The open card shrinks
 // back to exactly this.
@@ -22,6 +24,7 @@ export function TodayTile({
   onOpen,
   coverRef,
   rootRef,
+  crowns,
 }: {
   post: Post | null;
   first: string | null; // null: your own globe
@@ -32,6 +35,7 @@ export function TodayTile({
   onOpen(): void;
   coverRef: RefObject<HTMLDivElement | null>;
   rootRef: Ref<HTMLDivElement>;
+  crowns?: CrownOn[] | null; // your own globe: crowns on it so far (LiveCrowns.tsx)
 }) {
   const label = first ? `${first}'s TopTrack today` : "Your TopTrack today";
   return (
@@ -79,6 +83,7 @@ export function TodayTile({
             <span className="display truncate text-[17px] leading-tight text-card-ink">{post.title}</span>
             <span className="truncate text-[13px] text-card-muted">{post.artist}</span>
           </div>
+          {crowns !== undefined && <CrownTally list={crowns} className="ml-1" />}
         </button>
       ) : (
         <div className="rounded-full px-4 py-2 text-[13px] font-medium" style={glass(dark)}>

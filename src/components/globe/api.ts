@@ -32,7 +32,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { ResolvedSong } from "@/lib/songs";
 import { itunesSearch, type SongHit } from "@/lib/songSearch";
 import type { News } from "@/lib/data";
-import type { Core, CoreExtras, CrownedBy, Friend, MayKnow, Message, Note, Post, Profile, Reactions, SavedSong, Score, Taste } from "@/lib/types";
+import type { Core, CoreExtras, CrownedBy, CrownOn, Friend, MayKnow, Message, Note, Post, Profile, Reactions, SavedSong, Score, Taste } from "@/lib/types";
 
 export const BIO_MAX = 50;
 
@@ -76,6 +76,9 @@ export type GlobeApi = {
   crowned?(): Promise<SavedSong[]>;
   // who crowned your own songs, once each day is over (only you see this)
   crownedBy?(): Promise<CrownedBy[]>;
+  // who has crowned one of your own songs so far, live, today included
+  // (only the poster gets an answer; points still land the next morning)
+  postCrowns?(postId: string): Promise<CrownOn[]>;
   addNote(postId: string, body: string): Promise<{ note?: Note; error?: string }>;
   deleteNote(noteId: string): Promise<{ error?: string }>;
   chat: ChatApi;
@@ -309,6 +312,16 @@ export const serverApi: GlobeApi = {
       for (const p of (ps ?? []) as Profile[]) people.set(p.id, p);
     }
     return rows.flatMap((r) => (people.has(r.voter_id) ? [{ post_id: r.post_id, day: r.day, by: people.get(r.voter_id)! }] : []));
+  },
+  async postCrowns(postId) {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc("post_crowns", { p_post: postId });
+    if (error) return [];
+    const rows = (data ?? []) as { voter_id: string; created_at: string }[];
+    if (!rows.length) return [];
+    const { data: ps } = await supabase.from("profiles").select(PERSON).in("id", rows.map((r) => r.voter_id));
+    const people = new Map(((ps ?? []) as Profile[]).map((p) => [p.id, p]));
+    return rows.flatMap((r) => (people.has(r.voter_id) ? [{ by: people.get(r.voter_id)!, at: r.created_at }] : []));
   },
   async crowned() {
     const { data } = await createClient()

@@ -310,6 +310,14 @@ const demoApi: GlobeApi = {
     BIOS.set(userId, bio.trim() || null);
     return {};
   },
+  async postCrowns(postId) {
+    await new Promise((r) => setTimeout(r, 150));
+    const n = 3 + (postId.length % 3);
+    return Array.from({ length: n }, (_, k) => ({
+      by: FRIENDS[(postId.length * 3 + k * 4) % FRIENDS.length],
+      at: new Date(Date.now() - (k * 47 + 12) * 60_000).toISOString(),
+    }));
+  },
   async crownedBy() {
     await new Promise((r) => setTimeout(r, 200));
     const ex = await demoApi.coreExtras!(ME.id);
