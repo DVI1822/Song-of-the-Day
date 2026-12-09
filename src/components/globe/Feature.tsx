@@ -7,6 +7,7 @@ import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
 import { CoverCrown, CrownButton } from "./Ranks";
+import { CautionTape, CoverDunce, LolButton } from "./Dunce";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
@@ -62,6 +63,7 @@ export function Feature({
   onRedone,
   onPhoto,
   crown,
+  lol,
   story,
   rootRef,
   backdropRef,
@@ -106,6 +108,8 @@ export function Feature({
   // the TopTrack crown, on a friend's song once you've posted (Ranks.tsx): a
   // fourth button in the row, and the coloured crown on top of the cover
   crown?: { on: boolean; set(on: boolean): Promise<string | null> };
+  // a repeat (Dunce.tsx): no crown, an lol button in its place
+  lol?: { on: boolean; n: number; set(on: boolean): Promise<string | null> };
   story: StoryOf;
   rootRef: Ref<HTMLDivElement>;
   backdropRef: Ref<HTMLDivElement>;
@@ -123,6 +127,15 @@ export function Feature({
     setCrownError(null);
     if (on) setCrownBurst((b) => b + 1);
     const e = await crown.set(on);
+    if (e) {
+      setCrownError(e);
+      setTimeout(() => setCrownError(null), 3200);
+    }
+  };
+  const lolTap = async () => {
+    if (!lol) return;
+    setCrownError(null);
+    const e = await lol.set(!lol.on);
     if (e) {
       setCrownError(e);
       setTimeout(() => setCrownError(null), 3200);
@@ -518,7 +531,8 @@ export function Feature({
           }}
         />
         {/* your TopTrack: a gold crown floats above the card, off it */}
-        {crown?.on && !flagging && <CoverCrown burst={crownBurst} fall={cover + 330} top={-14} />}
+        {post.repeat && !flagging && <CoverDunce top={-10} />}
+        {!post.repeat && crown?.on && !flagging && <CoverCrown burst={crownBurst} fall={cover + 330} top={-14} />}
         <div className="relative flex h-11 items-center justify-between gap-2">
           {/* who posted it: their picture and name, tap for their globe */}
           <button
@@ -623,6 +637,11 @@ export function Feature({
                 }}
               >
                 <Cover src={post.artwork_url} seed={post.title} size={cover} style={{ borderRadius: radius }} />
+                {post.repeat && (
+                  <div className="pointer-events-none absolute inset-0">
+                    <CautionTape size={cover} />
+                  </div>
+                )}
               </div>
               <div className={face} style={{ borderRadius: radius, transform: "rotateY(180deg)" }}>
                 <Cover
@@ -706,7 +725,11 @@ export function Feature({
               onLikes={() => setLikesOpen(true)}
               onNotes={() => setNotesOpen(true)}
               onSave={save}
-              crown={crown && <CrownButton on={crown.on} onTap={crownTap} />}
+              crown={
+                post.repeat
+                  ? lol && <LolButton on={lol.on} n={lol.n} onTap={lolTap} />
+                  : crown && <CrownButton on={crown.on} onTap={crownTap} />
+              }
             />
             {crownError && (
               <div role="status" className="absolute right-0 z-10 -mt-1 w-[220px] rounded-xl bg-white/95 px-2.5 py-1.5 text-right text-[12px] leading-snug text-accent-deep shadow">

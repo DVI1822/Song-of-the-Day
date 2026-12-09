@@ -7,6 +7,7 @@ import type { GlobeApi } from "./api";
 import { CrownedByCard } from "./CoreTabs";
 import { PullTab, useSwipeAway } from "./pull";
 import { CloseIcon, Face, glass } from "./ui";
+import { DunceCap } from "./Dunce";
 
 // Your TopTrack: once you've posted, you crown the one song on your globe
 // that hit hardest today (never your own) with the crown button in the row
@@ -299,6 +300,12 @@ export function Leaderboard({
     return j + 1;
   };
   const top = rows[0]?.month ?? 0;
+  // who reposted one of their old songs today: they wear the dunce cap here all day (Dunce.tsx)
+  const today = todayIn(me.timezone);
+  const dunces = new Set([
+    ...friends.filter((f) => f.post?.repeat).map((f) => f.id),
+    ...(mySongs.some((p) => p.day === today && p.repeat) ? [me.id] : []),
+  ]);
   const col = "text-[10px] font-semibold uppercase tracking-[0.12em] text-muted";
 
   return (
@@ -345,7 +352,12 @@ export function Leaderboard({
                     </span>
                     <span className="relative flex-none">
                       <Face p={r.p} size={32} />
-                      {i === 0 && r.month > 0 && (
+                      {dunces.has(r.p.id) && (
+                        <span aria-hidden className="absolute -top-[30px] left-1/2 block -translate-x-1/2 -rotate-[8deg]">
+                          <DunceCap width={27} stroke={1.6} />
+                        </span>
+                      )}
+                      {i === 0 && r.month > 0 && !dunces.has(r.p.id) && (
                         <svg aria-hidden width="20" height="15" viewBox="2 3.4 20 16" className="absolute -top-[11px] left-1/2 -translate-x-1/2 -rotate-[8deg] overflow-visible">
                           <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
                         </svg>

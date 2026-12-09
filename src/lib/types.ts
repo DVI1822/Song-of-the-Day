@@ -27,6 +27,9 @@ export type Post = {
   caption: string;
   place?: string | null; // roughly where it was posted from: a city
   created_at: string;
+  // a song they'd already posted on an earlier day: the dunce cap (Jester.tsx).
+  // Missing until 20261209000000_repeat_dunce.sql is run.
+  repeat?: boolean;
 };
 
 // Someone you follow, plus today's song if they've posted one. followed_back_at

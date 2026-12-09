@@ -3,6 +3,7 @@
 import { useState, type Ref, type RefObject } from "react";
 import type { Post } from "@/lib/types";
 import { Cover, GlobePlusIcon, glass } from "./ui";
+import { CautionTape, DunceCap } from "./Dunce";
 
 // The cover on the tile under someone's globe, in px. The open card shrinks
 // back to exactly this.
@@ -52,7 +53,7 @@ export function TodayTile({
         >
           <div
             ref={coverRef}
-            className="flex-none"
+            className="relative flex-none"
             style={{
               width: TODAY_TILE,
               height: TODAY_TILE,
@@ -62,6 +63,17 @@ export function TodayTile({
             }}
           >
             <Cover src={post.artwork_url} seed={post.title} size={TODAY_TILE} />
+            {post.repeat && (
+              <>
+                {/* a repeat: the dunce cap and the REPEAT tape (Dunce.tsx) */}
+                <span aria-hidden className="pointer-events-none absolute inset-0 block">
+                  <CautionTape size={TODAY_TILE} />
+                </span>
+                <span aria-hidden className="pointer-events-none absolute -top-[40px] left-[14px] block -rotate-6">
+                  <DunceCap width={30} stroke={1.4} />
+                </span>
+              </>
+            )}
           </div>
           <div className="flex min-w-0 flex-col">
             <span className="display truncate text-[17px] leading-tight text-card-ink">{post.title}</span>
