@@ -5,7 +5,7 @@ import type { ResolvedSong } from "@/lib/songs";
 import type { Post } from "@/lib/types";
 import { shrinkPhoto, type GlobeApi } from "./api";
 import { Cover, CloseIcon, coverRadius } from "./ui";
-import type { SongHit } from "@/lib/songSearch";
+import { hitSong, type SongHit } from "@/lib/songSearch";
 
 type Step = "paste" | "finding" | "ready" | "posting";
 
@@ -69,17 +69,20 @@ export function Compose({
 
   useEffect(() => () => void (photo && URL.revokeObjectURL(photo.preview)), [photo]);
 
-  const find = async (raw: string) => {
+  const find = async (raw: string, hit?: SongHit) => {
     const link = raw.trim();
     if (!/^https?:\/\/\S+$/i.test(link) || asked.current === link) return;
     asked.current = link;
     setUrl(link);
     setError(null);
     setStep("finding");
-    const r = await api.previewSong(link);
+    const r = await api.previewSong(link).catch(() => ({ song: undefined, error: undefined }));
     if (asked.current !== link) return;
-    if (r.song) {
-      setSong(r.song);
+    // a search result already knows its song, so it posts even when the
+    // lookup that adds the other apps' links is down
+    const song = r.song ?? (hit ? hitSong(hit) : null);
+    if (song) {
+      setSong(song);
       setStep("ready");
     } else {
       setError(r.error ?? "Couldn't find that song.");
@@ -206,7 +209,7 @@ export function Compose({
               <button
                 type="button"
                 key={`${h.title}|${h.artist}`}
-                onClick={() => void find(h.url)}
+                onClick={() => void find(h.url, h)}
                 className="flex items-center gap-3 rounded-xl px-1 py-1.5 text-left active:bg-card-ink/[0.06]"
               >
                 <Cover src={h.artworkUrl} seed={h.title} size={44} />

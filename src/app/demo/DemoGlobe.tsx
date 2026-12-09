@@ -201,7 +201,7 @@ const demoApi: GlobeApi = {
       { title: "Home Again", artist: "Michael Kiwanuka", album: "Home Again" },
     ]
       .filter(() => q.trim().length > 1)
-      .map((h) => ({ ...h, artworkUrl: null, url: "https://music.apple.com/us/album/demo/1?i=2" }));
+      .map((h) => ({ ...h, artworkUrl: null, previewUrl: null, url: "https://music.apple.com/us/album/demo/1?i=2" }));
   },
   async previewSong() {
     await new Promise((r) => setTimeout(r, 1100));

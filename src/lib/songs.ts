@@ -301,11 +301,42 @@ async function attempt<T>(fn: () => Promise<T | null>): Promise<T | null> {
   }
 }
 
+// Apple Music links: Apple's own catalog, by the song's id (?i=123 on an
+// album link, or /song/<name>/123), for when song.link can't be reached.
+// Apple links had no other fallback, so search picks failed whenever it was down.
+async function fromAppleLookup(url: URL): Promise<ResolvedSong | null> {
+  if (url.hostname !== "music.apple.com" && url.hostname !== "itunes.apple.com") return null;
+  const id = url.searchParams.get("i") ?? url.pathname.match(/\/song\/(?:[^/]+\/)?(\d+)/)?.[1];
+  if (!id || !/^\d+$/.test(id)) return null;
+  const country = url.pathname.match(/^\/([a-z]{2})\//)?.[1] ?? "us";
+  const res = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song&country=${country}`, {
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) return null;
+  const t = (((await res.json()).results ?? []) as (ItunesTrack & { wrapperType?: string })[]).find(
+    (r) => r.trackName,
+  );
+  if (!t?.trackName) return null;
+  return {
+    songUrl: url.toString(),
+    pageUrl: null,
+    title: t.trackName,
+    artist: t.artistName ?? "",
+    album: t.collectionName ?? "",
+    artworkUrl: biggerArtwork(httpsOrNull(t.artworkUrl100)),
+    previewUrl: httpsOrNull(t.previewUrl),
+    links: { appleMusic: url.toString() },
+  };
+}
+
 export async function resolveSong(raw: string): Promise<ResolvedSong | null> {
   const url = parseSongUrl(raw);
   if (!url) return null;
 
-  let song = (await attempt(() => fromOdesli(url.toString()))) ?? (await attempt(() => fromOEmbed(url)));
+  let song =
+    (await attempt(() => fromOdesli(url.toString()))) ??
+    (await attempt(() => fromOEmbed(url))) ??
+    (await attempt(() => fromAppleLookup(url)));
 
   // Spotify links: fill the artist and album from Spotify's own page.
   if (url.hostname === "open.spotify.com" && (!song || !song.artist)) {
