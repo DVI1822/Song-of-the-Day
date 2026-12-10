@@ -225,9 +225,6 @@ function globe(t: number, squash: number) {
       <circle r="${R}" fill="${PAPER}"/>
     </g>
     ${landed.join("")}
-    <g clip-path="url(#ttl-clip)" opacity="${f(body * 0.3)}">
-      <circle cx="${f(-R * 0.3)}" cy="${f(-R * 0.3)}" r="${f(R * 1.45)}" fill="none" stroke="url(#ttl-hatch)" stroke-width="${f(R * 0.9)}"/>
-    </g>
     <circle r="${R}" fill="none" stroke="${NAVY}" stroke-width="${f(3 * SW)}" stroke-dasharray="${f(C)}" stroke-dashoffset="${f(C * (1 - line))}" transform="rotate(-120)" stroke-linecap="round"/>
   </g>${flying.join("")}`;
 }
@@ -357,8 +354,6 @@ export const LAUNCH_DEFS = `<defs>
         `<filter id="ttl-w${i}" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${seed}"/><feDisplacementMap in="SourceGraphic" scale="${f(1.5 * W)}" xChannelSelector="R" yChannelSelector="G"/></filter>`,
     )
     .join("")}
-  <pattern id="ttl-hatch" patternUnits="userSpaceOnUse" width="${f(4.2 * W)}" height="${f(4.2 * W)}" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="${f(4.2 * W)}" stroke="${NAVY}" stroke-width="${f(1.3 * W)}"/></pattern>
-  <clipPath id="ttl-clip"><circle r="${R}"/></clipPath>
 </defs>`;
 
 // longest the paper waits for the page before the songs fly in anyway, then
