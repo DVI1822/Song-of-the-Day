@@ -97,7 +97,10 @@ export function CoreView({
   const [extras, setExtras] = useState<CoreExtras | null>(null);
   const [taste, setTaste] = useState<Taste | null>(null);
   const [tasteFailed, setTasteFailed] = useState(false);
-  const [rank, setRank] = useState<number | null>(null);
+  // their place on your Leaderboard, all time (this month until the
+  // all-time totals are in the database); undefined while it loads, null
+  // when they aren't on your board
+  const [rank, setRank] = useState<{ n: number; all: boolean; total: number } | null | undefined>(undefined);
   // your own globe: who crowned your songs, behind the crowns chip
   const [crownsOpen, setCrownsOpen] = useState(false);
   const [crownedBy, setCrownedBy] = useState<CrownedBy[] | null>(null);
@@ -109,7 +112,7 @@ export function CoreView({
     setExtras(null);
     setTaste(null);
     setTasteFailed(false);
-    setRank(null);
+    setRank(undefined);
     setCrownsOpen(false);
     setCrownedBy(null);
     setTab(startTab ?? null);
@@ -119,12 +122,17 @@ export function CoreView({
     if (!id) return;
     let on = true;
     api.coreExtras?.(id).then((x) => on && setExtras(x));
-    api.ranks?.board().then((b) => {
-      if (!on) return;
-      const sorted = [...b].sort((x, y) => y.month - x.month);
-      const i = sorted.findIndex((x) => x.who === id);
-      if (i >= 0 && sorted[i].month > 0) setRank(sorted.filter((x) => x.month > sorted[i].month).length + 1);
-    });
+    api.ranks
+      ?.board()
+      .then((b) => {
+        if (!on) return;
+        const all = b.some((x) => x.all != null);
+        const pts = (x: (typeof b)[number]) => (all ? (x.all ?? 0) : x.month);
+        const them = b.find((x) => x.who === id);
+        // shared places for equal points, like the board: 1, 2, 2, 4
+        setRank(them && pts(them) > 0 ? { n: b.filter((x) => pts(x) > pts(them)).length + 1, all, total: pts(them) } : null);
+      })
+      .catch(() => on && setRank(null));
     // the taste: songs are looked up a few at a time, so ask again while
     // some are still waiting
     let tries = 0,
@@ -162,7 +170,9 @@ export function CoreView({
   const first = profile?.display_name.split(" ")[0] ?? "";
 
   const days = list.map((p) => p.day);
-  const crowns = Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
+  // every crown they've won: the Leaderboard's all-time count when they're on
+  // it (so the sticker and the board always agree), else from their songs
+  const crowns = rank?.all ? rank.total : Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
   const shelf: ShelfItem[] = [
     { n: posts ? String(streak(days, today)) : "–", label: "day streak", icon: "flame" },
     {
@@ -171,7 +181,7 @@ export function CoreView({
       icon: "crown",
       ...(mine && api.crownedBy ? { onTap: () => setCrownsOpen((o) => !o), on: crownsOpen } : {}),
     },
-    ...(rank ? [{ n: `#${rank}`, label: "this month" }] : []),
+    ...(rank ? [{ n: `#${rank.n}`, label: rank.all ? "all time" : "this month" }] : []),
     { n: posts ? String(list.length) : "–", label: list.length === 1 ? "song" : "songs" },
     { n: posts ? String(bestStreak(days)) : "–", label: "best streak" },
   ];
@@ -198,10 +208,12 @@ export function CoreView({
     return () => ro.disconnect();
   }, []);
 
+  // waits for the rank too, so the sticker doesn't grow after it lands
   const sticker =
-    extras && crowns > 0 ? (
+    extras && crowns > 0 && (rank !== undefined || !api.ranks) ? (
       <CrownCount
         n={crowns}
+        rank={rank?.all ? rank.n : undefined}
         onOpen={() => {
           // yours: who crowned you; theirs: their songs that were crowned
           if (mine && api.crownedBy) {
