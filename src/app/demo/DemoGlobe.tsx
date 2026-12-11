@@ -119,7 +119,27 @@ const FRIENDS: Friend[] = NAMES.map((name, i) => ({
   follows_me: i % 3 !== 2,
   hidden: false,
   post: rnd(i, 12) < 0.28 ? null : song(i + 1, `u${i + 1}`, TODAY, 1 + rnd(i, 1) * 10),
-})).map((f, i) => ({ ...f, streak: Math.floor(rnd(i, 13) * 30) + (f.post ? 1 : 0) }));
+})).map((f, i) => ({ ...f, streak: Math.floor(rnd(i, 13) * 30) + (f.post ? 1 : 0), active: Math.floor(rnd(i, 15) * 31) }));
+
+// More made-up friends, for /demo?friends=120: past the first 40 they get
+// numbered names, and only some of them are very active.
+function moreFriends(n: number): Friend[] {
+  return Array.from({ length: Math.max(0, n - FRIENDS.length) }, (_, j) => {
+    const i = FRIENDS.length + j;
+    const name = `${NAMES[j % NAMES.length].split(" ")[0]} ${i + 1}`;
+    const active = Math.floor(rnd(i, 15) ** 2 * 31);
+    return {
+      ...profile(i + 1, name),
+      followed_at: new Date(now.getTime() - (n - i) * 60_000).toISOString(),
+      followed_back_at: null,
+      follows_me: i % 3 !== 2,
+      hidden: false,
+      post: rnd(i, 12) < 0.45 ? null : song(i + 1, `u${i + 1}`, TODAY, 1 + rnd(i, 1) * 10),
+      streak: Math.floor(rnd(i, 13) * 10),
+      active,
+    };
+  });
+}
 // Two friends reposted one of their old songs today: the dunce cap (Dunce.tsx).
 // The first has a few lols already.
 const REPEATS = FRIENDS.filter((f) => f.post).slice(0, 2);
@@ -476,12 +496,12 @@ const ACTIVITY: Activity[] = [
   { kind: "feel", id: "a3", at: new Date(now.getTime() - 2_400_000).toISOString(), user: FRIENDS[1] },
 ];
 
-export function DemoGlobe() {
+export function DemoGlobe({ count }: { count?: number }) {
   return (
     <GlobeApp
       me={ME}
       myPost={null}
-      friends={FRIENDS}
+      friends={count ? [...FRIENDS, ...moreFriends(count)] : FRIENDS}
       mySongs={MY_SONGS}
       redoUsed={false}
       addedMe={ADDED_ME}

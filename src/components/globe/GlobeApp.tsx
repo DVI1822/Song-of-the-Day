@@ -53,6 +53,7 @@ import {
   RIPPLE_SPEED,
   TILT,
   TileSim,
+  ME,
   aim,
   camInv,
   camV,
@@ -66,6 +67,7 @@ import {
   type V3,
   stayBlank,
 } from "./math";
+import { dailyKeys, myGlobeKeys, theirGlobe } from "./onGlobe";
 
 // Halloween's look never changes while the page is open
 const noSub = () => () => {};
@@ -87,7 +89,6 @@ export function GlobeApp(props: Props) {
   return <Globe {...props} />;
 }
 
-const ME = 99; // your own tile's slot; friends take 0..89
 // someone who hasn't posted yet: their spot is a third the size of a song
 const WAIT_SIZE = 1 / 3;
 // longest the opening paper waits on the backdrop being built, ms
@@ -490,9 +491,14 @@ function Globe({
   const L = layoutFor(size?.w ?? 390, size?.h ?? 844);
   // who's on someone else's globe, while it's the one on screen
   const [theirPeople, setTheirPeople] = useState<{ id: string; list: Profile[] } | null>(null);
+  // who has a tile (onGlobe.ts): on someone's globe the people on it, on My
+  // Globe your 75 most active friends, on the daily Globe up to 90, today's
+  // songs first. Everyone else is still your friend, in your Friends lists.
+  const daily = useMemo(() => dailyKeys(friends), [friends]);
+  const onDaily = useMemo(() => new Set(daily), [daily]);
   const keys = useMemo(
-    () => (theirPeople ? [...theirPeople.list.map((_, i) => i), ME] : [...friends.flatMap((f, i) => (f.hidden ? [] : [i])), ME]),
-    [friends, theirPeople],
+    () => (theirPeople ? [...theirPeople.list.map((_, i) => i), ME] : [...(coreOpen ? myGlobeKeys(friends) : daily), ME]),
+    [friends, theirPeople, coreOpen, daily],
   );
   // Tiles share the globe: a few songs get big tiles (up to 140px on a phone)
   // so it never feels empty, shrinking as more arrive, down to 80px, and only
@@ -584,7 +590,11 @@ function Globe({
       live = false;
     };
   }, [beatUrl]);
-  const beamK = !playingPost ? -1 : playingPost.id === myPost?.id ? ME : friends.findIndex((f) => !f.hidden && f.post?.id === playingPost.id);
+  const beamK = !playingPost
+    ? -1
+    : playingPost.id === myPost?.id
+      ? ME
+      : friends.findIndex((f, i) => onDaily.has(i) && f.post?.id === playingPost.id);
   const beam: Beam =
     beamK === -1
       ? null
@@ -607,7 +617,7 @@ function Globe({
     const s = m.current,
       since = lastOpen.current;
     const fresh = friends.flatMap((f, k) => {
-      if (!f.post || f.hidden || s.dropSeen.has(f.post.id)) return [];
+      if (!f.post || !onDaily.has(k) || s.dropSeen.has(f.post.id)) return [];
       s.dropSeen.add(f.post.id);
       return Date.parse(f.post.created_at) > since ? [k] : [];
     });
@@ -620,7 +630,7 @@ function Globe({
     try {
       localStorage.setItem(OPEN_KEY, new Date().toISOString());
     } catch {}
-  }, [friends]);
+  }, [friends, onDaily]);
 
   // Everything the frame loop needs from the latest render.
   const live = useRef<Live>({ keys, half, Rb, L, zFeat, friends, beam, look, composing: compose });
@@ -725,9 +735,11 @@ function Globe({
       let who = person ?? (k === null || k === ME ? null : friends[k] ?? null);
       if (who?.id === me.id) who = null;
       if (person) {
-        const i = friends.findIndex((f) => f.id === person.id && !f.hidden);
+        const i = friends.findIndex((f) => f.id === person.id);
         k = i >= 0 ? i : null;
       }
+      // their today tile flies to their song on the daily Globe, if it's there
+      if (k !== null && k !== ME && !onDaily.has(k)) k = null;
       const s = m.current;
       if (s.swapMid) return; // one swap at a time
       if (s.faces && s.globeOf === (who?.id ?? null)) return; // already here
@@ -741,18 +753,19 @@ function Globe({
       setFocus(null);
       closePanel();
       // someone else's globe: who's on it, before the tiles go
-      const people = who ? ((await api.coreExtras?.(who.id))?.following ?? []) : null;
+      const ex = who ? await api.coreExtras?.(who.id) : null;
+      const people = who ? theirGlobe((ex?.following ?? []).filter((p) => p.id !== who.id), ex?.active) : null;
       if (s.swapMid) return;
       swap(s, 1, true, () => {
         s.coreOn = true;
         s.faces = true;
         s.globeOf = who?.id ?? null;
-        setTheirPeople(who && people ? { id: who.id, list: people.filter((p) => p.id !== who.id) } : null);
+        setTheirPeople(who && people ? { id: who.id, list: people } : null);
         setCoreOpen(true);
         setCoreFor({ who, k: k === ME ? null : k });
       });
     },
-    [closePanel, friends, me.id, api],
+    [closePanel, friends, me.id, api, onDaily],
   );
 
   // and back: your globe swipes off to the left, the daily Globe in from the right
@@ -834,7 +847,7 @@ function Globe({
     (dir: 1 | -1) => {
       const s = m.current;
       if (feat === null || !s.featOpen || swapping.current) return false;
-      const order = [...friends.flatMap((f, i) => (f.post && !f.hidden ? [i] : [])), ...(myPost && landed ? [ME] : [])];
+      const order = [...daily.filter((i) => friends[i].post), ...(myPost && landed ? [ME] : [])];
       const i = order.indexOf(feat);
       if (i < 0 || order.length < 2) return false;
       const k = order[(i + dir + order.length) % order.length];
@@ -857,7 +870,7 @@ function Globe({
       }, 200);
       return true;
     },
-    [feat, friends, myPost, landed, pv, warmCard],
+    [feat, friends, daily, myPost, landed, pv, warmCard],
   );
   // Let go (a swipe up or down, the X, a tap outside): back into the Globe,
   // with a splash. The card's cover turns into the song's tile first
@@ -973,13 +986,14 @@ function Globe({
   // Add someone from inside their core; their tile joins the globe behind.
   const addFromCore = async () => {
     if (!coreWho) return null;
-    if (friends.length >= 90) return "Your globe is full.";
     const r = await api.follow(coreWho.id);
     if (!r.friend) return r.error ?? "Couldn't add them. Try again.";
     m.current.born.set(friends.length, m.current.t);
     setFriends((list) => [...list, r.friend!]);
     setAddedMe((list) => list.filter((x) => x.id !== coreWho.id));
-    setCoreFor((c) => c && { ...c, k: friends.length });
+    // their today tile flies to their song on the daily Globe, if it's there
+    const onIt = dailyKeys([...friends, r.friend]).includes(friends.length);
+    setCoreFor((c) => c && { ...c, k: onIt ? friends.length : null });
     return null;
   };
 
@@ -1589,17 +1603,19 @@ function Globe({
   const onFollowed = (f: Friend) => {
     const s = m.current;
     const k = friends.length;
-    if (k >= 90) return;
+    const list = [...friends, f];
     s.born.set(k, s.t);
-    setFriends((list) => [...list, f]);
-    s.vel = 0;
-    s.target = aim(sim.current.pos(k), s.yaw);
-    setFocus(k);
+    setFriends(list);
+    // the Globe turns to their tile, if they get one (onGlobe.ts)
+    if (dailyKeys(list).includes(k)) {
+      s.vel = 0;
+      s.target = aim(sim.current.pos(k), s.yaw);
+      setFocus(k);
+    }
     closePanel();
   };
 
   const onAddBack = async (p: AddedMe) => {
-    if (friends.length >= 90) return "Your globe is full.";
     const r = await api.follow(p.id);
     if (!r.friend) return r.error ?? "Couldn't add them back. Try again.";
     setAddedMe((list) => list.filter((x) => x.id !== p.id));
@@ -1761,7 +1777,11 @@ function Globe({
     [friends, myPost, landed],
   );
   // the Globe turns to whichever song shuffle is playing
-  const shuffleK = !shuffleNow ? null : shuffleNow.id === myPost?.id ? ME : friends.findIndex((f) => f.post?.id === shuffleNow.id);
+  const shuffleK = !shuffleNow
+    ? null
+    : shuffleNow.id === myPost?.id
+      ? ME
+      : friends.findIndex((f, i) => onDaily.has(i) && f.post?.id === shuffleNow.id);
   useEffect(() => {
     const s = m.current;
     if (shuffleK === null || shuffleK < 0 || s.featOn || s.coreOn || s.lens !== null) return;
@@ -1780,11 +1800,11 @@ function Globe({
       },
       open: (p: Post) => {
         const k = kOf(p);
-        if (k === -1 || m.current.featOn || m.current.coreOn) return;
+        if (k === -1 || (k !== ME && !onDaily.has(k)) || m.current.featOn || m.current.coreOn) return;
         pick(k, false);
       },
     };
-  }, [friends, myPost, pick]);
+  }, [friends, myPost, pick, onDaily]);
   // the title follows how dark the top of the sky is (sky.ts): the weather's
   // sky when there's one, and dark lettering once a fair day clouds over
   const wxSky = weatherSky(weather, darkOn ? 1 : 0, warm);

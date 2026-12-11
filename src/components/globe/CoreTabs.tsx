@@ -5,6 +5,7 @@ import { formatDay, monthKey, monthName } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { SongPlayer, usePreview } from "./Preview";
 import { Cover, Face } from "./ui";
+import { MY_GLOBE_MAX } from "./onGlobe";
 
 // The three tabs of a core (CoreView): Taste, Songs and People. Drawn like
 // the rest of the ink look: paper, a wobbly ink edge, coral, gold and green.
@@ -690,7 +691,9 @@ export function PeoplePane({
   const lists: Record<Exclude<Who, "globes">, Profile[]> = { friends, following: ing, followers: ers };
   const sub: Record<Who, string> = {
     friends: mine ? "You both have each other on your globes" : `${first} and they have each other on their globes`,
-    following: mine ? "People on your globe" : `People on ${first}'s globe`,
+    following:
+      (mine ? "People on your globe" : `People on ${first}'s globe`) +
+      (ing.length > MY_GLOBE_MAX ? `. The ${MY_GLOBE_MAX} most active get a spot on it.` : ""),
     followers: mine ? "People who have you on their globe" : `People who have ${first} on their globe`,
     globes: mine ? "Globes you're part of" : `Globes ${first} is part of`,
   };

@@ -41,6 +41,10 @@ export type Friend = Profile & { post: Post | null; followed_at: string; followe
   follows_me: boolean;
   hidden: boolean;
   streak?: number;
+  // songs in the last 30 days and their latest day, for who's on My Globe
+  // (onGlobe.ts); missing until the friend_activity SQL is run
+  active?: number;
+  last_day?: string | null;
 };
 
 // Someone who added you that you haven't added back.
@@ -120,4 +124,5 @@ export type CoreExtras = {
   feels: Record<string, number>; // post id -> feels
   followers: Profile[]; // people who have them on their globe
   following: Profile[]; // people on their globe
+  active?: Record<string, { n: number; last: string | null }>; // how active each of those is (onGlobe.ts)
 };
