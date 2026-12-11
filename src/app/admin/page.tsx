@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/supabase/env";
-import { isAdminEmail, loadReports, loadStats, type ReportRow, type Stats } from "@/lib/admin";
+import { isAdminEmail, loadReports, loadStats, type Stats } from "@/lib/admin";
 import { Reports } from "./Reports";
 import { BarChart, Columns, HBars, LineChart, Spark } from "./Charts";
 import { People } from "./People";
+import { NewPeople, NewcomerRow } from "./NewPeople";
 import { ADMIN_CSS } from "./style";
+import { addDays } from "@/lib/day";
 
 // TopTrack's private numbers: users, growth, engagement, retention, music.
 // Only people whose email is in ADMIN_EMAILS (a Vercel environment variable)
@@ -23,6 +25,20 @@ const RANGES = [
   { key: "90", label: "90 days", days: 90 },
   { key: "all", label: "All time", days: null },
 ] as const;
+
+const TABS = [
+  { key: "growth", label: "Growth" },
+  { key: "new", label: "New people" },
+  { key: "activity", label: "Activity" },
+  { key: "retention", label: "Retention" },
+  { key: "habits", label: "Habits & music" },
+  { key: "everyone", label: "Everyone" },
+  { key: "reports", label: "Reports" },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
+// Tabs that use the date range (the others show all time or a fixed window).
+const RANGED: TabKey[] = ["growth", "activity", "habits"];
 
 const C = { blue: "var(--s1)", orange: "var(--s2)", aqua: "var(--s3)" };
 
@@ -54,7 +70,7 @@ const hourLabel = (h: number) => (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 
 const weekLabel = (d: string) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ range?: string; tab?: string }> }) {
   if (!isConfigured) notFound();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
@@ -80,9 +96,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
   if (!isAdminEmail(data.claims.email)) notFound();
 
-  const { range: rangeKey } = await searchParams;
+  const { range: rangeKey, tab: tabKey } = await searchParams;
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[0];
+  const tab: TabKey = TABS.find((t) => t.key === tabKey)?.key ?? "growth";
   const [s, reports] = await Promise.all([loadStats(range.days), loadReports()]);
+  const openReports = (reports ?? []).filter((r) => !r.handled_at).length;
+  const href = (t: TabKey, r: string = range.key) => `/admin?tab=${t}${r !== "30" ? `&range=${r}` : ""}`;
 
   return (
     <div className="adm page-scroll">
@@ -100,33 +119,138 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               : "Not connected"}
           </p>
         </div>
-        <nav className="seg" aria-label="Date range">
-          {RANGES.map((r) => (
-            <a key={r.key} href={`/admin?range=${r.key}`} aria-current={r.key === range.key ? "page" : undefined}>
-              {r.label}
-            </a>
-          ))}
-        </nav>
+        {RANGED.includes(tab) && (
+          <nav className="seg" aria-label="Date range">
+            {RANGES.map((r) => (
+              <a key={r.key} href={href(tab, r.key)} aria-current={r.key === range.key ? "page" : undefined}>
+                {r.label}
+              </a>
+            ))}
+          </nav>
+        )}
       </header>
-      {s ? <Body s={s} reports={reports ?? []} /> : <p className="card">SUPABASE_SECRET_KEY isn&apos;t set in Vercel, so the dashboard can&apos;t read the database.</p>}
+      <nav className="tabs" aria-label="Dashboard sections">
+        {TABS.map((t) => (
+          <a key={t.key} href={href(t.key)} aria-current={t.key === tab ? "page" : undefined}>
+            {t.label}
+            {t.key === "reports" && openReports > 0 && <span className="badge">{openReports}</span>}
+            {t.key === "new" && s && s.kpis.newToday > 0 && <span className="badge quiet">+{s.kpis.newToday}</span>}
+          </a>
+        ))}
+      </nav>
+      {s ? (
+        <main>
+          {tab !== "reports" && openReports > 0 && (
+            <a href={href("reports")} className="alert">
+              {openReports} open report{openReports === 1 ? "" : "s"} to look at ›
+            </a>
+          )}
+          {tab === "growth" && <Growth s={s} href={href} />}
+          {tab === "new" && (
+            <NewPeople people={s.people} unfinished={s.unfinished} tz={s.tz} today={s.today} yesterday={addDays(s.today, -1)} />
+          )}
+          {tab === "activity" && <Activity s={s} />}
+          {tab === "retention" && <Retention s={s} />}
+          {tab === "habits" && <Habits s={s} />}
+          {tab === "everyone" && (
+            <section className="card">
+              <People people={s.people} />
+            </section>
+          )}
+          {tab === "reports" && <Reports reports={reports ?? []} />}
+          <p className="muted small foot">
+            &quot;Active&quot; means posted, liked, left a note, chatted, crowned, saved or added a friend. Just opening the app isn&apos;t recorded yet.
+          </p>
+        </main>
+      ) : (
+        <p className="card">SUPABASE_SECRET_KEY isn&apos;t set in Vercel, so the dashboard can&apos;t read the database.</p>
+      )}
     </div>
   );
 }
 
-function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
+type S = Stats & object;
+
+function Growth({ s, href }: { s: S; href: (t: TabKey) => string }) {
+  const k = s.kpis;
+  const recent = s.people.slice(0, 6);
+  const lastWeeks = s.weeklySignups;
+  const thisWk = lastWeeks[lastWeeks.length - 1];
+  return (
+    <>
+      <section className="kpis big">
+        <Kpi label="Total users" value={n(k.totalUsers)} hint="People with a finished profile">
+          <span className="sub">+{n(k.newThisWeek)} in the last 7 days</span>
+        </Kpi>
+        <Kpi label="New today" value={n(k.newToday)}>
+          <Delta now={k.newToday} before={k.newYesterday} suffix="vs yesterday" />
+        </Kpi>
+        <Kpi label="New, last 7 days" value={n(k.newThisWeek)}>
+          <Delta now={k.newThisWeek} before={k.newLastWeek} />
+        </Kpi>
+        <Kpi label="New, last 30 days" value={n(k.new30)}>
+          <Delta now={k.new30} before={k.newPrev30} suffix="vs prior 30 days" />
+        </Kpi>
+        <Kpi label="Active, last 7 days" value={n(k.wau)} hint="Posted, liked, noted, chatted, crowned, saved or followed">
+          <Delta now={k.wau} before={k.wauLastWeek} />
+        </Kpi>
+        <Kpi label="Weekly growth" value={k.totalUsers - k.newThisWeek ? `${((k.newThisWeek / (k.totalUsers - k.newThisWeek)) * 100).toFixed(0)}%` : "–"} hint="New people this week as a share of everyone who was here a week ago">
+          <span className="sub">users added vs a week ago</span>
+        </Kpi>
+      </section>
+
+      <section className="grid two">
+        <div className="card">
+          <h3>Total users</h3>
+          <LineChart series={[{ label: "Total users", color: C.blue, points: s.totalUsers }]} area />
+        </div>
+        <div className="card">
+          <h3>
+            New people per week <span className="muted">· {n(thisWk.value)} so far this week</span>
+          </h3>
+          <Columns rows={lastWeeks.map((w) => ({ label: weekLabel(w.day), value: w.value }))} color={C.blue} label="New people" />
+          <p className="muted small">Weeks start Monday. Last 12 weeks.</p>
+        </div>
+      </section>
+
+      <section className="grid two">
+        <div className="card">
+          <div className="report-head">
+            <h3>Joined recently</h3>
+            <a href={href("new")} className="linkish">
+              See all ›
+            </a>
+          </div>
+          {recent.length ? (
+            <ul className="newcomers">
+              {recent.map((p) => (
+                <NewcomerRow key={p.username} p={p} tz={s.tz} today={s.today} compact />
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Nobody yet.</p>
+          )}
+        </div>
+        <div className="card">
+          <h3>
+            New people per day <span className="muted">· {n(s.signups.total)} in this range</span>
+          </h3>
+          <BarChart points={s.signups.points} label="New users" color={C.blue} />
+          <h3 style={{ marginTop: 18 }}>Signup funnel</h3>
+          <p className="muted small">All time. Each step counts people who ever did it.</p>
+          <HBars rows={s.funnel.map((f, i) => ({ label: f.label, value: f.value, sub: i && s.funnel[0].value ? pct(f.value / s.funnel[0].value) : undefined }))} color={C.blue} />
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Activity({ s }: { s: S }) {
   const k = s.kpis;
   const posts = s.engagement[0];
   return (
-    <main>
-      <Reports reports={reports} />
-      <h2>Overview</h2>
+    <>
       <section className="kpis">
-        <Kpi label="Total users" value={n(k.totalUsers)} hint="People with a finished profile">
-          <span className="sub">{k.authOnly ? `+${n(k.authOnly)} signed in but never finished a profile` : "Everyone finished their profile"}</span>
-        </Kpi>
-        <Kpi label="New users, last 7 days" value={n(k.newThisWeek)}>
-          <Delta now={k.newThisWeek} before={k.newLastWeek} />
-        </Kpi>
         <Kpi label="Active today" value={n(k.dau)} hint="Posted, liked, noted, chatted, crowned, saved or followed today">
           <Delta now={k.dau} before={k.dauYesterday} suffix="vs yesterday" />
         </Kpi>
@@ -136,7 +260,7 @@ function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
         <Kpi label="Active, last 30 days" value={n(k.mau)}>
           <Delta now={k.mau} before={k.mauLastMonth} suffix="vs prior 30 days" />
         </Kpi>
-        <Kpi label="Weekly / monthly active" value={pct(k.stickiness)} hint="Share of this month's active people who were active this week. Higher means more of them come back every week.">
+        <Kpi label="Weekly / monthly active" value={pct(k.stickiness)} hint="Share of this month's active people who were active this week.">
           <span className="sub">How sticky TopTrack is</span>
         </Kpi>
         <Kpi label="Songs posted, last 7 days" value={n(k.postsThisWeek)}>
@@ -145,28 +269,13 @@ function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
         <Kpi label="Crowns, last 7 days" value={n(k.crownsThisWeek)}>
           <Delta now={k.crownsThisWeek} before={k.crownsLastWeek} />
         </Kpi>
+        <Kpi label="Likes, last 7 days" value={n(k.likesThisWeek)}>
+          <Delta now={k.likesThisWeek} before={k.likesLastWeek} />
+        </Kpi>
       </section>
-
-      <h2>Growth</h2>
-      <section className="grid two">
-        <div className="card">
-          <h3>Total users</h3>
-          <LineChart series={[{ label: "Total users", color: C.blue, points: s.totalUsers }]} area />
-        </div>
-        <div className="card">
-          <h3>
-            New users per day <span className="muted">· {n(s.signups.total)} in this range</span>
-          </h3>
-          <BarChart points={s.signups.points} label="New users" color={C.blue} />
-        </div>
-      </section>
-
-      <h2>Engagement</h2>
       <section className="card">
         <h3>Active people</h3>
-        <p className="muted small">
-          Daily = active that day. 7-day and 30-day = anyone active in the window ending that day.
-        </p>
+        <p className="muted small">Daily = active that day. 7-day and 30-day = anyone active in the window ending that day.</p>
         <LineChart
           series={[
             { label: "Daily", color: C.blue, points: s.activity.dau },
@@ -212,72 +321,77 @@ function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
           </div>
         ))}
       </section>
+    </>
+  );
+}
 
-      <h2>Retention</h2>
-      <section className="grid two">
-        <div className="card">
-          <h3>Weekly cohorts</h3>
-          <p className="muted small">People grouped by the week they joined, and the share active in each week after.</p>
-          <div className="table-wrap">
-            <table className="cohort">
-              <thead>
-                <tr>
-                  <th>Joined week of</th>
-                  <th className="num">People</th>
-                  {Array.from({ length: 8 }, (_, i) => (
-                    <th key={i} className="num">
-                      {i === 0 ? "Wk 0" : `+${i}`}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {s.cohorts.map((c) => (
-                  <tr key={c.week}>
-                    <td>{weekLabel(c.week)}</td>
-                    <td className="num">{c.size}</td>
-                    {c.cells.map((v, i) =>
-                      v === null ? (
-                        <td key={i} />
-                      ) : (
-                        <td
-                          key={i}
-                          className={`num heat${v >= 0.55 ? " on-dark" : ""}`}
-                          style={{ ["--v" as string]: v }}
-                          title={`${pct(v)} of the ${c.size} who joined the week of ${weekLabel(c.week)} were active ${i ? `${i} week${i > 1 ? "s" : ""} later` : "that week"}`}
-                        >
-                          {pct(v)}
-                        </td>
-                      ),
-                    )}
-                  </tr>
+function Retention({ s }: { s: S }) {
+  return (
+    <section className="grid two" style={{ marginTop: 0 }}>
+      <div className="card">
+        <h3>Weekly cohorts</h3>
+        <p className="muted small">People grouped by the week they joined, and the share active in each week after.</p>
+        <div className="table-wrap">
+          <table className="cohort">
+            <thead>
+              <tr>
+                <th>Joined week of</th>
+                <th className="num">People</th>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <th key={i} className="num">
+                    {i === 0 ? "Wk 0" : `+${i}`}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+            </thead>
+            <tbody>
+              {s.cohorts.map((c) => (
+                <tr key={c.week}>
+                  <td>{weekLabel(c.week)}</td>
+                  <td className="num">{c.size}</td>
+                  {c.cells.map((v, i) =>
+                    v === null ? (
+                      <td key={i} />
+                    ) : (
+                      <td
+                        key={i}
+                        className={`num heat${v >= 0.55 ? " on-dark" : ""}`}
+                        style={{ ["--v" as string]: v }}
+                        title={`${pct(v)} of the ${c.size} who joined the week of ${weekLabel(c.week)} were active ${i ? `${i} week${i > 1 ? "s" : ""} later` : "that week"}`}
+                      >
+                        {pct(v)}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="card">
-          <h3>Signup funnel</h3>
-          <p className="muted small">All time. Each step counts people who ever did it.</p>
-          <HBars rows={s.funnel.map((f, i) => ({ label: f.label, value: f.value, sub: i && s.funnel[0].value ? pct(f.value / s.funnel[0].value) : undefined }))} color={C.blue} />
-          <div className="facts">
-            <span>
-              <b>{n(s.dormant)}</b> gone quiet (nothing in 14+ days)
-            </span>
-            <span>
-              <b>{n(s.neverActive)}</b> never did anything after signing up
-            </span>
-          </div>
+      </div>
+      <div className="card">
+        <h3>Who&apos;s sticking around</h3>
+        <div className="facts big">
+          <span>
+            <b>{n(s.dormant)}</b> gone quiet (nothing in 14+ days)
+          </span>
+          <span>
+            <b>{n(s.neverActive)}</b> never did anything after signing up
+          </span>
         </div>
-      </section>
+        <h3 style={{ marginTop: 18 }}>Current streaks</h3>
+        <Columns rows={s.streakBuckets} color={C.orange} label="People" />
+        <p className="muted small">Days in a row posting, by each person&apos;s own calendar.</p>
+      </div>
+    </section>
+  );
+}
 
-      <h2>Habits</h2>
-      <section className="grid three">
-        <div className="card">
-          <h3>Current streaks</h3>
-          <Columns rows={s.streakBuckets} color={C.orange} label="People" />
-          <p className="muted small">Days in a row posting, by each person&apos;s own calendar.</p>
-        </div>
+function Habits({ s }: { s: S }) {
+  const k = s.kpis;
+  return (
+    <>
+      <section className="grid three" style={{ marginTop: 0 }}>
         <div className="card">
           <h3>When songs get posted</h3>
           <Columns rows={s.hours.map((h, i) => ({ label: hourLabel(i), value: h.value }))} color={C.blue} label="Songs" />
@@ -288,8 +402,6 @@ function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
           <Columns rows={s.weekdays} color={C.blue} label="Songs" />
           <p className="muted small">Songs posted, all time.</p>
         </div>
-      </section>
-      <section className="grid three">
         <div className="card">
           <h3>Notifications on</h3>
           <HBars
@@ -300,10 +412,7 @@ function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
             ]}
             color={C.aqua}
           />
-        </div>
-        <div className="card">
-          <h3>Network</h3>
-          <div className="facts big">
+          <div className="facts">
             <span>
               <b>{k.avgFollowing.toFixed(1)}</b> friends added per person
             </span>
@@ -315,13 +424,7 @@ function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
             </span>
           </div>
         </div>
-        <div className="card">
-          <h3>Likes, last 7 days</h3>
-          <div className="kpi-value">{n(k.likesThisWeek)}</div>
-          <Delta now={k.likesThisWeek} before={k.likesLastWeek} />
-        </div>
       </section>
-
       <h2>Music</h2>
       <section className="grid three">
         <div className="card">
@@ -337,15 +440,7 @@ function Body({ s, reports }: { s: Stats & object; reports: ReportRow[] }) {
           <SongList rows={s.mostCrowned.map((t) => ({ ...t, sub: `${t.artist} · @${t.by}`, value: `${t.value} 👑` }))} />
         </div>
       </section>
-
-      <h2>People</h2>
-      <section className="card">
-        <People people={s.people} />
-      </section>
-      <p className="muted small foot">
-        &quot;Active&quot; means posted, liked, left a note, chatted, crowned, saved or added a friend. Just opening the app isn&apos;t recorded yet.
-      </p>
-    </main>
+    </>
   );
 }
 
