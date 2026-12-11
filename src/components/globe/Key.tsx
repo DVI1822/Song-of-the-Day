@@ -114,7 +114,7 @@ const PAGES: Page[] = [
       { icon: <Round><CalendarIcon /></Round>, name: "Your archive", text: "At midnight your song moves into your core, sorted into a playlist for each month." },
       { icon: <Half><CoreIcon on /></Half>, name: "Saved", text: "Songs you saved from friends, kept in your core." },
       { icon: <Round><PersonIcon /></Round>, name: "Your picture", text: "Tap your picture in your core to add or change it." },
-      { icon: <Round><GearIcon /></Round>, name: "My profile", text: "The tab on the top right of My Globe, across from TopTracks: your name, your phone number (so friends find you from their contacts), which notifications you get (friends posting, likes and notes, crowns, laughs, reminders), people you've blocked, sign out, or delete your account." },
+      { icon: <Round><GearIcon /></Round>, name: "My profile", text: "The tab on the top right of My Globe, across from TopTracks. It slides out like the other tabs: Log out is right at the top, then your name and username, your phone number (so friends find you from their contacts), which notifications you get, people you've blocked, and deleting your account. Swipe it back to the right to put it away." },
     ],
   },
 ];

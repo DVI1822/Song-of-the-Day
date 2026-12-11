@@ -11,6 +11,7 @@ import { cleanLinks, findSpotifyLink, parseSongUrl, resolveSong, type ResolvedSo
 import { itunesSearch, type SongHit } from "@/lib/songSearch";
 import { INVITE_COOKIE, cleanInvite } from "@/lib/invite";
 import { fingerprint, phoneKey } from "@/lib/contactKey";
+import { countOpenReports, isAdminEmail } from "@/lib/admin";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -70,6 +71,8 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
     }
   }
   revalidatePath("/", "layout");
+  // From the My profile panel: stay right where you are on the Globe.
+  if (profile && form.get("stay")) return { ok: true };
   // Filling in a missing name goes straight back to the Globe.
   redirect(profile && !needsFullName(profile) ? `/u/${username}` : "/");
 }
@@ -112,6 +115,43 @@ export async function blockUser(profileId: string): Promise<{ error?: string }> 
   if (error) return { error: "Couldn't block them. Try again." };
   revalidatePath("/", "layout");
   return {};
+}
+
+// Everything the My profile panel shows, in one trip.
+export type MySettings = {
+  email: string | null;
+  profile: { username: string; display_name: string; first_name: string | null; last_name: string | null };
+  findMe: FindMe;
+  pushOff: PushKind[];
+  blocked: { id: string; username: string; display_name: string }[];
+  admin: { reports: number } | null; // only for the people on ADMIN_EMAILS
+};
+
+export async function loadSettings(): Promise<MySettings | null> {
+  const { supabase, userId, profile } = await getSession();
+  if (!userId || !profile) return null;
+  const [{ data: blocks }, { data: keys }, { data: prefs }, { data: claims }] = await Promise.all([
+    supabase.rpc("my_blocks"),
+    supabase.from("contact_keys").select("phone_hint, findable").eq("user_id", userId).maybeSingle(),
+    // missing until the push_prefs SQL is run: everything on
+    supabase.from("push_prefs").select("off").eq("user_id", userId).maybeSingle(),
+    supabase.auth.getClaims(),
+  ]);
+  const email = typeof claims?.claims?.email === "string" ? claims.claims.email : null;
+  const admin = isAdminEmail(email) ? { reports: await countOpenReports() } : null;
+  return {
+    email,
+    profile: {
+      username: profile.username,
+      display_name: profile.display_name,
+      first_name: profile.first_name ?? null,
+      last_name: profile.last_name ?? null,
+    },
+    findMe: { phoneHint: keys?.phone_hint ?? null, findable: keys?.findable ?? true },
+    pushOff: (prefs?.off as PushKind[] | undefined) ?? [],
+    blocked: (blocks ?? []) as MySettings["blocked"],
+    admin,
+  };
 }
 
 export async function unblockUser(profileId: string) {

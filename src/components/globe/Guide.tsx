@@ -255,6 +255,9 @@ const STEPS: Step[] = [
           Its <b>Friends</b> tab has <b>Add</b>: search by name, send your invite link, or find friends in your
           contacts (in the app).
         </p>
+        <p>
+          The <b>My profile</b> tab on the right of My Globe has your name, notifications and <b>Log out</b>.
+        </p>
       </>
     ),
   },
