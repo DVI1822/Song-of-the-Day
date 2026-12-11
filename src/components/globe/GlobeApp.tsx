@@ -21,6 +21,7 @@ import { SceneWheel, SCENE_EVENT } from "./SceneWheel";
 import { CoreView } from "./CoreView";
 import { AddToGlobe, TODAY_TILE, TodayTile } from "./CoreToday";
 import { useLiveCrowns } from "./LiveCrowns";
+import { refreshOwnStats, useOwnStats } from "./OwnStats";
 import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { HalloweenScene } from "./HalloweenScene";
@@ -954,10 +955,16 @@ function Globe({
         : null
       : (friends.find((f) => f.id === coreWho.id)?.post ??
         (friendCore?.id === coreWho.id ? (friendCore.posts.find((p) => p.day === todayIn(friendCore.profile.timezone ?? "UTC")) ?? null) : undefined));
-  // on your own globe, the crowns on today's song so far (LiveCrowns.tsx)
-  const ownTileCrowns = useLiveCrowns(api, coreOpen && !coreWho && coreToday && !coreToday.repeat ? coreToday.id : null);
-  const [loose, setLoose] = useState<{ post: Post; from: DOMRect } | null>(null);
+  // your own song today, on the tile under your globe and at the bottom of
+  // the daily Globe: the crowns on it so far (LiveCrowns.tsx) and its saves,
+  // likes and notes (OwnStats.tsx). Not asked for while you're on a friend's globe.
+  const myTileOn = Boolean(myPost && landed) && !(coreOpen && coreWho);
+  const ownTileCrowns = useLiveCrowns(api, myTileOn && myPost && !myPost.repeat ? myPost.id : null);
+  const ownTileStats = useOwnStats(api, myTileOn && myPost ? myPost.id : null);
+  // daily: it grew out of your tile at the bottom of the daily Globe
+  const [loose, setLoose] = useState<{ post: Post; from: DOMRect; daily?: boolean } | null>(null);
   const todayTile = useRef<HTMLDivElement>(null); // that tile's cover
+  const myTile = useRef<HTMLDivElement>(null); // your tile's cover on the daily Globe
   const looseRoot = useRef<HTMLDivElement | null>(null);
   const looseOn = useRef(false);
   useEffect(() => void (looseOn.current = loose !== null), [loose]);
@@ -968,12 +975,19 @@ function Globe({
     setFlipped(false);
     setLoose({ post: coreToday, from: el.getBoundingClientRect() });
   };
+  const openMine = () => {
+    const el = myTile.current;
+    if (!myPost || !landed || !el || coreOpen || feat !== null) return;
+    warmCard(myPost);
+    setFlipped(false);
+    setLoose({ post: myPost, from: el.getBoundingClientRect(), daily: true });
+  };
   // let go: the card's cover has turned into the tile's shape (Feature: push);
   // now the whole card shrinks so the cover lands exactly on the tile
   const pushToday = (cover: HTMLElement | null) => {
     setTimeout(() => {
       const root = looseRoot.current,
-        tile = todayTile.current;
+        tile = (loose?.daily ? myTile : todayTile).current;
       if (!cover || !root || !tile || !root.animate) return setLoose(null);
       const a = cover.getBoundingClientRect(),
         b = tile.getBoundingClientRect();
@@ -987,7 +1001,7 @@ function Globe({
     }, HANDOFF_MS);
   };
   // the globe went away under it (it never should): no card left floating
-  if (loose && !coreOpen) setLoose(null);
+  if (loose && (loose.daily ? coreOpen : !coreOpen)) setLoose(null);
   // your own core: the songs you saved, fresh each time it opens
   const [saved, setSaved] = useState<SavedSong[] | null>(null);
   const ownCore = Boolean(coreFor) && !coreWho;
@@ -1613,18 +1627,25 @@ function Globe({
     setMyPost((p) => (p?.id === post.id ? next : p));
     setMySongs((list) => list.map((p) => (p.id === post.id ? next : p)));
   };
+  const redoneThen = (post: Post) => () => {
+    m.current.myLanded = false;
+    m.current.myLock = null;
+    setLanded(false);
+    setMyPost(null);
+    setMySongs((list) => list.filter((p) => p.id !== post.id));
+    closePanel();
+    setCompose(true);
+  };
   const onRedone = (post: Post) => {
     setRedoUsed(true);
-    afterFeat.current = () => {
-      m.current.myLanded = false;
-      m.current.myLock = null;
-      setLanded(false);
-      setMyPost(null);
-      setMySongs((list) => list.filter((p) => p.id !== post.id));
-      closePanel();
-      setCompose(true);
-    };
+    afterFeat.current = redoneThen(post);
     closeFeat();
+  };
+  // the same from the card that grew out of your tile under a globe
+  const onRedoneLoose = (post: Post) => {
+    setRedoUsed(true);
+    setLoose(null);
+    redoneThen(post)();
   };
 
   const onFollowed = (f: Friend) => {
@@ -1774,6 +1795,8 @@ function Globe({
   const hourNow = useLocalHour(me.timezone);
   const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
   const crownDue = posted && !myPick && !!api.ranks && crownable;
+  // the crown reminder after 7 PM, low on the left (CrownCall.tsx)
+  const nudgeOn = crownDue && crownLate && !crownGone && !launching && !coreOpen && feat === null;
   const [crownAsk, setCrownAsk] = useState(false); // the push asked for the picker
   useEffect(() => {
     const on = () => setCrownAsk(true);
@@ -2031,7 +2054,7 @@ function Globe({
             onOpen={openToday}
             coverRef={todayTile}
             rootRef={(el) => void (R.current.coreUi[2] = el)}
-            {...(coreWho ? {} : { crowns: ownTileCrowns })}
+            {...(coreWho ? {} : { crowns: ownTileCrowns, stats: ownTileStats })}
           />
         )}
         </div>
@@ -2052,6 +2075,25 @@ function Globe({
       >
         {shuffleSongs.length > 0 && !(pv.shuffle || pv.track) && <SongCount n={shuffleSongs.length} dark={darkOn} />}
         <Shuffle songs={shuffleSongs} who={shuffleWho} />
+        {/* your own song today, the same tile as under your globe, with its counts */}
+        {posted && myPost && !launching && (
+          // on a narrow phone, step right of the 7 PM crown square low on the left
+          <div className="mt-1 flex w-full justify-center" style={nudgeOn && L.w < 420 ? { paddingLeft: 86 } : undefined}>
+            <TodayTile
+              inline
+              post={myPost}
+              first={null}
+              dark={darkOn}
+              muted={muted}
+              open={loose?.daily === true}
+              onOpen={openMine}
+              coverRef={myTile}
+              rootRef={null}
+              crowns={ownTileCrowns}
+              stats={ownTileStats}
+            />
+          </div>
+        )}
         {!posted && !launching && (
           <button
             type="button"
@@ -2070,7 +2112,7 @@ function Globe({
       </div>
 
       {/* the crown reminder after 7 PM, low on the left */}
-      {crownDue && crownLate && !crownGone && !launching && !coreOpen && feat === null && (
+      {nudgeOn && (
         <CrownNudge
           open={crownOn}
           big={Math.round(Math.min(L.w / 2 - 16, L.h / 2 - 60))}
@@ -2383,33 +2425,49 @@ function Globe({
       )}
 
       {/* today's song from under someone's globe, over their globe */}
-      {loose && coreData && (
+      {loose && (loose.daily || coreData) && (
         <div className="fixed inset-0 z-[505]">
           <Feature
             key={loose.post.id}
-            post={loose.post}
+            post={loose.post.id === myPost?.id ? myPost : loose.post}
             me={me}
-            who={coreWho ? coreWho.display_name : "You"}
-            avatar={coreData.profile.avatar_url ?? null}
-            timeZone={coreData.profile.timezone ?? "UTC"}
+            who={!loose.daily && coreWho ? coreWho.display_name : "You"}
+            avatar={(loose.daily ? (myAvatar ?? me.avatar_url) : coreData?.profile.avatar_url) ?? null}
+            timeZone={(loose.daily ? me.timezone : coreData?.profile.timezone) ?? "UTC"}
             cover={L.cover}
             dark={darkOn}
             left={L.cx - L.cover / 2}
             top={L.cy - L.cover / 2 - FEATURE_HEAD}
             flipped={flipped}
             onFlip={() => setFlipped((f) => !f)}
-            onClose={() => setLoose(null)}
-            onPush={pushToday}
-            onCore={() => setLoose(null)}
+            onClose={() => {
+              if (loose.post.user_id === me.id) refreshOwnStats(api, loose.post.id);
+              setLoose(null);
+            }}
+            onPush={(cover) => {
+              if (loose.post.user_id === me.id) refreshOwnStats(api, loose.post.id);
+              pushToday(cover);
+            }}
+            onCore={() => {
+              setLoose(null);
+              if (loose.daily) void openCore(null);
+            }}
             api={api}
             onBlocked={() => window.location.reload()}
+            {...(loose.post.user_id === me.id && loose.post.id === myPost?.id
+              ? {
+                  onRedo: canRedo ? () => onRedo(loose.post) : undefined,
+                  onRedone: () => onRedoneLoose(loose.post),
+                  onPhoto: canPhoto ? (file: File | null) => onPhoto(myPost, file) : undefined,
+                }
+              : {})}
             crown={
-              coreWho && coreAdded && myPost && landed && api.ranks
+              !loose.daily && coreWho && coreAdded && myPost && landed && api.ranks
                 ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
                 : undefined
             }
             lol={
-              coreWho && loose.post.repeat && api.lols
+              !loose.daily && coreWho && loose.post.repeat && api.lols
                 ? { on: !!lolMap[loose.post.id]?.mine, n: lolMap[loose.post.id]?.n ?? 0, set: (on: boolean) => lolSet(loose.post.id, on) }
                 : undefined
             }

@@ -187,7 +187,8 @@ const STEPS: Step[] = [
         </p>
         <p>
           <b>Play</b> hears a sample here; the arrow opens the whole song in your music app. The <b>TopTracks</b> tab
-          on the left lists today&apos;s songs.
+          on the left lists today&apos;s songs. Once you&apos;ve posted, your own song sits at the bottom with its
+          saves, likes, notes and crowns so far.
         </p>
       </>
     ),

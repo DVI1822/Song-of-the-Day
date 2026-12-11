@@ -4,8 +4,9 @@ import { useState, type Ref, type RefObject } from "react";
 import type { Post } from "@/lib/types";
 import { Cover, GlobePlusIcon, glass } from "./ui";
 import { CautionTape, DunceCap } from "./Dunce";
-import { CrownTally } from "./LiveCrowns";
 import type { CrownOn } from "@/lib/types";
+import type { PostStats } from "./api";
+import { StatRow } from "./OwnStats";
 
 // The cover on the tile under someone's globe, in px. The open card shrinks
 // back to exactly this.
@@ -14,6 +15,8 @@ export const TODAY_TILE = 60;
 // Under anyone's globe: the song they picked today. Tap it and its card grows
 // out of the cover; swipe the card away and it shrinks back into it
 // (GlobeApp: openToday, pushToday). Before they've picked, a line saying so.
+// Your own tile also sits at the bottom of the daily Globe (`inline`), and
+// carries a line of counts: saves, likes, notes and crowns (OwnStats.tsx).
 export function TodayTile({
   post,
   first,
@@ -25,24 +28,29 @@ export function TodayTile({
   coverRef,
   rootRef,
   crowns,
+  stats,
+  inline,
 }: {
   post: Post | null;
   first: string | null; // null: your own globe
   dark: boolean;
   muted: string;
-  top: number;
+  top?: number; // left out with inline
   open: boolean; // its card is up: the cover's there instead
   onOpen(): void;
   coverRef: RefObject<HTMLDivElement | null>;
   rootRef: Ref<HTMLDivElement>;
-  crowns?: CrownOn[] | null; // your own globe: crowns on it so far (LiveCrowns.tsx)
+  crowns?: CrownOn[] | null; // your own song: crowns on it so far (LiveCrowns.tsx)
+  stats?: PostStats | null; // your own song: saves, likes, notes (OwnStats.tsx)
+  inline?: boolean; // in the daily Globe's bottom column, not placed under a globe
 }) {
+  const own = crowns !== undefined || stats !== undefined;
   const label = first ? `${first}'s TopTrack today` : "Your TopTrack today";
   return (
     <div
       ref={rootRef}
-      className="absolute inset-x-0 z-[6] flex flex-col items-center gap-1.5 px-14"
-      style={{ top, opacity: 0, pointerEvents: "none" }}
+      className={inline ? "flex max-w-full flex-col items-center gap-1.5" : "absolute inset-x-0 z-[6] flex flex-col items-center gap-1.5 px-14"}
+      style={inline ? undefined : { top, opacity: 0, pointerEvents: "none" }}
     >
       <div className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
         {label}
@@ -79,11 +87,12 @@ export function TodayTile({
               </>
             )}
           </div>
-          <div className="flex min-w-0 flex-col">
+          {/* never narrower than the counts (the title truncates instead) */}
+          <div className="flex min-w-0 flex-col" style={own ? { minWidth: post.repeat ? 98 : 136 } : undefined}>
             <span className="display truncate text-[17px] leading-tight text-card-ink">{post.title}</span>
             <span className="truncate text-[13px] text-card-muted">{post.artist}</span>
+            {own && <StatRow stats={stats ?? null} crowns={post.repeat ? false : (crowns ?? null)} />}
           </div>
-          {crowns !== undefined && <CrownTally list={crowns} className="ml-1" />}
         </button>
       ) : (
         <div className="rounded-full px-4 py-2 text-[13px] font-medium" style={glass(dark)}>

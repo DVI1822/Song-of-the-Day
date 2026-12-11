@@ -36,6 +36,9 @@ import type { Core, CoreExtras, CrownedBy, CrownOn, Friend, MayKnow, Message, No
 
 export const BIO_MAX = 50;
 
+// The counts on the tile under the globe for your own song today (OwnStats.tsx).
+export type PostStats = { saves: number | null; feels: number; notes: number };
+
 // Everything the Globe asks the server for. The demo swaps in fakes.
 export type GlobeApi = {
   previewSong(url: string): Promise<{ song?: ResolvedSong; error?: string }>;
@@ -79,6 +82,9 @@ export type GlobeApi = {
   // who has crowned one of your own songs so far, live, today included
   // (only the poster gets an answer; points still land the next morning)
   postCrowns?(postId: string): Promise<CrownOn[]>;
+  // on your own song: how many saved, liked and left a note on it (saves are
+  // only countable by the poster: own_post_stats(); null until that SQL is run)
+  postStats?(postId: string): Promise<PostStats>;
   addNote(postId: string, body: string): Promise<{ note?: Note; error?: string }>;
   deleteNote(noteId: string): Promise<{ error?: string }>;
   chat: ChatApi;
@@ -331,6 +337,14 @@ export const serverApi: GlobeApi = {
     const { data: ps } = await supabase.from("profiles").select(PERSON).in("id", rows.map((r) => r.voter_id));
     const people = new Map(((ps ?? []) as Profile[]).map((p) => [p.id, p]));
     return rows.flatMap((r) => (people.has(r.voter_id) ? [{ by: people.get(r.voter_id)!, at: r.created_at }] : []));
+  },
+  async postStats(postId) {
+    const { data, error } = await createClient().rpc("own_post_stats", { p_post: postId });
+    const row = !error && Array.isArray(data) ? (data[0] as PostStats | undefined) : undefined;
+    if (row) return { saves: row.saves ?? 0, feels: row.feels ?? 0, notes: row.notes ?? 0 };
+    // before the SQL is run: likes and notes the old way, saves unknown
+    const r = await loadReactions(postId);
+    return { saves: null, feels: r?.feels.length ?? 0, notes: r?.notes.length ?? 0 };
   },
   async crowned() {
     const { data } = await createClient()
