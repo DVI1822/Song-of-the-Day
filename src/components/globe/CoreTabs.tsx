@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatDay, monthKey, monthName } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { SongPlayer, usePreview } from "./Preview";
-import { Cover, Face } from "./ui";
+import { Cover, Face, FindBox, matches } from "./ui";
 import { MY_GLOBE_MAX } from "./onGlobe";
 
 // The three tabs of a core (CoreView): Taste, Songs and People. Drawn like
@@ -434,6 +434,7 @@ export function TracksPane({
   // on someone else's core, start on Crowned once their songs are in, unless none were crowned
   const [chosen, setView] = useState<TrackView | null>(mine ? "crowned" : null);
   const [open, setOpen] = useState<string | null>(null);
+  const [q, setQ] = useState("");
   const theirCrowned = useMemo(() => (mine || !posts ? null : posts.filter((p) => (picks[p.id] ?? 0) > 0)), [mine, posts, picks]);
   const view: TrackView = chosen ?? (theirCrowned && theirCrowned.length === 0 ? "mine" : "crowned");
   const whose = first ? `${first}'s` : "Their";
@@ -450,8 +451,39 @@ export function TracksPane({
   const list = view === "saved" ? saved : view === "crowned" ? (mine ? crowned : theirCrowned) : posts;
   const todayPost = view === "mine" ? (posts?.find((p) => p.day === today) ?? null) : null;
   const rest = list && todayPost ? list.filter((p) => p.id !== todayPost.id) : list;
+  // one search across every song here, whichever sub-tab it's under
+  const search = Boolean(q || posts?.length || (mine && (saved?.length || crowned?.length))) && (
+    <FindBox
+      value={q}
+      onChange={(v) => {
+        setQ(v);
+        setOpen(null);
+      }}
+      placeholder={mine ? "Search your TopTracks" : `Search ${whose} TopTracks`}
+      label={mine ? "Search your songs, crowned songs and saved songs" : `Search ${whose} songs`}
+    />
+  );
+  if (q.trim())
+    return (
+      <div className="flex flex-col gap-3.5">
+        {search}
+        <Found
+          q={q}
+          mine={mine}
+          posts={posts}
+          crowned={mine ? crowned : null}
+          saved={mine ? saved : null}
+          today={today}
+          open={open}
+          setOpen={setOpen}
+          picks={picks}
+          feels={feels}
+        />
+      </div>
+    );
   return (
     <div className="flex flex-col gap-3.5">
+      {search}
       <div className="flex gap-1 self-start rounded-[13px] p-[3px]" style={{ background: WASH }} role="group" aria-label="Which songs">
         {views.map(([v, label]) => (
           <button
@@ -496,6 +528,89 @@ export function TracksPane({
               : view === "crowned"
                 ? "Each day, crown your favourite song on your globe. They collect here."
                 : "Your songs land here, one a day."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Searching TopTracks: one list across every song on this core, whatever
+// sub-tab it lives under, newest first. On your own core that's your songs,
+// the songs you crowned and the songs you saved, and each row says which. It
+// looks through the song, artist, album, caption and who picked it.
+function Found({
+  q,
+  mine,
+  posts,
+  crowned,
+  saved,
+  today,
+  open,
+  setOpen,
+  picks,
+  feels,
+}: {
+  q: string;
+  mine: boolean;
+  posts: Post[] | null;
+  crowned?: SavedSong[] | null;
+  saved?: SavedSong[] | null;
+  today: string;
+  open: string | null;
+  setOpen(id: string | null): void;
+  picks: Record<string, number>;
+  feels: Record<string, number>;
+}) {
+  const hits = useMemo(() => {
+    const out = new Map<string, { p: Post; tags: string[]; own: boolean }>();
+    const put = (p: Post, tag: string | null) => {
+      const by = "by" in p ? (p as SavedSong).by : null;
+      if (!matches(q, p.title, p.artist, p.album, p.caption, by?.display_name, by?.username)) return;
+      const had = out.get(p.id);
+      if (had) {
+        if (tag) had.tags.push(tag);
+      } else out.set(p.id, { p, tags: tag ? [tag] : [], own: !by });
+    };
+    for (const p of posts ?? []) put(p, null);
+    for (const p of crowned ?? []) put(p, "You crowned");
+    for (const p of saved ?? []) put(p, "Saved");
+    return [...out.values()].sort((a, b) => b.p.day.localeCompare(a.p.day));
+  }, [q, posts, crowned, saved]);
+  if (!posts && (!mine || !crowned)) return <p className="text-sm text-muted">Loading…</p>;
+  const thisYear = today.slice(0, 4);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+        {hits.length} {hits.length === 1 ? "song" : "songs"}
+      </div>
+      {hits.length ? (
+        <div className={`${card} !px-3 !py-0.5`}>
+          {hits.map(({ p, tags, own }, j) => {
+            const who = "by" in p ? `${(p as SavedSong).by.display_name.split(" ")[0]}'s song` : null;
+            const day =
+              p.day === today
+                ? "Today"
+                : p.day.slice(0, 4) !== thisYear
+                  ? formatDay(p.day, { month: "short", day: "numeric", year: "numeric" })
+                  : formatDay(p.day);
+            return (
+              <div key={p.id} className={j ? "border-t border-card-ink/[0.08]" : ""}>
+                <SongRow
+                  p={p}
+                  label={day}
+                  by={[...tags, ...(who ? [who] : [])].join(" · ") || undefined}
+                  open={open}
+                  setOpen={setOpen}
+                  picks={own ? picks : {}}
+                  feels={own ? feels : {}}
+                />
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="px-1 text-sm text-muted">
+          Nothing matches “{q.trim()}”. Try a song, an artist{mine ? " or a friend's name" : ""}.
         </p>
       )}
     </div>
@@ -684,6 +799,7 @@ export function PeoplePane({
   onPerson?: (p: Profile) => void;
 }) {
   const [who, setWho] = useState<Who>("friends");
+  const [q, setQ] = useState("");
   const ers = extras?.followers ?? [],
     ing = extras?.following ?? [];
   const back = new Set(ers.map((p) => p.id));
@@ -746,7 +862,15 @@ export function PeoplePane({
           <p className="text-sm text-muted">No one yet.</p>
         ) : (
           <div className="flex flex-col">
-            {lists[who].map((p, j) => (
+            {lists[who].length > 6 && (
+              <div className="pb-1 pt-1">
+                <FindBox value={q} onChange={setQ} placeholder="Search by name" label="Search these people by name or username" />
+              </div>
+            )}
+            {q.trim() && !lists[who].some((p) => matches(q, p.display_name, p.username)) && (
+              <p className="py-2 text-sm text-muted">No one by that name here.</p>
+            )}
+            {lists[who].filter((p) => matches(q, p.display_name, p.username)).map((p, j) => (
               <button
                 key={p.id}
                 type="button"

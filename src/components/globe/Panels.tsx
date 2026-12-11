@@ -13,7 +13,7 @@ import { SignalCore } from "./SignalCore";
 import { SongPlayer, usePreview } from "./Preview";
 import { LevelsIcon } from "./Reactions";
 import { CrownTally, CrownsSheet, useLiveCrowns } from "./LiveCrowns";
-import { Cover, Face, SearchIcon, coverRadius } from "./ui";
+import { Cover, Face, FindBox, SearchIcon, coverRadius, matches } from "./ui";
 
 type Found = Profile & { following: boolean };
 
@@ -35,19 +35,22 @@ function GlobeList({
   seenBefore,
   onOpen,
   onCore,
+  only,
 }: {
   friends: Friend[];
   seenBefore: number; // when you last looked, in ms
   onOpen(k: number): void;
   onCore(p: Profile): void;
+  only?: (f: Friend) => boolean; // searching: just the friends that match
 }) {
-  const [open, setOpen] = useState(true);
+  const [unfolded, setOpen] = useState(true);
+  const open = unfolded || Boolean(only);
   const isNew = (at: string | null | undefined) => Boolean(at) && Date.parse(at!) > seenBefore;
   const byName = (a: { f: Friend }, b: { f: Friend }) => a.f.display_name.localeCompare(b.f.display_name);
   const all = friends.map((f, k) => ({ f, k }));
   const byLatest = (a: { f: Friend }, b: { f: Friend }) =>
     a.f.post && b.f.post ? b.f.post.created_at.localeCompare(a.f.post.created_at) : a.f.post ? -1 : b.f.post ? 1 : byName(a, b);
-  const shown = all.filter((x) => !x.f.hidden).sort(byLatest);
+  const shown = all.filter((x) => !x.f.hidden && (!only || only(x.f))).sort(byLatest);
   const rows = useSlide(open ? shown.map((x) => x.f.id).join(" ") : "");
   const posted = shown.filter((x) => x.f.post).length;
   if (!shown.length) return null;
@@ -56,12 +59,12 @@ function GlobeList({
     <div className="pb-2.5">
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => !only && setOpen(!open)}
         aria-expanded={open}
         className="flex w-full items-center gap-1.5 px-2 pb-1.5 pt-2 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
       >
-        Posted today · {posted} of {shown.length}
-        <Chevron open={open} />
+        {only ? `${shown.length} ${shown.length === 1 ? "friend" : "friends"}` : `Posted today · ${posted} of ${shown.length}`}
+        {!only && <Chevron open={open} />}
       </button>
       {open &&
         shown.map(({ f, k }) => {
@@ -1093,6 +1096,7 @@ export function FriendsTab({
 }) {
   const [sub, setSub] = useState<"friends" | "add">(startAdd ? "add" : "friends");
   const [q, setQ] = useState("");
+  const [mineQ, setMineQ] = useState(""); // looking through your own friends
   const [found, setFound] = useState<Found[] | null>(null);
   const [known, setKnown] = useState<MayKnow[] | null>(api.mayKnow ? null : []);
   const [busy, setBusy] = useState<string | null>(null);
@@ -1123,6 +1127,10 @@ export function FriendsTab({
 
   const onGlobe = new Set(friends.map((f) => f.id));
   const hidden = friends.filter((f) => f.hidden).sort((a, b) => a.display_name.localeCompare(b.display_name));
+  // your own friends, narrowed by the search: name, @username, or the song they picked today
+  const looking = Boolean(mineQ.trim());
+  const isHit = (f: Friend) => matches(mineQ, f.display_name, f.username, f.post?.title, f.post?.artist);
+  const shownHidden = looking ? hidden.filter(isHit) : hidden;
   const asked = new Map(addedMe.map((p) => [p.id, p]));
   const shared = new Map((known ?? []).map((p) => [p.id, p.mutuals]));
   const suggestions = peopleYouMayKnow(known ?? [], contacts, onGlobe, asked);
@@ -1185,9 +1193,29 @@ export function FriendsTab({
 
       {sub === "friends" ? (
         <div className={inline ? "-mx-2" : "flex-1 overflow-y-auto px-2.5 pb-4"}>
-          {activity.length > 0 && <OnYourSong activity={activity} isNew={isNew} onMine={onMine} />}
-          {friends.length ? (
-            <GlobeList friends={friends} seenBefore={seenBefore} onOpen={onOpen} onCore={onCore} />
+          {friends.length > 0 && (
+            <div className="px-2 pb-1">
+              <FindBox value={mineQ} onChange={setMineQ} placeholder="Search your friends" label="Search your friends by name, username or song" />
+            </div>
+          )}
+          {activity.length > 0 && !looking && <OnYourSong activity={activity} isNew={isNew} onMine={onMine} />}
+          {looking && !friends.some(isHit) ? (
+            <div className="px-2 pb-2 pt-2 text-[13px] leading-snug text-muted">
+              No friend by that name.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setQ(mineQ.trim());
+                  setMineQ("");
+                  setSub("add");
+                }}
+                className="font-semibold text-accent-deep"
+              >
+                Look them up in Add
+              </button>
+            </div>
+          ) : friends.length ? (
+            <GlobeList friends={friends} only={looking ? isHit : undefined} seenBefore={seenBefore} onOpen={onOpen} onCore={onCore} />
           ) : (
             <div className="px-2 pb-2 pt-1 text-[13px] leading-snug text-muted">
               No one on your globe yet.{" "}
@@ -1196,7 +1224,7 @@ export function FriendsTab({
               </button>
             </div>
           )}
-          {hidden.length > 0 && <Hidden people={hidden} onShow={onShow} onCore={onCore} />}
+          {shownHidden.length > 0 && <Hidden people={shownHidden} onShow={onShow} onCore={onCore} />}
         </div>
       ) : (
         <>

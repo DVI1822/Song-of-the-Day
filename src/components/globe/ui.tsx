@@ -90,6 +90,48 @@ export const SearchIcon = () => (
   </svg>
 );
 
+// A search box for your own things (friends, songs): a paper pill with the
+// magnifier, and an x to clear it once there's something typed.
+export function FindBox({ value, onChange, placeholder, label }: { value: string; onChange(v: string): void; placeholder: string; label: string }) {
+  return (
+    <label className="flex h-[42px] items-center gap-2 rounded-[21px] border border-card-ink/12 bg-card-ink/[0.04] pl-3.5 pr-1">
+      <SearchIcon />
+      <input
+        type="search"
+        enterKeyHint="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+        placeholder={placeholder}
+        aria-label={label}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted/70 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value && (
+        <button type="button" onClick={() => onChange("")} aria-label="Clear search" className="flex h-9 w-9 flex-none items-center justify-center text-muted">
+          <CloseIcon size={14} />
+        </button>
+      )}
+    </label>
+  );
+}
+
+// Does every word typed show up somewhere in these bits of text? Case and
+// accents don't matter, so "beyonce" finds Beyoncé.
+export function matches(q: string, ...bits: (string | null | undefined)[]) {
+  const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const hay = fold(bits.filter(Boolean).join(" "));
+  return fold(q)
+    .replace(/^@/, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.includes(w));
+}
+
 // Someone's little circle in a list: their picture if they've chosen one,
 // otherwise their initials.
 export function Face({
