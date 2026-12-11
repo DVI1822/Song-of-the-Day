@@ -564,6 +564,20 @@ function Globe({
   const storyOf: StoryOf = {
     songs: [...friends.flatMap((f) => (!f.hidden && f.post ? [f.post] : [])), ...mySongs],
     world: () => ({ kind: setting.current.kind, weather, geo: m.current.geo }),
+    // your numbers, for a Story whose song has no photo or caption: people on
+    // your globe, every crown you've won and your place on the All time board
+    stats: async () => {
+      const board = api.ranks ? await api.ranks.board().catch(() => []) : [];
+      const pts = (x: (typeof board)[number]) => x.all ?? 0;
+      const mine = board.find((x) => x.who === me.id);
+      const crowns = mine ? pts(mine) : 0;
+      const all = board.some((x) => x.all != null);
+      return {
+        friends: friends.filter((f) => !f.hidden).length,
+        crowns,
+        rank: all && crowns > 0 ? board.filter((x) => pts(x) > crowns).length + 1 : null,
+      };
+    },
   };
   const [inviteStory, setInviteStory] = useState(false);
   // Invite's Story is your song Story: today's song, or your latest
