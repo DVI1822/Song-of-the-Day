@@ -433,29 +433,31 @@ function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: F
   x.textAlign = "center";
 
   // the song's card, under its cover
-  const cw = 400 * S,
-    ch = 116 * S,
+  // smaller beside the cover and card, which take the room above it
+  const k = low ? 0.78 : 1;
+  const cw = (low ? 330 : 400) * S,
+    ch = 116 * k * S,
     l = (W - cw) / 2,
-    t = (low ? 712 : 648) * S;
+    t = (low ? 762 : 648) * S;
   inkCard(x, l, t, cw, ch, 24 * S);
   const kicker = `${first.toUpperCase()}'S ${input.today ? "TOPTRACK TODAY" : "LATEST TOPTRACK"}`;
-  x.font = body(700)(12.5 * S);
-  x.letterSpacing = `${1.6 * S}px`;
+  x.font = body(700)(12.5 * k * S);
+  x.letterSpacing = `${1.6 * k * S}px`;
   const kw = x.measureText(kicker).width,
     ax = W / 2 - (kw + 42 * S) / 2 + 15 * S;
-  avatarDot(x, avatar, first, ax, t + 28 * S, 15 * S, body);
+  avatarDot(x, avatar, first, ax, t + 28 * k * S, 15 * k * S, body);
   x.fillStyle = "rgba(13,42,63,0.72)";
   x.textAlign = "left";
   x.textBaseline = "middle";
-  x.fillText(kicker, ax + 25 * S, t + 29 * S);
+  x.fillText(kicker, ax + 25 * k * S, t + 29 * k * S);
   x.letterSpacing = "0px";
   x.textAlign = "center";
   x.textBaseline = "alphabetic";
   x.fillStyle = NAVY;
-  x.fillText(fitText(x, input.post.title, 36 * S, hand, cw - 40 * S), W / 2, t + 82 * S);
+  x.fillText(fitText(x, input.post.title, 36 * k * S, hand, cw - 40 * S), W / 2, t + 82 * k * S);
   x.fillStyle = "rgba(13,42,63,0.75)";
-  x.fillText(fitText(x, input.post.artist, 16 * S, body(400), cw - 40 * S), W / 2, t + 104 * S);
-  pill(x, "Join me on TopTrack", sub, (low ? 888 : 868) * S, body);
+  x.fillText(fitText(x, input.post.artist, 16 * k * S, body(400), cw - 40 * S), W / 2, t + 104 * k * S);
+  pill(x, "Join me on TopTrack", sub, (low ? 892 : 868) * S, body);
   return c;
 }
 
@@ -484,7 +486,7 @@ function wrap(x: Ctx, s: string, max: number, most: number) {
 // The tilted card beside your cover, painted once, upright (it's turned as
 // it's drawn): the photo and caption you posted with the song, like a
 // snapshot with writing under it. With neither, your numbers instead.
-const NOTE_W = 224,
+const NOTE_W = 188, // a 160 photo, as big as the cover
   PAD = 10; // room round the card for its shadow
 function paintNote(input: StoryInput, photo: HTMLImageElement | null, fonts: Fonts) {
   const body = (w: number) => (px: number) => `${w} ${px}px ${fonts.body}`,
@@ -497,9 +499,9 @@ function paintNote(input: StoryInput, photo: HTMLImageElement | null, fonts: Fon
 
   let draw: (x: Ctx, l: number, t: number) => void, ch: number;
   if (photo || caption) {
-    const size = photo ? 23 : 26;
+    const size = photo ? 21 : 22;
     measure.font = hand(size * S);
-    const lines = caption ? wrap(measure, caption, inner, photo ? 4 : 7) : [];
+    const lines = caption ? wrap(measure, caption, inner, photo ? 5 : 8) : [];
     const lh = size * 1.12 * S;
     const ph = photo ? inner : 0;
     ch = m + ph + (lines.length ? (photo ? 10 * S : 8 * S) + lines.length * lh + 8 * S : 0) + m + (photo && !lines.length ? 22 * S : 0);
@@ -529,7 +531,7 @@ function paintNote(input: StoryInput, photo: HTMLImageElement | null, fonts: Fon
     const st = input.stats ?? { friends: 0, crowns: 0, rank: null };
     const first = (input.name.split(" ")[0] || input.name).toUpperCase();
     const rows: { n: string; label: string; icon: "crown" | "rank" | "people" }[] = [
-      { n: String(st.crowns), label: st.crowns === 1 ? "crown won" : "crowns won", icon: "crown" },
+      { n: String(st.crowns), label: st.crowns === 1 ? "crown" : "crowns", icon: "crown" },
       ...(st.rank ? [{ n: `#${st.rank}`, label: "all time", icon: "rank" as const }] : []),
       { n: String(st.friends), label: st.friends === 1 ? "friend" : "friends", icon: "people" },
     ];
@@ -553,19 +555,19 @@ function paintNote(input: StoryInput, photo: HTMLImageElement | null, fonts: Fon
           x.strokeStyle = "rgba(13,42,63,0.18)";
           x.stroke();
         }
-        const ix = l + m + 26 * S;
+        const ix = l + m + 22 * S;
         if (r.icon === "crown") drawCrown(x, ix, cy + 11 * S, 40 * S);
         else if (r.icon === "people") drawPeople(x, ix, cy);
         else drawMedal(x, ix, cy);
         x.textAlign = "left";
         x.textBaseline = "alphabetic";
         x.fillStyle = NAVY;
-        x.font = `${44 * S}px ${fonts.londrina}`;
-        x.fillText(r.n, l + m + 58 * S, cy + 16 * S);
+        x.font = `${40 * S}px ${fonts.londrina}`;
+        x.fillText(r.n, l + m + 54 * S, cy + 15 * S);
         const nw = x.measureText(r.n).width;
-        x.font = body(600)(16 * S);
+        x.font = body(600)(15 * S);
         x.fillStyle = "rgba(13,42,63,0.75)";
-        x.fillText(r.label, l + m + 58 * S + nw + 8 * S, cy + 14 * S);
+        x.fillText(r.label, l + m + 54 * S + nw + 7 * S, cy + 13 * S);
       });
     };
   }
@@ -672,8 +674,8 @@ export type Prepared = Awaited<ReturnType<typeof prepare>>;
 // where the cover and the card sit (stage px, centers; turns in radians)
 const TILT = (30 * Math.PI) / 180;
 const COVER_ALONE = { x: SW / 2, y: 505, size: 220, turn: -0.05 };
-const NOTE = { x: 168, y: 468, turn: TILT }; // the card's lower-left corner
-const COVER_BY = { x: 136, y: 604, size: 176, turn: -TILT };
+const NOTE = { x: 372, y: 505, turn: TILT }; // the card's center
+const COVER_BY = { x: 120, y: 565, size: 160, turn: -TILT }; // as big as the photo
 
 let last = -1;
 // One frame, t seconds in.
@@ -715,24 +717,18 @@ export function drawFrame(x: Ctx, s: Prepared, t: number) {
   x.drawImage(s.wordmark, (W - s.wordmark.width) / 2 + 6 * S, 30 * S);
 
   if (s.note) {
-    // the card, tipped to the right, up and right of the cover
-    // placed by its lower-left corner, so the cover just catches it however
-    // tall the card is
+    // the card, tipped to the right, beside the cover
     const n = s.note,
-      bob = Math.sin(t * 1.2 + 2) * 3 * S,
-      hw = n.width / 2 - PAD * S,
-      hh = n.height / 2 - PAD * S,
-      cx = NOTE.x * S + hw * Math.cos(NOTE.turn) + hh * Math.sin(NOTE.turn),
-      cy = NOTE.y * S + hw * Math.sin(NOTE.turn) - hh * Math.cos(NOTE.turn);
+      bob = Math.sin(t * 1.2 + 2) * 3 * S;
     x.save();
-    x.translate(cx, cy + bob);
+    x.translate(NOTE.x * S, NOTE.y * S + bob);
     x.rotate(NOTE.turn + Math.sin(t * 0.9) * 0.01);
     x.drawImage(n, -n.width / 2, -n.height / 2);
     x.restore();
   }
   if (s.hero) {
     // your song: its real cover, crowned, gently bobbing in front; with a
-    // card, tipped to the left on its lower-left corner
+    // card, tipped to the left beside it, just over its edge
     const on = s.note ? COVER_BY : COVER_ALONE;
     const C = on.size * S,
       bob = Math.sin(t * 1.4) * 4 * S,
