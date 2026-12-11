@@ -146,7 +146,11 @@ export function ShareSheet({ post, today, me, of, onClose, z = 490 }: { post: Po
         <div className="flex items-center gap-2 px-5 pb-2 pt-4">
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="display text-xl">Share to your Story</div>
-            <div className="truncate text-xs text-muted">Friends tap the link and land on your globe</div>
+            {/* drawing the spinning globe frame by frame takes a while on a phone:
+                say so up front so nobody thinks it's stuck */}
+            <div className={`text-xs ${ready || story === "failed" ? "truncate text-muted" : "font-semibold text-accent-deep"}`}>
+              {ready || story === "failed" ? "Friends tap the link and land on your globe" : "Your spinning globe takes about a minute to make. Keep this open."}
+            </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center">
             <CloseIcon />
