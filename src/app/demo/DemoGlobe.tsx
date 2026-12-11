@@ -398,8 +398,9 @@ const demoApi: GlobeApi = {
       await new Promise((r) => setTimeout(r, 250));
       return FRIENDS.slice(0, 9).map((f, j) => {
         const last = Math.floor(rnd(j + 40, 5) * 3);
-        return { who: f.id, month: 1 + Math.floor(rnd(j + 7, 2) * 11) + last, last };
-      }).concat([{ who: ME.id, month: 7, last: 1 }]);
+        const month = 1 + Math.floor(rnd(j + 7, 2) * 11) + last;
+        return { who: f.id, month, last, all: month + Math.floor(rnd(j + 21, 3) * 40) };
+      }).concat([{ who: ME.id, month: 7, last: 1, all: 31 }]);
     },
   },
   async loadCore(id) {

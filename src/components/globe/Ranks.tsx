@@ -225,12 +225,14 @@ export function BoardTab({
 
 // ---------------------------------------------------------------------------
 // The Leaderboard itself: the month up top, then Rank, Name and Points
-// columns, most points first. Only the one at the very top wears the little
+// columns, most points first. A switch under the crown line flips it to All
+// time: every crown ever won, through yesterday. Only the one at the very top wears the little
 // crown. Your own row opens to show who crowned you this month, and on which
 // songs; anyone else's row takes you to their globe.
 // ---------------------------------------------------------------------------
 
-type Row = { p: Profile; month: number; last: number };
+type Row = { p: Profile; month: number; last: number; all: number };
+type View = "month" | "all";
 
 export function Leaderboard({
   api,
@@ -261,6 +263,8 @@ export function Leaderboard({
   // your own row, opened: who crowned you this month
   const [mineOpen, setMineOpen] = useState(false);
   const [crownedBy, setCrownedBy] = useState<CrownedBy[] | null>(null);
+  // this month, or every crown ever (only once the database gives all-time totals)
+  const [view, setView] = useState<View>("month");
 
   // fetched on open, after your own crowning, and every 20s while open
   useEffect(() => {
@@ -291,15 +295,21 @@ export function Leaderboard({
     ...friends.map((f) => ({ p: f as Profile, hidden: f.hidden })),
   ]
     .filter((r) => !r.hidden)
-    .map((r) => ({ p: r.p, month: byId.get(r.p.id)?.month ?? 0, last: byId.get(r.p.id)?.last ?? 0 }));
-  const rows = people.sort((a, b) => b.month - a.month || b.last - a.last || a.p.display_name.localeCompare(b.p.display_name));
+    .map((r) => {
+      const s = byId.get(r.p.id);
+      return { p: r.p, month: s?.month ?? 0, last: s?.last ?? 0, all: s?.all ?? 0 };
+    });
+  const hasAll = (scores ?? []).some((s) => s.all != null);
+  const all = view === "all" && hasAll;
+  const pts = (r: Row) => (all ? r.all : r.month);
+  const rows = people.sort((a, b) => pts(b) - pts(a) || b.last - a.last || a.p.display_name.localeCompare(b.p.display_name));
   // shared places for equal points: 1, 2, 2, 4
   const place = (i: number) => {
     let j = i;
-    while (j > 0 && rows[j - 1].month === rows[i].month) j--;
+    while (j > 0 && pts(rows[j - 1]) === pts(rows[i])) j--;
     return j + 1;
   };
-  const top = rows[0]?.month ?? 0;
+  const top = rows[0] ? pts(rows[0]) : 0;
   // who reposted one of their old songs today: they wear the dunce cap here all day (Dunce.tsx)
   const today = todayIn(me.timezone);
   const dunces = new Set([
@@ -311,16 +321,19 @@ export function Leaderboard({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {crown && <CrownLeft state={crown} onCrown={onCrown} />}
+      {hasAll && <ViewSwitch view={view} month={monthName(month, false)} onView={setView} />}
       <div className="flex-none px-[18px] pb-2">
-        <div className="display text-[26px] leading-none">{monthName(month, false)}</div>
+        <div className="display text-[26px] leading-none">{all ? "All time" : monthName(month, false)}</div>
         <div className="pt-1 text-[11px] text-muted">
-          {month.slice(0, 4)} · {month === monthKey(todayIn(me.timezone)) ? "points through yesterday" : "final points"}
+          {all
+            ? "every crown ever, through yesterday"
+            : `${month.slice(0, 4)} · ${month === monthKey(todayIn(me.timezone)) ? "points through yesterday" : "final points"}`}
         </div>
       </div>
       <div className="flex flex-none items-center gap-2.5 border-b border-current/10 px-[18px] pb-1.5" aria-hidden>
         <span className={`${col} w-6 text-center`}>Rank</span>
         <span className={`${col} flex-1 pl-[42px]`}>Name</span>
-        <span className={`${col} text-right`}>Points</span>
+        <span className={`${col} text-right`}>{all ? "Crowns" : "Points"}</span>
       </div>
       <div className="flex-1 overflow-y-auto px-2.5 pb-4 pt-1">
         {scores === null ? (
@@ -328,7 +341,9 @@ export function Leaderboard({
         ) : (
           <>
             {top === 0 && (
-              <div className="px-2 pb-2 pt-1 text-[13px] leading-snug text-muted">No points yet this month. Today&apos;s crowns count tomorrow morning.</div>
+              <div className="px-2 pb-2 pt-1 text-[13px] leading-snug text-muted">
+                {all ? "No crowns yet." : "No points yet this month."} Today&apos;s crowns count tomorrow morning.
+              </div>
             )}
             {rows.map((r, i) => {
               const mine = r.p.id === me.id;
@@ -342,13 +357,13 @@ export function Leaderboard({
                     aria-expanded={mine ? mineOpen : undefined}
                     aria-label={
                       mine
-                        ? `You, ${r.month} points this month. ${mineOpen ? "Hide" : "See"} who crowned you`
-                        : `${r.p.display_name}, ${r.month} points this month`
+                        ? `You, ${pts(r)} ${all ? "crowns all time" : "points this month"}. ${mineOpen ? "Hide" : "See"} who crowned you`
+                        : `${r.p.display_name}, ${pts(r)} ${all ? "crowns all time" : "points this month"}`
                     }
                     className="flex h-[54px] w-full items-center gap-2.5 rounded-[14px] px-2 text-left"
                   >
                     <span className="w-6 flex-none text-center font-bubble text-[15px] font-semibold tabular-nums text-muted">
-                      {r.month > 0 ? place(i) : "–"}
+                      {pts(r) > 0 ? place(i) : "–"}
                     </span>
                     <span className="relative flex-none">
                       <Face p={r.p} size={32} />
@@ -357,7 +372,7 @@ export function Leaderboard({
                           <DunceCap width={27} stroke={1.6} />
                         </span>
                       )}
-                      {i === 0 && r.month > 0 && !dunces.has(r.p.id) && (
+                      {i === 0 && pts(r) > 0 && !dunces.has(r.p.id) && (
                         <svg aria-hidden width="20" height="15" viewBox="2 3.4 20 16" className="absolute -top-[11px] left-1/2 -translate-x-1/2 -rotate-[8deg] overflow-visible">
                           <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
                         </svg>
@@ -376,14 +391,14 @@ export function Leaderboard({
                       </span>
                       {r.last > 0 && <span className="text-[11px] font-semibold leading-tight tabular-nums text-accent">+{r.last} yesterday</span>}
                     </span>
-                    <span className="w-9 flex-none text-right font-bubble text-[17px] font-semibold tabular-nums">{r.month}</span>
+                    <span className="w-9 flex-none text-right font-bubble text-[17px] font-semibold tabular-nums">{pts(r)}</span>
                   </button>
                   {mine && mineOpen && (
                     <div className="px-1.5 pb-2 text-card-ink">
                       <CrownedByCard
                         list={crownedBy}
                         posts={mySongs}
-                        month={month}
+                        month={all ? undefined : month}
                         onPerson={onCore}
                       />
                     </div>
@@ -397,6 +412,37 @@ export function Leaderboard({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// This month or All time: two ink-edged paper halves, the chosen one filled
+// in navy.
+function ViewSwitch({ view, month, onView }: { view: View; month: string; onView(v: View): void }) {
+  const half = (v: View, label: string) => {
+    const on = view === v;
+    return (
+      <button
+        type="button"
+        role="tab"
+        aria-selected={on}
+        onClick={() => onView(v)}
+        className="h-8 flex-1 rounded-full text-[12.5px] font-semibold transition-colors duration-200"
+        style={on ? { background: INK, color: "#fffdf6" } : { color: INK }}
+      >
+        {label}
+      </button>
+    );
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label="Leaderboard period"
+      className="mx-[18px] mb-3 flex flex-none gap-1 rounded-full p-[3px]"
+      style={{ background: "#fffdf6", border: `1.8px solid ${INK}` }}
+    >
+      {half("month", month)}
+      {half("all", "All time")}
     </div>
   );
 }

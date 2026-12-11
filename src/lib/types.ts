@@ -91,9 +91,10 @@ export function needsFullName(p: Pick<Profile, "first_name" | "last_name">) {
   return !p.first_name?.trim() || !p.last_name?.trim();
 }
 
-// Someone's points on the leaderboard: this month's finished days, and what
-// yesterday's song got. Today's points arrive tomorrow.
-export type Score = { who: string; month: number; last: number };
+// Someone's points on the leaderboard: this month's finished days, what
+// yesterday's song got, and every crown they've ever won (all; missing until
+// 20261213000000_all_time_crowns.sql is run). Today's points arrive tomorrow.
+export type Score = { who: string; month: number; last: number; all?: number };
 
 // Your taste, built from the songs you've picked (lib/taste.ts), shown in the
 // core. The overview is written by Claude; the rest is counted.

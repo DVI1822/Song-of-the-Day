@@ -159,10 +159,11 @@ const supabaseRanks: RankApi = {
   },
   async board() {
     const { data } = await createClient().rpc("leaderboard");
-    return ((data ?? []) as { who: string; month_points: number; last_points: number }[]).map((r) => ({
+    return ((data ?? []) as { who: string; month_points: number; last_points: number; all_points?: number }[]).map((r) => ({
       who: r.who,
       month: r.month_points,
       last: r.last_points,
+      ...(r.all_points != null ? { all: r.all_points } : {}),
     }));
   },
 };
