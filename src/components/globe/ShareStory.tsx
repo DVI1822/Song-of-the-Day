@@ -99,7 +99,9 @@ type Me = { name: string; username: string; avatar: string | null };
 
 // post: your song (today's, or your latest when it's opened from Invite
 // before you've posted)
-export function ShareSheet({ post, today, me, of, onClose }: { post: Post; today: boolean; me: Me; of: StoryOf; onClose(): void }) {
+// z: the sheet's layer. Inside an open song card (Feature) the default is enough; from Invite it
+// has to clear My Globe (CoreView, z 500), or it opens hidden behind the Friends panel.
+export function ShareSheet({ post, today, me, of, onClose, z = 490 }: { post: Post; today: boolean; me: Me; of: StoryOf; onClose(): void; z?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { story, at } = useStory(canvas, post, today, me, of);
   const [copied, setCopied] = useState(false);
@@ -125,7 +127,7 @@ export function ShareSheet({ post, today, me, of, onClose }: { post: Post; today
   const pill = "flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold";
 
   return (
-    <div className="fixed inset-0 z-[490] flex flex-col justify-end">
+    <div className="fixed inset-0 flex flex-col justify-end" style={{ zIndex: z }}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 cursor-default bg-[#0D2A3F]/30" />
       <div
         role="dialog"
