@@ -503,8 +503,17 @@ function Globe({
   // Tiles share the globe: a few songs get big tiles (up to 140px on a phone)
   // so it never feels empty, shrinking as more arrive, down to 80px, and only
   // past ~30 songs smaller still, packed close so the gaps stay small.
-  const roomy = Math.min(140 * L.s, (80 * L.s * 16) / keys.length);
-  const packed = Math.max(46 * L.s, Math.min(80 * L.s, L.R * Math.sqrt((4 * Math.PI) / Math.max(keys.length, 12)) * 0.76));
+  // On the daily Globe it's the songs posted today that count, not how many
+  // friends you have: a spot still waiting for its song is a third the size,
+  // so it only takes up a ninth of a tile's room. 50 friends with 15 songs
+  // today keep tiles about as big as 20 songs would.
+  const crowd = useMemo(() => {
+    if (theirPeople || coreOpen) return keys.length; // people globes: everyone's a full tile
+    const songs = daily.filter((i) => friends[i].post).length + (myPost ? 1 : 0);
+    return Math.max(1, songs + (keys.length - songs) * WAIT_SIZE * WAIT_SIZE);
+  }, [keys, theirPeople, coreOpen, daily, friends, myPost]);
+  const roomy = Math.min(140 * L.s, (80 * L.s * 16) / crowd);
+  const packed = Math.max(46 * L.s, Math.min(80 * L.s, L.R * Math.sqrt((4 * Math.PI) / Math.max(crowd, 12)) * 0.76));
   const half = Math.round(Math.max(roomy, packed)) / 2;
   const Rb = L.R + 6;
   const zFeat = (() => {

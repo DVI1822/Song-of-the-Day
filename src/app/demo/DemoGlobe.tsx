@@ -496,12 +496,18 @@ const ACTIVITY: Activity[] = [
   { kind: "feel", id: "a3", at: new Date(now.getTime() - 2_400_000).toISOString(), user: FRIENDS[1] },
 ];
 
-export function DemoGlobe({ count }: { count?: number }) {
+// posted: only that many friends have a song today (/demo?friends=50&posted=15)
+export function DemoGlobe({ count, posted }: { count?: number; posted?: number }) {
+  let friends = count ? [...FRIENDS, ...moreFriends(count)] : FRIENDS;
+  if (posted !== undefined) {
+    let left = posted;
+    friends = friends.map((f) => (f.post && left-- > 0 ? f : { ...f, post: null }));
+  }
   return (
     <GlobeApp
       me={ME}
       myPost={null}
-      friends={count ? [...FRIENDS, ...moreFriends(count)] : FRIENDS}
+      friends={friends}
       mySongs={MY_SONGS}
       redoUsed={false}
       addedMe={ADDED_ME}
