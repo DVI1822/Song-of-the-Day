@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveProfile } from "@/app/actions";
 import { buttonClass, inputClass } from "@/components/Shell";
 
@@ -8,7 +8,11 @@ export function ProfileForm({
   submitLabel,
   initial,
   askPhone = false,
+  stay = false,
+  onSaved,
 }: {
+  stay?: boolean; // in the My profile panel: save in place instead of leaving the page
+  onSaved?: () => void;
   submitLabel: string;
   askPhone?: boolean; // new accounts: an optional number so friends find them from contacts
   initial?: { username: string; display_name: string; first_name?: string | null; last_name?: string | null };
@@ -19,6 +23,11 @@ export function ProfileForm({
   const first = initial?.first_name ?? guessFirst ?? "";
   const last = initial?.last_name ?? rest.join(" ");
   const [timezone, setTimezone] = useState("UTC");
+  const onSavedRef = useRef(onSaved);
+  useEffect(() => void (onSavedRef.current = onSaved));
+  useEffect(() => {
+    if (state?.ok) onSavedRef.current?.();
+  }, [state]);
   useEffect(() => {
     // Your midnight is when your song moves to the archive.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -93,7 +102,9 @@ export function ProfileForm({
         </label>
       )}
       <input type="hidden" name="timezone" value={timezone} />
+      {stay && <input type="hidden" name="stay" value="1" />}
       {state?.error && <p className="text-sm text-accent-deep">{state.error}</p>}
+      {state?.ok && !pending && <p className="text-sm font-semibold text-[#2E7D4F]">Saved.</p>}
       <button className={buttonClass} disabled={pending}>
         {pending ? "Saving…" : submitLabel}
       </button>

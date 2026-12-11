@@ -239,6 +239,12 @@ html[data-app="ios"] .page-scroll {
     transform: translateX(-60px);
   }
 }
+@keyframes panel-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(60px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   /* anything inside [data-motion] keeps moving (the song's buttons) */

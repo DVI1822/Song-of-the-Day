@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { CrownCount } from "./CrownCount";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { addDays, initials, streak, todayIn } from "@/lib/day";
@@ -10,6 +9,7 @@ import { ChatIcon } from "./Chat";
 import { CrownedByCard, PeoplePane, Shelf, TastePane, TracksPane, type ShelfItem } from "./CoreTabs";
 import { Safety } from "./Safety";
 import { Person } from "./Person";
+import { ProfilePane } from "./ProfilePane";
 import { PanelSwipe } from "./pull";
 import { BackIcon, glass, TabIcon } from "./ui";
 
@@ -85,6 +85,8 @@ export function CoreView({
 }) {
   const [flagging, setFlagging] = useState(false);
   const [tab, setTab] = useState<Tab | null>(startTab ?? null);
+  // your own globe: My profile, slid out from the right
+  const [meOpen, setMeOpen] = useState(false);
   const onTabRef = useRef(onTab);
   useEffect(() => void (onTabRef.current = onTab));
   // braces: an effect may only return a clean-up function
@@ -116,6 +118,7 @@ export function CoreView({
     setCrownsOpen(false);
     setCrownedBy(null);
     setTab(startTab ?? null);
+    setMeOpen(false);
     setFlagging(false);
   }
   useEffect(() => {
@@ -191,7 +194,10 @@ export function CoreView({
   const panelTop = Math.max(96, tabTop - 50);
   const panelW = Math.max(240, w - 58);
   const panelH = Math.max(260, h - panelTop - 100);
-  const pick = (t: Tab) => setTab((now) => (now === t ? null : t));
+  const pick = (t: Tab) => {
+    setMeOpen(false);
+    setTab((now) => (now === t ? null : t));
+  };
   // tell the Globe where the header ends (it grows with a bio), so it sits below
   const headRef = useRef<HTMLDivElement>(null);
   // their picture, enlarged: where the small one was when it was tapped
@@ -383,17 +389,56 @@ export function CoreView({
         </PanelSwipe>
       )}
 
-      {/* your profile and settings: a tab on the right, straight across from TopTracks */}
+      {/* your profile and settings: a tab on the right, straight across from TopTracks; it slides out like the others */}
       {mine && (
-        <Link
-          href="/settings"
-          aria-label="My profile: name, phone, notifications, settings"
+        <button
+          type="button"
+          onClick={() => {
+            setTab(null);
+            setMeOpen((o) => !o);
+          }}
+          aria-expanded={meOpen}
+          aria-controls="tt-me-panel"
+          aria-label="My profile: name, phone, notifications, log out"
           className="pointer-events-auto absolute right-0 z-[4] box-border flex h-[104px] w-[38px] flex-col items-center justify-center gap-2 rounded-l-[18px] !border-r-0"
-          style={{ ...glass(night), top: tabTop }}
+          style={{
+            ...glass(night),
+            top: tabTop,
+            ...(meOpen ? { background: "#FFFFFF", boxShadow: "inset -3px 0 0 #D7262B, 0 8px 30px -14px rgba(13,42,63,0.3)" } : {}),
+          }}
         >
           <ProfileIcon />
           <span className="whitespace-nowrap text-[11px] font-semibold tracking-[0.06em] [writing-mode:vertical-rl]">My profile</span>
-        </Link>
+        </button>
+      )}
+      {mine && meOpen && (
+        <PanelSwipe
+          side="right"
+          onClose={() => setMeOpen(false)}
+          id="tt-me-panel"
+          className="pointer-events-auto absolute right-[46px] z-[5] box-border flex flex-col overflow-hidden rounded-[26px]"
+          style={{
+            top: panelTop,
+            width: panelW,
+            height: panelH,
+            ...glass(night),
+            background: "#F7F5EF",
+            boxShadow: "-18px 0 50px -28px rgba(0,0,0,0.7)",
+            animation: "panel-in-right .26s ease-out",
+          }}
+        >
+          <div className="flex flex-none items-center py-1.5 pl-[18px] pr-1.5 pt-3">
+            <h2 className="display min-w-0 truncate text-lg">My profile</h2>
+            <button type="button" onClick={() => setMeOpen(false)} aria-label="Close" className="ml-auto flex h-11 w-11 items-center justify-center">
+              <span className="rotate-180">
+                <BackIcon />
+              </span>
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-6">
+            <ProfilePane />
+          </div>
+        </PanelSwipe>
       )}
 
       {/* back to the daily Globe: a red tab on the right, straight across from where My Globe was */}
