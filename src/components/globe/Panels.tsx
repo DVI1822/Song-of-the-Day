@@ -27,7 +27,7 @@ const Kicker = ({ children }: { children: React.ReactNode }) => (
 // its poster rises to the top and everyone else slides down. Beside each
 // one, their streak, their song today (tap to fly to it, or an empty ring if
 // they haven't posted) and their core. Anything new since you last looked
-// gets a dot. It folds up under its header, like a drop-down.
+// gets marked: a new song gets "new" stamped beside it. It folds up under its header, like a drop-down.
 // ---------------------------------------------------------------------------
 
 function GlobeList({
@@ -78,7 +78,7 @@ function GlobeList({
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-sm font-semibold">{f.display_name}</span>
                     {Boolean(f.streak) && <Streak days={f.streak!} />}
-                    {(back || isNew(p?.created_at)) && <NewDot />}
+                    {isNew(p?.created_at) ? <NewStamp /> : back && <NewDot />}
                   </div>
                   <div className="truncate text-[11px] text-muted">
                     {back
@@ -233,7 +233,7 @@ export function GlobeTab({
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-[15px] font-semibold leading-tight">{p.title}</span>
-                      {Date.parse(p.created_at) > seenBefore && <NewDot />}
+                      {Date.parse(p.created_at) > seenBefore && <NewStamp />}
                     </div>
                     {p.artist && <div className="truncate text-xs text-muted">{p.artist}</div>}
                     <div className="flex min-w-0 items-center gap-1.5 pt-0.5">
@@ -928,6 +928,17 @@ const CoreButton = ({ name, onClick }: { name: string; onClick(): void }) => (
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const NewDot = () => <span aria-hidden className="h-2 w-2 flex-none rounded-full bg-accent" />;
+
+// A song that came in since you last looked: "new" in small red letters, in
+// the TopTrack wordmark's font, turned 45° clockwise like it was stamped on.
+const NewStamp = () => (
+  <span
+    className="mx-0.5 flex-none select-none text-[11px] lowercase leading-none text-accent"
+    style={{ fontFamily: "var(--font-londrina), 'Londrina Solid', sans-serif", transform: "rotate(45deg)", letterSpacing: "0.02em" }}
+  >
+    new
+  </span>
+);
 
 const PlusIcon = () => (
   <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
