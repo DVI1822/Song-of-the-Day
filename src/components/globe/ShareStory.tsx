@@ -107,7 +107,9 @@ type Me = { name: string; username: string; avatar: string | null };
 
 // post: your song (today's, or your latest when it's opened from Invite
 // before you've posted)
-export function ShareSheet({ post, today, me, of, onClose }: { post: Post; today: boolean; me: Me; of: StoryOf; onClose(): void }) {
+// z: the sheet's layer. Inside an open song card (Feature) the default is enough; from Invite it
+// has to clear My Globe (CoreView, z 500), or it opens hidden behind the Friends panel.
+export function ShareSheet({ post, today, me, of, onClose, z = 490 }: { post: Post; today: boolean; me: Me; of: StoryOf; onClose(): void; z?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { story, at } = useStory(canvas, post, today, me, of);
   const [copied, setCopied] = useState(false);
@@ -133,7 +135,7 @@ export function ShareSheet({ post, today, me, of, onClose }: { post: Post; today
   const pill = "flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold";
 
   return (
-    <div className="fixed inset-0 z-[490] flex flex-col justify-end">
+    <div className="fixed inset-0 flex flex-col justify-end" style={{ zIndex: z }}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 cursor-default bg-[#0D2A3F]/30" />
       <div
         role="dialog"
@@ -144,7 +146,11 @@ export function ShareSheet({ post, today, me, of, onClose }: { post: Post; today
         <div className="flex items-center gap-2 px-5 pb-2 pt-4">
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="display text-xl">Share to your Story</div>
-            <div className="truncate text-xs text-muted">Friends tap the link and land on your globe</div>
+            {/* drawing the spinning globe frame by frame takes a while on a phone:
+                say so up front so nobody thinks it's stuck */}
+            <div className={`text-xs ${ready || story === "failed" ? "truncate text-muted" : "font-semibold text-accent-deep"}`}>
+              {ready || story === "failed" ? "Friends tap the link and land on your globe" : "Your spinning globe takes about a minute to make. Keep this open."}
+            </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center">
             <CloseIcon />

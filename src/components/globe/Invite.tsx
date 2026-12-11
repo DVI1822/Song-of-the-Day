@@ -15,12 +15,19 @@ const useOrigin = () =>
     () => window.location.origin,
     () => "",
   );
+const MENU_W = 200;
 const inviteMessage = (link: string) => `Come put your top track on my globe: ${link}`;
 
+// The menu opens under the button, lined up with whichever edge of it keeps the menu on screen:
+// beside the TopTracks header the button sits on the left, so the menu runs right; in My Globe,
+// Friends > Add, it sits at the right edge of the panel, so the menu has to run left (it used to
+// run right there and was cut off by the panel's edge, with Share to Story hidden under the
+// Daily Globe tab).
 export function InviteButton({ username, onStory }: { username: string; onStory?(): void }) {
   const origin = useOrigin();
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [toLeft, setToLeft] = useState(false);
   const link = inviteUrl(origin, username);
 
   const share = async () => {
@@ -39,7 +46,15 @@ export function InviteButton({ username, onStory }: { username: string; onStory?
     <span className="relative inline-flex">
     <button
       type="button"
-      onClick={onStory ? () => setAsking((a) => !a) : share}
+      onClick={
+        onStory
+          ? (e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setToLeft(r.left + MENU_W > window.innerWidth - 12);
+              setAsking((a) => !a);
+            }
+          : share
+      }
       aria-expanded={onStory ? asking : undefined}
       className="flex h-9 flex-none items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-semibold text-white active:scale-95"
     >
@@ -51,8 +66,8 @@ export function InviteButton({ username, onStory }: { username: string; onStory?
         <button type="button" aria-label="Close" onClick={() => setAsking(false)} className="fixed inset-0 z-[60] cursor-default" />
         <span
           role="menu"
-          className="absolute left-0 top-11 z-[61] flex w-[200px] flex-col gap-1 rounded-[22px] border-[2.5px] border-[#0d2a3f] bg-[#fffdf6] p-1.5 text-[#0d2a3f]"
-          style={{ boxShadow: "4px 5px 0 #0d2a3f" }}
+          className={`absolute ${toLeft ? "right-0" : "left-0"} top-11 z-[61] flex flex-col gap-1 rounded-[22px] border-[2.5px] border-[#0d2a3f] bg-[#fffdf6] p-1.5 text-[#0d2a3f]`}
+          style={{ width: MENU_W, boxShadow: "4px 5px 0 #0d2a3f" }}
         >
           <button type="button" role="menuitem" onClick={share} className={choice}>
             <ShareIcon />

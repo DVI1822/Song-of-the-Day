@@ -2322,6 +2322,7 @@ function Globe({
           me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }}
           of={storyOf}
           onClose={() => setInviteStory(false)}
+          z={530}
         />
       )}
       {feat !== null && featPost && (
