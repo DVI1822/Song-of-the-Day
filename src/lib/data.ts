@@ -93,6 +93,30 @@ const backAt = (addedAt: Map<string, string>, id: string, followedAt: string) =>
   return at && Date.parse(at) > Date.parse(followedAt) ? at : null;
 };
 
+// How active each of these people is: songs in the last 30 days and the day
+// of their latest one. null if the friend_activity migration hasn't been run.
+export async function activityFor(
+  supabase: Supabase,
+  ids: string[],
+): Promise<Map<string, { n: number; last: string | null }> | null> {
+  if (!ids.length) return new Map();
+  const { data, error } = await supabase.rpc("friend_activity", { ids });
+  if (error || !data) return null;
+  return new Map((data as { who: string; posts: number; last_day: string | null }[]).map((r) => [r.who, { n: r.posts, last: r.last_day }]));
+}
+
+// Today's songs from these people, asked for a couple of hundred at a time
+// so the request never gets too long.
+async function todayPosts(supabase: Supabase, ids: string[]): Promise<{ data: Post[] | null; error: unknown }> {
+  const out: Post[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.from("today_posts").select("*").in("user_id", ids.slice(i, i + 200));
+    if (error) return { data: null, error };
+    out.push(...((data ?? []) as Post[]));
+  }
+  return { data: out, error: null };
+}
+
 // Days in a row each of these people has posted, still alive today. Empty
 // null (no streaks shown) if the streaks migration hasn't been run yet.
 export async function streaksFor(supabase: Supabase, ids: string[]): Promise<Map<string, number> | null> {
@@ -110,7 +134,8 @@ export async function getGlobe(profile: Profile) {
       .select("created_at, profile:profiles!follows_following_id_fkey(*)")
       .eq("follower_id", profile.id)
       .order("created_at", { ascending: true })
-      .limit(90),
+      // everyone you've added: the globes pick who gets a tile (onGlobe.ts)
+      .limit(1000),
     supabase.from("posts").select("*").eq("user_id", profile.id).order("day", { ascending: false }).limit(400),
     supabase
       .from("post_redos")
@@ -124,12 +149,13 @@ export async function getGlobe(profile: Profile) {
     .map((f) => ({ followed_at: f.created_at as string, profile: f.profile as unknown as Profile }))
     .filter((f) => f.profile);
   const ids = people.map((p) => p.profile.id);
-  const [{ data: posts }, { addedMe, addedAt }, streaks] = await Promise.all([
-    ids.length ? supabase.from("today_posts").select("*").in("user_id", ids) : Promise.resolve({ data: [] as Post[] }),
+  const [{ data: posts }, { addedMe, addedAt }, streaks, active] = await Promise.all([
+    todayPosts(supabase, ids),
     addedYou(supabase, profile.id, new Set(ids)),
     streaksFor(supabase, ids),
+    activityFor(supabase, ids),
   ]);
-  const byUser = new Map((posts as Post[]).map((p) => [p.user_id, p]));
+  const byUser = new Map((posts ?? []).map((p) => [p.user_id, p]));
   const hiddenIds = new Set((hidden ?? []).map((h) => h.hidden_id as string));
 
   const friends: Friend[] = people.map(({ profile: p, followed_at }) => ({
@@ -140,6 +166,7 @@ export async function getGlobe(profile: Profile) {
     hidden: hiddenIds.has(p.id),
     post: byUser.get(p.id) ?? null,
     streak: streaks ? (streaks.get(p.id) ?? 0) : undefined,
+    ...(active ? { active: active.get(p.id)?.n ?? 0, last_day: active.get(p.id)?.last ?? null } : {}),
   }));
   const songs = (mySongs ?? []) as Post[];
   const today = todayIn(profile.timezone);
@@ -166,7 +193,7 @@ export async function getNews(userId: string): Promise<News> {
   ]);
   const ids = (follows ?? []).map((f) => f.following_id as string);
   const [{ data: posts, error }, { addedMe, addedAt }, activity] = await Promise.all([
-    ids.length ? supabase.from("today_posts").select("*").in("user_id", ids) : Promise.resolve({ data: [] as Post[], error: null }),
+    todayPosts(supabase, ids),
     addedYou(supabase, userId, new Set(ids)),
     activityOn(supabase, mine ?? null, userId),
   ]);

@@ -144,6 +144,10 @@ const segPt = (px: number, py: number, ax: number, ay: number, bx: number, by: n
 export const RIPPLE_SPEED = 3.4, // radians of the globe a second
   RIPPLE_LIFE = 0.85;
 
+// Your own tile's key on every globe. Everyone else's key is their place in
+// the list of people (0, 1, 2…), so yours sits far past any of those.
+export const ME = 1_000_000;
+
 export class TileSim {
   bodies = new Map<number, Body>();
   t = 0;
@@ -239,7 +243,10 @@ export class TileSim {
   pos(k: number): V3 {
     let o = this.bodies.get(k);
     if (!o) {
-      const q = (k * 37) % 100;
+      // 100 spots, with your own tile on spot 63 (between two). Past the
+      // first hundred friends a list index lands between the spots, so no
+      // two tiles ever start in the same place.
+      const q = k === ME ? 63.5 : ((k * 37) % 100) + ((Math.floor(k / 100) * 0.618034) % 1);
       const lat = Math.asin(1 - ((q + 0.5) * 2) / 100),
         lon = q * 2.39996;
       const r = (j: number) => {

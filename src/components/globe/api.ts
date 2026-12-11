@@ -195,7 +195,15 @@ async function supabaseCoreExtras(userId: string): Promise<CoreExtras | null> {
     for (const r of rows) out[r.post_id] = (out[r.post_id] ?? 0) + 1;
     return out;
   };
+  // how active the people on their globe are, to pick who gets a tile when
+  // there are more than fit (onGlobe.ts); left out before the migration is run
+  const ingIds = (ing.data ?? []).map((r) => r.following_id as string);
+  const act = ingIds.length > 75 ? await supabase.rpc("friend_activity", { ids: ingIds }) : null;
+  const active = act?.data
+    ? Object.fromEntries((act.data as { who: string; posts: number; last_day: string | null }[]).map((r) => [r.who, { n: r.posts, last: r.last_day }]))
+    : undefined;
   return {
+    active,
     // before the migration is run, core_picks isn't there: no crowns yet
     picks: Object.fromEntries(((picks.data ?? []) as { post_id: string; picks: number }[]).map((r) => [r.post_id, r.picks])),
     feels: count((feels.data ?? []) as { post_id: string }[]),
