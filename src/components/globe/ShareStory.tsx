@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { inviteUrl } from "@/lib/invite";
 import type { Post } from "@/lib/types";
-import { H_STORY, SECONDS, type StoryWorld, W_STORY, drawFrame, encodeStory, prepare, videoType } from "./storyVideo";
+import { H_STORY, SECONDS, type StoryStats, type StoryWorld, W_STORY, drawFrame, encodeStory, prepare, videoType } from "./storyVideo";
 import { CloseIcon } from "./ui";
 
 // A TopTrack Story for Instagram: a short video of your doodle world and
@@ -18,7 +18,7 @@ type Story = Made | "failed" | null;
 
 // what the Story is made from: covers for the globe (songs on your globe
 // today, then your own) and your world as the Globe shows it right now
-export type StoryOf = { songs: Post[]; world(): StoryWorld };
+export type StoryOf = { songs: Post[]; world(): StoryWorld; stats?(): Promise<StoryStats> };
 
 // Draws the Story into the canvas while it records, so the preview is the
 // recording. The file is ready before the share tap, since iPhone drops
@@ -40,7 +40,15 @@ function useStory(canvas: React.RefObject<HTMLCanvasElement | null>, post: Post,
     (async () => {
       const c = canvas.current!;
       const ctx = c.getContext("2d")!;
-      const s = await prepare({ post, today, name: me.name, username: me.username, avatar: me.avatar, songs: of.songs, world: of.world() });
+      // your numbers stand in when the song has no caption and its photo is
+      // gone (photos go when the day ends) or never was; they
+      // don't hold the Story up for long
+      const stats =
+        !post.caption?.trim() && of.stats
+          ? await Promise.race([of.stats().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 2500))])
+          : null;
+      if (!live) return;
+      const s = await prepare({ post, today, name: me.name, username: me.username, avatar: me.avatar, songs: of.songs, world: of.world(), stats });
       dispose = () => s.dispose();
       if (!live) return dispose();
       drawFrame(ctx, s, 0);
@@ -116,7 +124,7 @@ export function ShareSheet({ post, today, me, of, onClose, z = 490 }: { post: Po
     // waits, so both still count as part of the tap
     navigator.clipboard?.writeText(link).catch(() => {});
     await navigator.share({ files: [ready.file] }).catch(() => {});
-    setNote("Your link's copied. In Instagram, add a Link sticker and paste it.");
+    setNote("Your link's copied. In Instagram: sticker icon, Link, paste.");
   };
   const copy = async () => {
     await navigator.clipboard?.writeText(link).catch(() => {});
@@ -171,8 +179,23 @@ export function ShareSheet({ post, today, me, of, onClose, z = 490 }: { post: Po
           </div>
         </div>
 
-        <div className="px-5 pb-1 pt-3 text-center text-[12px] leading-snug text-muted">
-          {note ?? "Pick Instagram, then Story. Add a Link sticker with your link so people can join."}
+        {/* Instagram doesn't let apps put a link on a Story, so the link
+            goes on by hand: it's copied when you share, ready to paste */}
+        <ol className="mx-4 mt-2 grid grid-cols-3 gap-1.5 text-center text-[11.5px] leading-tight text-card-ink" aria-label="Add your link in Instagram">
+          {[
+            ["Share to Instagram", "pick Story"],
+            ["Tap the sticker icon", "then Link"],
+            ["Paste your link", note ? "it's copied" : "we copy it for you"],
+          ].map(([a, b], i) => (
+            <li key={a} className="flex flex-col items-center gap-0.5 rounded-2xl bg-card-ink/[0.05] px-1.5 py-2">
+              <span className="mb-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-white">{i + 1}</span>
+              <span className="font-semibold">{a}</span>
+              <span className="text-muted">{b}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="px-5 pb-1 pt-2 text-center text-[12px] leading-snug text-muted">
+          {note ?? "The link sticker is how friends get to the App Store."}
         </div>
 
         <div className="flex gap-2 px-4 pb-4 pt-2">
