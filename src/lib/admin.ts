@@ -45,6 +45,12 @@ async function all<T>(db: SupabaseClient, table: string, cols: string): Promise<
   return out;
 }
 
+// Profile photos too, when that column is there (it is since the avatars migration).
+async function profilesWithAvatars(db: SupabaseClient): Promise<Profile[]> {
+  const rows = await all<Profile>(db, "profiles", "id, username, display_name, timezone, created_at, avatar_url");
+  return rows.length ? rows : all<Profile>(db, "profiles", "id, username, display_name, timezone, created_at");
+}
+
 async function authUsers(db: SupabaseClient) {
   const out: { id: string; email: string | null; created_at: string; last_sign_in_at: string | null }[] = [];
   for (let page = 1; page < 200; page++) {
@@ -58,7 +64,7 @@ async function authUsers(db: SupabaseClient) {
 }
 
 type Row = { user_id: string; created_at: string };
-type Profile = { id: string; username: string; display_name: string; timezone: string; created_at: string };
+type Profile = { id: string; username: string; display_name: string; timezone: string; created_at: string; avatar_url?: string | null };
 type PostRow = Row & { id: string; day: string; title: string; artist: string; artwork_url: string | null };
 type Vote = { voter_id: string; poster_id: string; post_id: string; created_at: string };
 type Msg = Row & { to_id: string | null };
@@ -91,7 +97,7 @@ export async function loadStats(rangeDays: number | null) {
 
   const [users, profiles, posts, feels, notes, messages, votes, saves, follows, redos, pushes] = await Promise.all([
     authUsers(db),
-    all<Profile>(db, "profiles", "id, username, display_name, timezone, created_at"),
+    profilesWithAvatars(db),
     all<PostRow>(db, "posts", "id, user_id, day, created_at, title, artist, artwork_url"),
     all<Row>(db, "feels", "user_id, created_at"),
     all<Row>(db, "notes", "user_id, created_at"),
@@ -155,6 +161,18 @@ export async function loadStats(rangeDays: number | null) {
   let running = profiles.filter((p) => dayOf(p.created_at) < start).length;
   const totalUsers = signups.points.map((p) => ({ day: p.day, value: (running += p.value) }));
 
+  // New people per week (Monday weeks), the last 12, oldest first; this week so far last.
+  const weekCount = new Map<string, number>();
+  for (const p of profiles) {
+    const w = weekOf(dayOf(p.created_at));
+    weekCount.set(w, (weekCount.get(w) ?? 0) + 1);
+  }
+  const weeklySignups: Point[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const w = addDays(weekOf(today), -7 * i);
+    weeklySignups.push({ day: w, value: weekCount.get(w) ?? 0 });
+  }
+
   const activity = {
     dau: days.map((day) => ({ day, value: dau(day) })),
     wau: days.map((day) => ({ day, value: wau(day) })),
@@ -187,6 +205,10 @@ export async function loadStats(rangeDays: number | null) {
     authOnly: users.filter((u) => !profileOf.has(u.id)).length,
     newThisWeek: countIn(profiles, wkFrom, today),
     newLastWeek: countIn(profiles, prevFrom, prevTo),
+    newToday: countIn(profiles, today, today),
+    newYesterday: countIn(profiles, addDays(today, -1), addDays(today, -1)),
+    new30: countIn(profiles, addDays(today, -29), today),
+    newPrev30: countIn(profiles, addDays(today, -59), addDays(today, -30)),
     dau: dau(today),
     dauYesterday: dau(addDays(today, -1)),
     wau: wau(today),
@@ -317,7 +339,18 @@ export async function loadStats(rangeDays: number | null) {
   const crownsGot = new Map<string, number>();
   for (const v of votes) crownsGot.set(v.poster_id, (crownsGot.get(v.poster_id) ?? 0) + 1);
   const followerCount = new Map<string, number>();
-  for (const f of follows) followerCount.set(f.following_id, (followerCount.get(f.following_id) ?? 0) + 1);
+  const followingCount = new Map<string, number>();
+  // The first people someone added: for a newcomer that's usually whoever invited them.
+  const firstFollows = new Map<string, Follow[]>();
+  for (const f of follows) {
+    followerCount.set(f.following_id, (followerCount.get(f.following_id) ?? 0) + 1);
+    followingCount.set(f.follower_id, (followingCount.get(f.follower_id) ?? 0) + 1);
+    const a = firstFollows.get(f.follower_id);
+    if (a) a.push(f);
+    else firstFollows.set(f.follower_id, [f]);
+  }
+  const postCount = new Map<string, number>();
+  for (const p of posts) postCount.set(p.user_id, (postCount.get(p.user_id) ?? 0) + 1);
   const streakOf = new Map(streakRows.map((r) => [r.id, r]));
   const emailOf = new Map(users.map((u) => [u.id, u.email]));
   const lastSignIn = new Map(users.map((u) => [u.id, u.last_sign_in_at]));
@@ -331,8 +364,18 @@ export async function loadStats(rangeDays: number | null) {
     .map((p) => {
       const s = streakOf.get(p.id)!;
       return {
+        id: p.id,
         username: p.username,
         name: p.display_name,
+        avatar: p.avatar_url ?? null,
+        joinedAt: p.created_at,
+        following: followingCount.get(p.id) ?? 0,
+        posts: postCount.get(p.id) ?? 0,
+        firstFriends: (firstFollows.get(p.id) ?? [])
+          .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+          .slice(0, 3)
+          .map((f) => profileOf.get(f.following_id)?.username)
+          .filter((u): u is string => !!u),
         email: emailOf.get(p.id) ?? null,
         joined: dayOf(p.created_at),
         lastActive: lastActive.get(p.id) ?? null,
@@ -346,7 +389,13 @@ export async function loadStats(rangeDays: number | null) {
         timezone: p.timezone,
       };
     })
-    .sort((a, b) => (a.joined < b.joined ? 1 : -1));
+    .sort((a, b) => (a.joinedAt < b.joinedAt ? 1 : -1));
+
+  // Signed in with their email but never picked a name and username.
+  const unfinished = users
+    .filter((u) => !profileOf.has(u.id))
+    .map((u) => ({ email: u.email, signedUpAt: u.created_at }))
+    .sort((a, b) => (a.signedUpAt < b.signedUpAt ? 1 : -1));
 
   const pushUsers = {
     app: [...pushOf.values()].filter((s) => s.has("iPhone app")).length,
@@ -366,6 +415,8 @@ export async function loadStats(rangeDays: number | null) {
     kpis,
     totalUsers,
     signups,
+    weeklySignups,
+    unfinished,
     activity,
     engagement,
     streakBuckets,
