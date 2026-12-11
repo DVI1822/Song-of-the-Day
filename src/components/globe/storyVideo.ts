@@ -434,17 +434,17 @@ function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: F
 
   // the song's card, under its cover
   // smaller beside the cover and card, which take the room above it
-  const k = low ? 0.78 : 1;
-  const cw = (low ? 330 : 400) * S,
+  const k = low ? 0.7 : 1;
+  const cw = 400 * k * S,
     ch = 116 * k * S,
     l = (W - cw) / 2,
-    t = (low ? 762 : 648) * S;
+    t = low ? (775 - (116 * k) / 2) * S : 648 * S;
   inkCard(x, l, t, cw, ch, 24 * S);
   const kicker = `${first.toUpperCase()}'S ${input.today ? "TOPTRACK TODAY" : "LATEST TOPTRACK"}`;
   x.font = body(700)(12.5 * k * S);
   x.letterSpacing = `${1.6 * k * S}px`;
   const kw = x.measureText(kicker).width,
-    ax = W / 2 - (kw + 42 * S) / 2 + 15 * S;
+    ax = W / 2 - (kw + 42 * k * S) / 2 + 15 * k * S;
   avatarDot(x, avatar, first, ax, t + 28 * k * S, 15 * k * S, body);
   x.fillStyle = "rgba(13,42,63,0.72)";
   x.textAlign = "left";
@@ -454,10 +454,10 @@ function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: F
   x.textAlign = "center";
   x.textBaseline = "alphabetic";
   x.fillStyle = NAVY;
-  x.fillText(fitText(x, input.post.title, 36 * k * S, hand, cw - 40 * S), W / 2, t + 82 * k * S);
+  x.fillText(fitText(x, input.post.title, 36 * k * S, hand, cw - 40 * k * S), W / 2, t + 82 * k * S);
   x.fillStyle = "rgba(13,42,63,0.75)";
-  x.fillText(fitText(x, input.post.artist, 16 * k * S, body(400), cw - 40 * S), W / 2, t + 104 * k * S);
-  pill(x, "Join me on TopTrack", sub, (low ? 892 : 868) * S, body);
+  x.fillText(fitText(x, input.post.artist, 16 * k * S, body(400), cw - 40 * k * S), W / 2, t + 104 * k * S);
+  pill(x, "Join me on TopTrack", sub, (low ? 888 : 868) * S, body);
   return c;
 }
 
@@ -483,141 +483,117 @@ function wrap(x: Ctx, s: string, max: number, most: number) {
   return lines;
 }
 
-// The tilted card beside your cover, painted once, upright (it's turned as
-// it's drawn): the photo and caption you posted with the song, like a
-// snapshot with writing under it. With neither, your numbers instead.
-const NOTE_W = 188, // a 160 photo, as big as the cover
-  PAD = 10; // room round the card for its shadow
+// The card beside your cover, the same size and shape, painted once,
+// upright (it's turned as it's drawn): the photo you posted with the song,
+// your caption on a paper strip along its bottom; just the caption when
+// there's no photo; with neither, your numbers.
+const PAD = 12; // room round the card for its shadow
 function paintNote(input: StoryInput, photo: HTMLImageElement | null, fonts: Fonts) {
   const body = (w: number) => (px: number) => `${w} ${px}px ${fonts.body}`,
     hand = (px: number) => `700 ${px}px ${fonts.hand}`;
   const caption = input.post.caption?.trim() ?? "";
-  const cw = NOTE_W * S,
-    m = 14 * S,
-    inner = cw - 2 * m;
-  const measure = canvas(1, 1).getContext("2d")!;
+  const z = SIDE * S,
+    r = z * 0.09,
+    l = PAD * S,
+    t = PAD * S;
+  const c = canvas(z + 2 * PAD * S, z + 2 * PAD * S),
+    x = c.getContext("2d")!;
+  // the hard ink shadow and the paper
+  x.beginPath();
+  x.roundRect(l + 6 * S, t + 7 * S, z, z, r);
+  x.fillStyle = NAVY;
+  x.fill();
+  x.beginPath();
+  x.roundRect(l, t, z, z, r);
+  x.fillStyle = PAPER;
+  x.fill();
+  x.save();
+  x.clip();
+  x.textAlign = "center";
+  x.fillStyle = NAVY;
 
-  let draw: (x: Ctx, l: number, t: number) => void, ch: number;
-  if (photo || caption) {
-    const size = photo ? 21 : 22;
-    measure.font = hand(size * S);
-    const lines = caption ? wrap(measure, caption, inner, photo ? 5 : 8) : [];
-    const lh = size * 1.12 * S;
-    const ph = photo ? inner : 0;
-    ch = m + ph + (lines.length ? (photo ? 10 * S : 8 * S) + lines.length * lh + 8 * S : 0) + m + (photo && !lines.length ? 22 * S : 0);
-    draw = (x, l, t) => {
-      if (photo) {
-        const k = Math.min(photo.width, photo.height);
-        x.save();
-        x.beginPath();
-        x.roundRect(l + m, t + m, inner, inner, 10 * S);
-        x.clip();
-        x.drawImage(photo, (photo.width - k) / 2, (photo.height - k) / 2, k, k, l + m, t + m, inner, inner);
-        x.restore();
-        x.beginPath();
-        x.roundRect(l + m, t + m, inner, inner, 10 * S);
-        x.lineWidth = 2.5 * S;
-        x.strokeStyle = NAVY;
-        x.stroke();
-      }
-      x.font = hand(size * S);
+  if (photo) {
+    const k = Math.min(photo.width, photo.height);
+    x.drawImage(photo, (photo.width - k) / 2, (photo.height - k) / 2, k, k, l, t, z, z);
+    if (caption) {
+      // the caption on a paper strip across the bottom of the photo
+      const px = CAPTION * S,
+        lh = px * 1.1,
+        inner = z - 16 * S;
+      x.font = hand(px);
+      const lines = wrap(x, caption, inner, 3);
+      const sh = 6 * S + lines.length * lh + 8 * S,
+        st = t + z - sh;
+      x.fillStyle = PAPER;
+      x.fillRect(l, st, z, sh);
+      x.beginPath();
+      x.moveTo(l, st);
+      x.lineTo(l + z, st);
+      x.lineWidth = 3 * S;
+      x.strokeStyle = NAVY;
+      x.stroke();
       x.fillStyle = NAVY;
-      x.textAlign = "center";
       x.textBaseline = "alphabetic";
-      const top = t + m + ph + (photo ? 10 * S : 8 * S);
-      lines.forEach((ln, i) => x.fillText(ln, l + cw / 2, top + (i + 0.8) * lh));
-    };
+      lines.forEach((ln, i) => x.fillText(ln, l + z / 2, st + 6 * S + (i + 0.8) * lh));
+    }
+  } else if (caption) {
+    // just your words, as big as fit
+    let px = 30 * S,
+      lines: string[] = [];
+    const inner = z * 0.82;
+    for (; px > 10 * S; px -= S) {
+      x.font = hand(px);
+      lines = wrap(x, caption, inner, 99);
+      if (lines.length * px * 1.1 <= z * 0.82) break;
+    }
+    lines = wrap(x, caption, inner, Math.max(1, Math.floor((z * 0.82) / (px * 1.1))));
+    const lh = px * 1.1,
+      top = t + (z - lines.length * lh) / 2;
+    x.textBaseline = "alphabetic";
+    lines.forEach((ln, i) => x.fillText(ln, l + z / 2, top + (i + 0.8) * lh));
   } else {
+    // your numbers
     const st = input.stats ?? { friends: 0, crowns: 0, rank: null };
     const first = (input.name.split(" ")[0] || input.name).toUpperCase();
-    const rows: { n: string; label: string; icon: "crown" | "rank" | "people" }[] = [
-      { n: String(st.crowns), label: st.crowns === 1 ? "crown" : "crowns", icon: "crown" },
-      ...(st.rank ? [{ n: `#${st.rank}`, label: "all time", icon: "rank" as const }] : []),
-      { n: String(st.friends), label: st.friends === 1 ? "friend" : "friends", icon: "people" },
+    const rows: [string, string][] = [
+      [String(st.crowns), st.crowns === 1 ? "crown" : "crowns"],
+      ...(st.rank ? [[`#${st.rank}`, "all time"] as [string, string]] : []),
+      [String(st.friends), st.friends === 1 ? "friend" : "friends"],
     ];
-    const rh = 58 * S;
-    ch = m + 30 * S + rows.length * rh + m;
-    draw = (x, l, t) => {
-      x.font = body(700)(12.5 * S);
-      x.letterSpacing = `${1.6 * S}px`;
-      x.fillStyle = "rgba(13,42,63,0.72)";
-      x.textAlign = "center";
-      x.textBaseline = "middle";
-      x.fillText(`${first} ON TOPTRACK`, l + cw / 2, t + m + 12 * S);
-      x.letterSpacing = "0px";
-      rows.forEach((r, i) => {
-        const cy = t + m + 30 * S + (i + 0.5) * rh;
-        if (i) {
-          x.beginPath();
-          x.moveTo(l + m + 8 * S, cy - rh / 2);
-          x.lineTo(l + cw - m - 8 * S, cy - rh / 2);
-          x.lineWidth = 1.5 * S;
-          x.strokeStyle = "rgba(13,42,63,0.18)";
-          x.stroke();
-        }
-        const ix = l + m + 22 * S;
-        if (r.icon === "crown") drawCrown(x, ix, cy + 11 * S, 40 * S);
-        else if (r.icon === "people") drawPeople(x, ix, cy);
-        else drawMedal(x, ix, cy);
-        x.textAlign = "left";
-        x.textBaseline = "alphabetic";
-        x.fillStyle = NAVY;
-        x.font = `${40 * S}px ${fonts.londrina}`;
-        x.fillText(r.n, l + m + 54 * S, cy + 15 * S);
-        const nw = x.measureText(r.n).width;
-        x.font = body(600)(15 * S);
-        x.fillStyle = "rgba(13,42,63,0.75)";
-        x.fillText(r.label, l + m + 54 * S + nw + 7 * S, cy + 13 * S);
-      });
-    };
+    const kick = z * 0.058,
+      num = z * 0.2,
+      lab = z * 0.075,
+      gap = z * 0.04,
+      block = kick + z * 0.06 + rows.length * num + (rows.length - 1) * gap;
+    let y = t + (z - block) / 2;
+    x.font = body(700)(kick);
+    x.letterSpacing = `${kick * 0.12}px`;
+    x.fillStyle = "rgba(13,42,63,0.72)";
+    x.textBaseline = "top";
+    x.fillText(`${first} ON TOPTRACK`, l + z / 2, y);
+    x.letterSpacing = "0px";
+    y += kick + z * 0.06;
+    x.textAlign = "left";
+    x.textBaseline = "alphabetic";
+    for (const [n, label] of rows) {
+      const left = l + z * 0.08;
+      x.font = `${num}px ${fonts.londrina}`;
+      x.fillStyle = NAVY;
+      x.fillText(n, left, y + num * 0.9);
+      const nw = x.measureText(n).width;
+      x.font = body(600)(lab);
+      x.fillStyle = "rgba(13,42,63,0.73)";
+      x.fillText(label, left + nw + 8 * S, y + num * 0.9);
+      y += num + gap;
+    }
   }
-  const c = canvas(cw + 2 * PAD * S, ch + 2 * PAD * S),
-    x = c.getContext("2d")!;
-  inkCard(x, PAD * S, PAD * S, cw, ch, 18 * S);
-  draw(x, PAD * S, PAD * S);
-  return c;
-}
-
-// two little ink heads and shoulders
-function drawPeople(x: Ctx, cx: number, cy: number) {
-  const k = S;
-  for (const [dx, fill] of [[9, "#7fd1b9"], [-7, GOLD]] as const) {
-    x.beginPath();
-    x.arc(cx + dx * k, cy - 7 * k, 7 * k, 0, 7);
-    x.moveTo(cx + (dx - 13) * k, cy + 15 * k);
-    x.arc(cx + dx * k, cy + 15 * k, 13 * k, Math.PI, 0);
-    x.closePath();
-    x.fillStyle = fill;
-    x.fill();
-    x.lineWidth = 2.6 * k;
-    x.strokeStyle = NAVY;
-    x.lineJoin = "round";
-    x.stroke();
-  }
-}
-
-// a coral rosette for a place on the board
-function drawMedal(x: Ctx, cx: number, cy: number) {
-  const k = S;
-  x.lineJoin = "round";
-  x.lineWidth = 2.6 * k;
-  x.strokeStyle = NAVY;
-  for (const d of [-1, 1]) {
-    x.beginPath();
-    x.moveTo(cx + d * 4 * k, cy + 2 * k);
-    x.lineTo(cx + d * 10 * k, cy + 20 * k);
-    x.lineTo(cx + d * 3 * k, cy + 16 * k);
-    x.lineTo(cx, cy + 4 * k);
-    x.closePath();
-    x.fillStyle = CORAL;
-    x.fill();
-    x.stroke();
-  }
+  x.restore();
   x.beginPath();
-  x.arc(cx, cy - 4 * k, 12 * k, 0, 7);
-  x.fillStyle = GOLD;
-  x.fill();
+  x.roundRect(l, t, z, z, r);
+  x.lineWidth = 3 * S;
+  x.strokeStyle = NAVY;
   x.stroke();
+  return c;
 }
 
 // ---------------------------------------------------------------- prepare + draw
@@ -671,11 +647,13 @@ export async function prepare(input: StoryInput) {
 }
 export type Prepared = Awaited<ReturnType<typeof prepare>>;
 
-// where the cover and the card sit (stage px, centers; turns in radians)
-const TILT = (30 * Math.PI) / 180;
+// where the cover and the card sit (stage px, centers; turns in radians),
+// side by side and the same size, as Derek laid them out
 const COVER_ALONE = { x: SW / 2, y: 505, size: 220, turn: -0.05 };
-const NOTE = { x: 372, y: 505, turn: TILT }; // the card's center
-const COVER_BY = { x: 120, y: 565, size: 160, turn: -TILT }; // as big as the photo
+const SIDE = 219; // the cover and the card, square
+const NOTE = { x: 391, y: 541, turn: (12 * Math.PI) / 180 };
+const COVER_BY = { x: 151, y: 540, size: SIDE, turn: (-12 * Math.PI) / 180 };
+const CAPTION = 14; // the caption's size on the photo
 
 let last = -1;
 // One frame, t seconds in.
