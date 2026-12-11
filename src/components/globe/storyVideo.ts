@@ -56,7 +56,11 @@ export type StoryInput = {
   avatar: string | null;
   songs: Post[]; // covers for the globe: songs on your globe today, then your own
   world: StoryWorld;
+  stats?: StoryStats | null; // shown when the song has no photo or caption
 };
+// your numbers, for a Story whose song has no photo or caption: people on
+// your globe, every crown you've won and your place on the All time board
+export type StoryStats = { friends: number; crowns: number; rank: number | null };
 
 const rng = (seed: number) => () => {
   seed |= 0;
@@ -419,7 +423,7 @@ type Fonts = { hand: string; body: string; londrina: string };
 
 // The words and your cover's card, painted once on top. The cover itself
 // moves, so it's kept apart.
-function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: Fonts) {
+function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: Fonts, low: boolean) {
   const c = canvas(W, H),
     x = c.getContext("2d")!;
   const body = (w: number) => (px: number) => `${w} ${px}px ${fonts.body}`,
@@ -432,7 +436,7 @@ function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: F
   const cw = 400 * S,
     ch = 116 * S,
     l = (W - cw) / 2,
-    t = 648 * S;
+    t = (low ? 712 : 648) * S;
   inkCard(x, l, t, cw, ch, 24 * S);
   const kicker = `${first.toUpperCase()}'S ${input.today ? "TOPTRACK TODAY" : "LATEST TOPTRACK"}`;
   x.font = body(700)(12.5 * S);
@@ -451,8 +455,167 @@ function paintFront(input: StoryInput, avatar: HTMLImageElement | null, fonts: F
   x.fillText(fitText(x, input.post.title, 36 * S, hand, cw - 40 * S), W / 2, t + 82 * S);
   x.fillStyle = "rgba(13,42,63,0.75)";
   x.fillText(fitText(x, input.post.artist, 16 * S, body(400), cw - 40 * S), W / 2, t + 104 * S);
-  pill(x, "Join me on TopTrack", sub, 868 * S, body);
+  pill(x, "Join me on TopTrack", sub, (low ? 888 : 868) * S, body);
   return c;
+}
+
+// Words wrapped to at most `most` lines in the width, the last one cut short.
+function wrap(x: Ctx, s: string, max: number, most: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const w of s.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${w}` : w;
+    if (x.measureText(next).width <= max || !line) line = next;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > most) {
+    lines.length = most;
+    let last = lines[most - 1];
+    while (x.measureText(last + "…").width > max && last.length > 1) last = last.slice(0, -1);
+    lines[most - 1] = last.trimEnd() + "…";
+  }
+  return lines;
+}
+
+// The tilted card beside your cover, painted once, upright (it's turned as
+// it's drawn): the photo and caption you posted with the song, like a
+// snapshot with writing under it. With neither, your numbers instead.
+const NOTE_W = 224,
+  PAD = 10; // room round the card for its shadow
+function paintNote(input: StoryInput, photo: HTMLImageElement | null, fonts: Fonts) {
+  const body = (w: number) => (px: number) => `${w} ${px}px ${fonts.body}`,
+    hand = (px: number) => `700 ${px}px ${fonts.hand}`;
+  const caption = input.post.caption?.trim() ?? "";
+  const cw = NOTE_W * S,
+    m = 14 * S,
+    inner = cw - 2 * m;
+  const measure = canvas(1, 1).getContext("2d")!;
+
+  let draw: (x: Ctx, l: number, t: number) => void, ch: number;
+  if (photo || caption) {
+    const size = photo ? 23 : 26;
+    measure.font = hand(size * S);
+    const lines = caption ? wrap(measure, caption, inner, photo ? 4 : 7) : [];
+    const lh = size * 1.12 * S;
+    const ph = photo ? inner : 0;
+    ch = m + ph + (lines.length ? (photo ? 10 * S : 8 * S) + lines.length * lh + 8 * S : 0) + m + (photo && !lines.length ? 22 * S : 0);
+    draw = (x, l, t) => {
+      if (photo) {
+        const k = Math.min(photo.width, photo.height);
+        x.save();
+        x.beginPath();
+        x.roundRect(l + m, t + m, inner, inner, 10 * S);
+        x.clip();
+        x.drawImage(photo, (photo.width - k) / 2, (photo.height - k) / 2, k, k, l + m, t + m, inner, inner);
+        x.restore();
+        x.beginPath();
+        x.roundRect(l + m, t + m, inner, inner, 10 * S);
+        x.lineWidth = 2.5 * S;
+        x.strokeStyle = NAVY;
+        x.stroke();
+      }
+      x.font = hand(size * S);
+      x.fillStyle = NAVY;
+      x.textAlign = "center";
+      x.textBaseline = "alphabetic";
+      const top = t + m + ph + (photo ? 10 * S : 8 * S);
+      lines.forEach((ln, i) => x.fillText(ln, l + cw / 2, top + (i + 0.8) * lh));
+    };
+  } else {
+    const st = input.stats ?? { friends: 0, crowns: 0, rank: null };
+    const first = (input.name.split(" ")[0] || input.name).toUpperCase();
+    const rows: { n: string; label: string; icon: "crown" | "rank" | "people" }[] = [
+      { n: String(st.crowns), label: st.crowns === 1 ? "crown won" : "crowns won", icon: "crown" },
+      ...(st.rank ? [{ n: `#${st.rank}`, label: "all time", icon: "rank" as const }] : []),
+      { n: String(st.friends), label: st.friends === 1 ? "friend" : "friends", icon: "people" },
+    ];
+    const rh = 58 * S;
+    ch = m + 30 * S + rows.length * rh + m;
+    draw = (x, l, t) => {
+      x.font = body(700)(12.5 * S);
+      x.letterSpacing = `${1.6 * S}px`;
+      x.fillStyle = "rgba(13,42,63,0.72)";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText(`${first} ON TOPTRACK`, l + cw / 2, t + m + 12 * S);
+      x.letterSpacing = "0px";
+      rows.forEach((r, i) => {
+        const cy = t + m + 30 * S + (i + 0.5) * rh;
+        if (i) {
+          x.beginPath();
+          x.moveTo(l + m + 8 * S, cy - rh / 2);
+          x.lineTo(l + cw - m - 8 * S, cy - rh / 2);
+          x.lineWidth = 1.5 * S;
+          x.strokeStyle = "rgba(13,42,63,0.18)";
+          x.stroke();
+        }
+        const ix = l + m + 26 * S;
+        if (r.icon === "crown") drawCrown(x, ix, cy + 11 * S, 40 * S);
+        else if (r.icon === "people") drawPeople(x, ix, cy);
+        else drawMedal(x, ix, cy);
+        x.textAlign = "left";
+        x.textBaseline = "alphabetic";
+        x.fillStyle = NAVY;
+        x.font = `${44 * S}px ${fonts.londrina}`;
+        x.fillText(r.n, l + m + 58 * S, cy + 16 * S);
+        const nw = x.measureText(r.n).width;
+        x.font = body(600)(16 * S);
+        x.fillStyle = "rgba(13,42,63,0.75)";
+        x.fillText(r.label, l + m + 58 * S + nw + 8 * S, cy + 14 * S);
+      });
+    };
+  }
+  const c = canvas(cw + 2 * PAD * S, ch + 2 * PAD * S),
+    x = c.getContext("2d")!;
+  inkCard(x, PAD * S, PAD * S, cw, ch, 18 * S);
+  draw(x, PAD * S, PAD * S);
+  return c;
+}
+
+// two little ink heads and shoulders
+function drawPeople(x: Ctx, cx: number, cy: number) {
+  const k = S;
+  for (const [dx, fill] of [[9, "#7fd1b9"], [-7, GOLD]] as const) {
+    x.beginPath();
+    x.arc(cx + dx * k, cy - 7 * k, 7 * k, 0, 7);
+    x.moveTo(cx + (dx - 13) * k, cy + 15 * k);
+    x.arc(cx + dx * k, cy + 15 * k, 13 * k, Math.PI, 0);
+    x.closePath();
+    x.fillStyle = fill;
+    x.fill();
+    x.lineWidth = 2.6 * k;
+    x.strokeStyle = NAVY;
+    x.lineJoin = "round";
+    x.stroke();
+  }
+}
+
+// a coral rosette for a place on the board
+function drawMedal(x: Ctx, cx: number, cy: number) {
+  const k = S;
+  x.lineJoin = "round";
+  x.lineWidth = 2.6 * k;
+  x.strokeStyle = NAVY;
+  for (const d of [-1, 1]) {
+    x.beginPath();
+    x.moveTo(cx + d * 4 * k, cy + 2 * k);
+    x.lineTo(cx + d * 10 * k, cy + 20 * k);
+    x.lineTo(cx + d * 3 * k, cy + 16 * k);
+    x.lineTo(cx, cy + 4 * k);
+    x.closePath();
+    x.fillStyle = CORAL;
+    x.fill();
+    x.stroke();
+  }
+  x.beginPath();
+  x.arc(cx, cy - 4 * k, 12 * k, 0, 7);
+  x.fillStyle = GOLD;
+  x.fill();
+  x.stroke();
 }
 
 // ---------------------------------------------------------------- prepare + draw
@@ -468,6 +631,7 @@ export async function prepare(input: StoryInput) {
   await Promise.all([
     document.fonts.load(`700 36px ${fonts.hand}`),
     document.fonts.load(`400 16px ${fonts.body}`),
+    document.fonts.load(`600 16px ${fonts.body}`),
     document.fonts.load(`700 16px ${fonts.body}`),
     document.fonts.load(`96px ${fonts.londrina}`),
   ]).catch(() => {});
@@ -475,6 +639,10 @@ export async function prepare(input: StoryInput) {
   const { post } = input;
   const hero = post.artwork_url ? await loadImage(post.artwork_url, 640).catch(() => null) : null;
   const avatar = input.avatar ? await loadImage(input.avatar, 128).catch(() => null) : null;
+  // the photo posted with the song (gone once the day ends)
+  const photo = post.photo_url ? await loadImage(post.photo_url, 640).catch(() => null) : null;
+  // the tilted card: your photo and caption, else your numbers
+  const note = hero && (photo || post.caption?.trim() || input.stats) ? paintNote(input, photo, fonts) : null;
   const urls = [...new Set(input.songs.filter((s) => s.id !== post.id && s.artwork_url).map((s) => s.artwork_url!))].slice(0, 60);
   const covers = (await Promise.all(urls.map((u) => loadImage(u, 256).then(tileImage, () => null)))).filter((c) => c !== null);
   if (hero) covers.unshift(tileImage(hero));
@@ -487,7 +655,8 @@ export async function prepare(input: StoryInput) {
   return {
     world: doodleWorld(input.world),
     wordmark: await paintWordmark(fonts.londrina),
-    front: paintFront(input, avatar, fonts),
+    front: paintFront(input, avatar, fonts, !!note),
+    note,
     hero,
     art,
     night: sun.day < 0.35,
@@ -499,6 +668,12 @@ export async function prepare(input: StoryInput) {
   };
 }
 export type Prepared = Awaited<ReturnType<typeof prepare>>;
+
+// where the cover and the card sit (stage px, centers; turns in radians)
+const TILT = (30 * Math.PI) / 180;
+const COVER_ALONE = { x: SW / 2, y: 505, size: 220, turn: -0.05 };
+const NOTE = { x: 168, y: 468, turn: TILT }; // the card's lower-left corner
+const COVER_BY = { x: 136, y: 604, size: 176, turn: -TILT };
 
 let last = -1;
 // One frame, t seconds in.
@@ -539,13 +714,31 @@ export function drawFrame(x: Ctx, s: Prepared, t: number) {
 
   x.drawImage(s.wordmark, (W - s.wordmark.width) / 2 + 6 * S, 30 * S);
 
-  if (s.hero) {
-    // your song: its real cover, crowned, gently bobbing in front
-    const C = 220 * S,
-      bob = Math.sin(t * 1.4) * 4 * S,
-      rock = -0.05 + Math.sin(t * 1.1 + 1) * 0.012;
+  if (s.note) {
+    // the card, tipped to the right, up and right of the cover
+    // placed by its lower-left corner, so the cover just catches it however
+    // tall the card is
+    const n = s.note,
+      bob = Math.sin(t * 1.2 + 2) * 3 * S,
+      hw = n.width / 2 - PAD * S,
+      hh = n.height / 2 - PAD * S,
+      cx = NOTE.x * S + hw * Math.cos(NOTE.turn) + hh * Math.sin(NOTE.turn),
+      cy = NOTE.y * S + hw * Math.sin(NOTE.turn) - hh * Math.cos(NOTE.turn);
     x.save();
-    x.translate(W / 2, 395 * S + C / 2 + bob);
+    x.translate(cx, cy + bob);
+    x.rotate(NOTE.turn + Math.sin(t * 0.9) * 0.01);
+    x.drawImage(n, -n.width / 2, -n.height / 2);
+    x.restore();
+  }
+  if (s.hero) {
+    // your song: its real cover, crowned, gently bobbing in front; with a
+    // card, tipped to the left on its lower-left corner
+    const on = s.note ? COVER_BY : COVER_ALONE;
+    const C = on.size * S,
+      bob = Math.sin(t * 1.4) * 4 * S,
+      rock = on.turn + Math.sin(t * 1.1 + 1) * 0.012;
+    x.save();
+    x.translate(on.x * S, on.y * S + bob);
     x.rotate(rock);
     x.beginPath();
     x.roundRect(-C / 2 + 6 * S, -C / 2 + 7 * S, C, C, 20 * S);
@@ -563,7 +756,7 @@ export function drawFrame(x: Ctx, s: Prepared, t: number) {
     x.strokeStyle = NAVY;
     x.stroke();
     x.rotate(0.18);
-    drawCrown(x, 0, -C / 2 - 4 * S, 70 * S);
+    drawCrown(x, 0, -C / 2 - 4 * S, (C / S / 220) * 70 * S);
     x.restore();
   }
   x.drawImage(s.front, 0, 0);
