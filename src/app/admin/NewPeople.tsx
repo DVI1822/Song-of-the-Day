@@ -86,7 +86,7 @@ export function NewcomerRow({ p, tz, today, compact = false }: { p: Newcomer; tz
             <span className="chip warn">No friends yet</span>
           )}
           {!compact && (p.push ? <span className="chip">🔔 {p.push}</span> : <span className="chip muted">Notifications off</span>)}
-          {!compact && p.lastActive && p.lastActive !== dayKey(p.joinedAt, tz) && (
+          {!compact && p.lastActive && p.lastActive > dayKey(p.joinedAt, tz) && (
             <span className="chip muted">Back {p.lastActive === today ? "today" : `on ${new Date(p.lastActive + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}</span>
           )}
         </div>
