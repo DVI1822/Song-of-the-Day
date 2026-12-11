@@ -668,26 +668,47 @@ function bestStreak(days: string[]) {
 const NAME_MAX = 28;
 const NAME_MIN = 18;
 const NAME_LEAD = 1.08;
+// Keep everything after the first name together ("Derek / Van Itallie", never
+// "Derek Van / Itallie"): the words after the first are joined with no-break
+// spaces, so the only line break is after the first name. If that rest can't
+// fit on one line even at the smallest size, it wraps between words as before.
+function keepLastName(text: string) {
+  const words = text.trim().split(/\s+/);
+  if (words.length < 3) return text;
+  return `${words[0]} ${words.slice(1).join("\u00a0")}`;
+}
+
 // beside: the crown sticker is there (it turns up later, once the crowns load)
 function FitName({ text, color, beside }: { text: string; color: string; beside: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(NAME_MAX);
+  const [shown, setShown] = useState(() => keepLastName(text));
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
+      const node = el.firstChild;
       // measure unclamped and unbroken: too tall (3+ lines), or one word too wide
       el.style.webkitLineClamp = "unset";
       el.style.overflowWrap = "normal";
       let s = NAME_MAX;
       const over = () => el.scrollHeight > s * NAME_LEAD * 2 + 2 || el.scrollWidth > el.clientWidth + 0.5;
-      el.style.fontSize = `${s}px`;
-      while (s > NAME_MIN && over()) {
-        s -= 1;
+      const shrink = (t: string) => {
+        if (node) node.nodeValue = t;
+        s = NAME_MAX;
         el.style.fontSize = `${s}px`;
-      }
+        while (s > NAME_MIN && over()) {
+          s -= 1;
+          el.style.fontSize = `${s}px`;
+        }
+        return !over();
+      };
+      // last name kept together if it fits at all, else plain wrapping
+      let t = keepLastName(text);
+      if (!shrink(t) && t !== text) shrink((t = text));
       el.style.webkitLineClamp = "2";
       el.style.overflowWrap = "anywhere";
+      setShown(t);
       setSize(s);
     };
     fit();
@@ -706,7 +727,7 @@ function FitName({ text, color, beside }: { text: string; color: string; beside:
       className="display min-w-0 overflow-hidden [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere]"
       style={{ color, fontSize: size, lineHeight: NAME_LEAD, WebkitLineClamp: 2 }}
     >
-      {text}
+      {shown}
     </div>
   );
 }
