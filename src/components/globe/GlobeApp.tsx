@@ -2138,7 +2138,7 @@ function Globe({
       {nudgeOn && crownOn && (
         <CrownCard
           from={() => R.current.chrome[12]?.getBoundingClientRect() ?? null}
-          size={Math.round(Math.min(L.w - 56, 320))}
+          size={Math.round(Math.min(L.w - 110, 244))}
           onClose={() => setCrownOn(false)}
         />
       )}

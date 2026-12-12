@@ -262,25 +262,25 @@ export function CrownCard({ from, size, onClose }: { from: () => DOMRect | null;
         ref={box}
         role="dialog"
         aria-label="Crown your TopTrack for the day"
-        className="relative flex flex-col items-center justify-center overflow-hidden border-2 border-card-ink bg-white"
+        className="relative flex flex-col items-center justify-center overflow-hidden border-2 border-card-ink bg-white px-4"
         style={{ width: size, height: size, borderRadius: 24, boxShadow: "3px 4px 0 rgba(13,42,63,0.3)" }}
       >
-        <button type="button" onClick={close} aria-label="Close" className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center">
-          <CloseIcon size={16} />
+        <button type="button" onClick={close} aria-label="Close" className="absolute right-0.5 top-0.5 flex h-9 w-9 items-center justify-center">
+          <CloseIcon size={14} />
         </button>
-        <GoldCrown width={64} />
-        <h2 className="display mt-4 px-4 text-center text-[20px] leading-[1.15]">
+        <GoldCrown width={46} />
+        <h2 className="display mt-2.5 text-center text-[17px] leading-[1.15]">
           Crown your TopTrack
           <br />
           for the day
         </h2>
-        <p className="mt-2 px-5 text-center text-[13px] leading-snug text-muted">
+        <p className="mt-1.5 text-center text-[12px] leading-snug text-muted">
           Who has the best track on the globe?
           <br />
           (other than you)
         </p>
-        <p className="mt-3 rounded-full px-3 py-1 text-center text-[12.5px] font-semibold text-card-ink" style={{ background: "#ffc94a33", border: "1.5px solid #0d2a3f" }}>
-          You only get one crown a day. Make it count.
+        <p className="mt-3 rounded-full px-2.5 py-[3px] text-center text-[11.5px] font-semibold text-card-ink" style={{ background: "#ffc94a40", border: "1.5px solid #0d2a3f" }}>
+          You only get one crown a day
         </p>
       </div>
     </div>
