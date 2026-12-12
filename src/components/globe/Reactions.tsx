@@ -165,7 +165,7 @@ export function ReactionButtons({
   meId: string;
   onFeel(): void;
   onLikes(): void; // who liked it
-  onNotes(): void;
+  onNotes(button: HTMLElement): void;
   onSave(): void;
   saveRef?: Ref<HTMLButtonElement>;
   crown?: React.ReactNode; // a fourth button: crown it your TopTrack (Ranks.tsx)
@@ -230,10 +230,11 @@ export function ReactionButtons({
       </div>
       <button
         type="button"
-        onClick={() => {
+        onClick={(e) => {
+          const b = e.currentTarget;
           setRing((n) => n + 1);
-          // a beat to see it jingle before the notes slide up
-          setTimeout(onNotes, 280);
+          // a beat to see it jingle before the notes shoot out of it
+          setTimeout(() => onNotes(b), 180);
         }}
         aria-label={notes ? `${notes} ${notes === 1 ? "note" : "notes"}` : "Leave a note"}
         className={btn}

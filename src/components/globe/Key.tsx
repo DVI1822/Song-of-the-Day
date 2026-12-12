@@ -70,7 +70,7 @@ const PAGES: Page[] = [
       { icon: <Plain><OpenIcon /></Plain>, name: "Open in your app", text: "Hear the whole song in Spotify or your own music app." },
       { icon: <Half><CoreIcon /></Half>, name: "Save to your core", text: "Keeps the song in your core for good. Once saved it lights up and spins." },
       { icon: <Half><LevelsIcon size={46} stroke={1.4} /></Half>, name: "Like", text: "The bars dance when you like a song. Tap the number to see who liked it." },
-      { icon: <Half><NoteIcon ring={0} /></Half>, name: "Notes", text: "Leave a note on the song and read everyone else's." },
+      { icon: <Half><NoteIcon ring={0} /></Half>, name: "Notes", text: "Tap the bubble and everyone's notes shoot up onto the cover like a group chat, yours on the right in red. Write yours in the box at the bottom of the cover and it flies up to join them. Tap a note for who wrote it and when (and Delete or Report). \u201c+N earlier\u201d shows older ones. Tap the bubble again, or the X, to put them away." },
       { icon: <Plain><ShareIcon size={19} /></Plain>, name: "Share to your Story", text: "On your own song: turns it into a short Instagram Story video of your doodle world and your globe packed with covers, your song's cover crowned on top. Your link is copied, ready for Instagram's Link sticker." },
       { icon: <Plain><MoreIcon /></Plain>, name: "More", text: "On a friend's song: report it, hide their songs, or block them." },
       { icon: <Round><PersonIcon /></Round>, name: "Their name", text: "Tap the name under a song to visit that person's core." },
