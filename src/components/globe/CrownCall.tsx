@@ -210,3 +210,79 @@ export function takeCrownAsk() {
   window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
   return true;
 }
+
+// The crown reminder opened from the little crown circle beside recenter on
+// the daily Globe (Derek, 2026-12-11): the square grows straight out of the
+// circle into the middle of the screen, and shrinks back into it when you
+// tap outside it or the X. `from` gives the circle's box on screen (null: no
+// circle to grow from, e.g. opened by the 7 PM push before it's drawn).
+// Only one crown a day, so it says so.
+export function CrownCard({ from, size, onClose }: { from: () => DOMRect | null; size: number; onClose(): void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const shut = useRef(false);
+  // where the circle is, as a transform of the centred square
+  const fromTransform = () => {
+    const r = from();
+    if (!r) return "scale(0.2)";
+    const dx = r.left + r.width / 2 - window.innerWidth / 2,
+      dy = r.top + r.height / 2 - window.innerHeight / 2;
+    return `translate(${dx}px, ${dy}px) scale(${r.width / size})`;
+  };
+  useEffect(() => {
+    const el = box.current;
+    if (!el?.animate) return;
+    el.animate(
+      [
+        { transform: fromTransform(), borderRadius: `${size / 2}px`, opacity: 0.9 },
+        { transform: "none", borderRadius: "24px", opacity: 1 },
+      ],
+      { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.12)", fill: "both" },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const close = () => {
+    const el = box.current;
+    if (shut.current) return;
+    shut.current = true;
+    if (!el?.animate) return onClose();
+    const a = el.animate(
+      [
+        { transform: "none", borderRadius: "24px", opacity: 1 },
+        { transform: fromTransform(), borderRadius: `${size / 2}px`, opacity: 0.6 },
+      ],
+      { duration: 300, easing: "cubic-bezier(.5,0,.75,.4)", fill: "both" },
+    );
+    a.onfinish = onClose;
+  };
+  return (
+    <div data-motion className="fixed inset-0 z-[540] flex items-center justify-center">
+      {/* tap anywhere else to close it */}
+      <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-[rgba(13,42,63,0.22)]" />
+      <div
+        ref={box}
+        role="dialog"
+        aria-label="Crown your TopTrack for the day"
+        className="relative flex flex-col items-center justify-center overflow-hidden border-2 border-card-ink bg-white"
+        style={{ width: size, height: size, borderRadius: 24, boxShadow: "3px 4px 0 rgba(13,42,63,0.3)" }}
+      >
+        <button type="button" onClick={close} aria-label="Close" className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center">
+          <CloseIcon size={16} />
+        </button>
+        <GoldCrown width={64} />
+        <h2 className="display mt-4 px-4 text-center text-[20px] leading-[1.15]">
+          Crown your TopTrack
+          <br />
+          for the day
+        </h2>
+        <p className="mt-2 px-5 text-center text-[13px] leading-snug text-muted">
+          Who has the best track on the globe?
+          <br />
+          (other than you)
+        </p>
+        <p className="mt-3 rounded-full px-3 py-1 text-center text-[12.5px] font-semibold text-card-ink" style={{ background: "#ffc94a33", border: "1.5px solid #0d2a3f" }}>
+          You only get one crown a day. Make it count.
+        </p>
+      </div>
+    </div>
+  );
+}

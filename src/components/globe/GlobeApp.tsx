@@ -39,7 +39,7 @@ import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount } from "./api";
-import { CROWN_EVENT, CrownNudge, takeCrownAsk, useLocalHour } from "./CrownCall";
+import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
@@ -2136,12 +2136,10 @@ function Globe({
 
       {/* the crown reminder's big square, from the crown circle or the 7 PM push */}
       {nudgeOn && crownOn && (
-        <CrownNudge
-          open
-          big={Math.round(Math.min(L.w / 2 - 16, L.h / 2 - 60))}
-          onOpen={() => setCrownOn(true)}
+        <CrownCard
+          from={() => R.current.chrome[12]?.getBoundingClientRect() ?? null}
+          size={Math.round(Math.min(L.w - 56, 320))}
           onClose={() => setCrownOn(false)}
-          onDismiss={() => setCrownOn(false)}
         />
       )}
 
@@ -3441,19 +3439,19 @@ const StopIcon = () => (
   </svg>
 );
 
-// the crown reminder's red "!", bouncing at the crown circle's top left (clear of recenter)
+// the crown reminder's red "!": its own little white circle sitting right on
+// top of the crown circle, bouncing, so it stands out
 function CrownBang() {
   return (
-    <span data-motion aria-hidden className="pointer-events-none absolute -left-[8px] -top-[21px] flex h-[26px] w-[14px] items-end justify-center">
-      <svg
-        width="13"
-        height="26"
-        viewBox="0 0 18 36"
-        className="block overflow-visible drop-shadow-[1.5px_1.5px_0_rgba(13,42,63,0.3)]"
-        style={{ animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}
-      >
-        <path d="M3.5 3.2Q9 0.6 14.5 3.2L12 22.5Q9 24 6 22.5Z" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.4" strokeLinejoin="round" />
-        <circle cx="9" cy="30.5" r="3.8" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.4" />
+    <span
+      data-motion
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-[-27px] -ml-[13px] flex h-[26px] w-[26px] items-center justify-center rounded-full"
+      style={{ ...glass(false), animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}
+    >
+      <svg width="8" height="17" viewBox="0 0 18 36" className="block overflow-visible">
+        <path d="M3.5 3.2Q9 0.6 14.5 3.2L12 22.5Q9 24 6 22.5Z" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.8" strokeLinejoin="round" />
+        <circle cx="9" cy="30.5" r="3.8" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.8" />
       </svg>
     </span>
   );
