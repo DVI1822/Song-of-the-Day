@@ -2128,7 +2128,10 @@ function Globe({
       {posted && myPost && !launching && (
         <div
           ref={(el) => void (R.current.mine = el)}
-          className="absolute inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-[6] flex justify-center"
+          className="absolute inset-x-0 z-[6] flex justify-center"
+          // low, clear of the globe: just above the backdrop dial's peek, or
+          // above the iPhone's home bar, whichever is higher
+          style={{ bottom: "max(48px, calc(env(safe-area-inset-bottom) + 14px))" }}
         >
           <TodayTile
             inline
