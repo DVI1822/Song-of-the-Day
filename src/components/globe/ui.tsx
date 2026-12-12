@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { paintedCover } from "./math";
 import { initials } from "@/lib/day";
 import { coverAt } from "@/lib/cover";
@@ -221,3 +221,77 @@ export const RecenterIcon = () => (
     <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
   </svg>
 );
+
+// ---------------------------------------------------------------------------
+// A section that folds up under its header, like a drop-down: the small
+// uppercase header with a chevron, tap to fold or unfold. Each one remembers
+// how you left it on this phone (tt-fold:<key>).
+// ---------------------------------------------------------------------------
+
+const foldKey = (key: string) => `tt-fold:${key}`;
+const foldSubs = new Set<() => void>();
+const foldRead = (key: string) => {
+  try {
+    return localStorage.getItem(foldKey(key));
+  } catch {
+    return null;
+  }
+};
+
+export function useFold(key: string, startOpen = true): [boolean, () => void] {
+  const v = useSyncExternalStore(
+    (f) => {
+      foldSubs.add(f);
+      return () => void foldSubs.delete(f);
+    },
+    () => foldRead(key),
+    () => null,
+  );
+  const open = v === null ? startOpen : v === "1";
+  const toggle = () => {
+    try {
+      localStorage.setItem(foldKey(key), open ? "0" : "1");
+    } catch {}
+    foldSubs.forEach((f) => f());
+  };
+  return [open, toggle];
+}
+
+export const FoldChevron = ({ open }: { open: boolean }) => (
+  <svg
+    aria-hidden
+    width="10"
+    height="10"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="3"
+    className={`flex-none transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+  >
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+);
+
+export function FoldHead({
+  open,
+  onToggle,
+  children,
+  className = "",
+}: {
+  open: boolean;
+  onToggle?: () => void; // none: a plain header that can't fold (e.g. while searching)
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={onToggle ? open : undefined}
+      className={`flex w-full items-center gap-1.5 px-2 pb-1.5 pt-2 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-muted ${className}`}
+    >
+      <span className="min-w-0 truncate">{children}</span>
+      {onToggle && <FoldChevron open={open} />}
+    </button>
+  );
+}

@@ -8,6 +8,7 @@ import { emailKey, fingerprint, phoneKey } from "@/lib/contactKey";
 import { initials } from "@/lib/day";
 import { inviteUrl } from "@/lib/invite";
 import type { GlobeApi } from "./api";
+import { FoldHead, useFold } from "./ui";
 
 // Find friends from your contacts. In the iPhone app (a build with the
 // Contacts plugin) it reads the address book once you allow it; in Chrome on
@@ -236,6 +237,7 @@ export function ConnectContacts({ c, className = "" }: { c: ContactsState; class
 // Everyone in your contacts who isn't here yet, to invite by text or email.
 export function InviteContacts({ c, username, firstName }: { c: ContactsState; username: string; firstName: string }) {
   const [more, setMore] = useState(8);
+  const [open, toggle] = useFold("add-invite");
   if (!c.connected) return null;
   const matchedKeys = new Set([...c.matches.values()].flatMap((m) => m.p.keys));
   const toInvite = c.people
@@ -250,8 +252,10 @@ export function InviteContacts({ c, username, firstName }: { c: ContactsState; u
       : `mailto:${p.email}?subject=${encodeURIComponent(`${firstName} invited you to TopTrack`)}&body=${encodeURIComponent(message)}`;
   return (
     <div className="pt-1">
-      <Kicker>Invite from contacts · {toInvite.length}</Kicker>
-      {toInvite.slice(0, more).map((p, i) => (
+      <FoldHead open={open} onToggle={toggle}>
+        Invite from contacts · {toInvite.length}
+      </FoldHead>
+      {open && toInvite.slice(0, more).map((p, i) => (
         <div key={`${p.name}-${i}`} className="flex h-[50px] items-center gap-2.5 px-2">
           <div className="box-border flex h-9 w-9 flex-none items-center justify-center rounded-full border border-dashed border-muted text-[10px] font-semibold text-muted">
             {initials(p.name)}
@@ -262,7 +266,7 @@ export function InviteContacts({ c, username, firstName }: { c: ContactsState; u
           </a>
         </div>
       ))}
-      {toInvite.length > more && (
+      {open && toInvite.length > more && (
         <button type="button" onClick={() => setMore(more + 30)} className="mx-2 mt-1 text-xs font-semibold text-accent-deep">
           Show more
         </button>
@@ -338,11 +342,6 @@ function PhoneNudge({
   );
 }
 
-const Kicker = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex items-center px-2 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-    {children}
-  </div>
-);
 
 const PeopleIcon = () => (
   <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">

@@ -85,6 +85,12 @@ export function CoreView({
 }) {
   const [flagging, setFlagging] = useState(false);
   const [tab, setTab] = useState<Tab | null>(startTab ?? null);
+  // asked again while already open (the "… added you" push): go there
+  const [askedTab, setAskedTab] = useState(startTab);
+  if (startTab !== askedTab) {
+    setAskedTab(startTab);
+    if (startTab) setTab(startTab);
+  }
   // your own globe: My profile, slid out from the right
   const [meOpen, setMeOpen] = useState(false);
   const onTabRef = useRef(onTab);
