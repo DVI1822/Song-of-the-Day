@@ -2094,7 +2094,7 @@ function Globe({
       {/* the songs on your globe and the Play button (or the player), with + below until you've posted */}
       <div
         ref={(el) => void (R.current.chrome[1] = el)}
-        className="absolute inset-x-0 bottom-[calc(46px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
+        className="absolute inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
         style={{ minHeight: posted ? 0 : 90 }}
       >
         {/* Play is the little circle above recenter; this only keeps the mini player away */}
@@ -2138,7 +2138,7 @@ function Globe({
       {nudgeOn && crownOn && (
         <CrownCard
           from={() => R.current.chrome[12]?.getBoundingClientRect() ?? null}
-          size={Math.round(Math.min(L.w - 110, 244))}
+          size={Math.round(Math.min(L.w - 140, 212))}
           onClose={() => setCrownOn(false)}
         />
       )}
@@ -2148,7 +2148,7 @@ function Globe({
           one plays), and the crown below it with its "!" until you've crowned */}
       {shuffleSongs.length > 0 &&
         (() => {
-          const [x, y] = rim(L, -15);
+          const [x, y] = rim(L, ARC[0]);
           const on = Boolean(pv.shuffle ? !pv.shuffle.paused : pv.track && !pv.track.paused);
           return (
             <button
@@ -2166,7 +2166,7 @@ function Globe({
         })()}
       {nudgeOn &&
         (() => {
-          const [x, y] = rim(L, 15);
+          const [x, y] = rim(L, ARC[2]);
           return (
             <button
               ref={(el) => void (R.current.chrome[12] = el)}
@@ -2200,13 +2200,13 @@ function Globe({
         aria-label="Bring the songs to the front"
         title="Bring the songs to the front"
         className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
-        style={{ left: L.cx + L.R * 0.8 - 20, top: L.cy + L.R * 0.8 - 20, ...glass(darkOn) }}
+        style={{ left: rim(L, ARC[1])[0] - 20, top: rim(L, ARC[1])[1] - 20, ...glass(darkOn) }}
       >
         <RecenterIcon />
       </button>
 
       {/* the backdrop: a dial low on the right-hand side, low on the right, spun to pick the scene behind the Globe */}
-      <SceneWheel dark={darkOn} top={Math.min(tabTop + 424, L.h - 120) - 77} wheelRef={(el) => void (R.current.chrome[8] = el)} />
+      <SceneWheel dark={darkOn} side="bottom" wheelRef={(el) => void (R.current.chrome[8] = el)} />
 
       {/* what this is, any time */}
       <HelpButton dark={darkOn} onClick={() => setKeyOn("welcome")} buttonRef={(el) => void (R.current.chrome[5] = el)} />
@@ -3424,12 +3424,13 @@ function Clock({ color }: { color: string }) {
   );
 }
 
-// A spot on the globe's curve, as far out as the recenter button (which sits
-// 45° below the right-hand side), turned `deg` further round: negative is
-// higher up the side, positive lower, towards the bottom. Kept on screen.
+// A spot on the globe's curve, a little outside it, `deg` round from the
+// right-hand side towards the bottom. Play, recenter and the crown sit along
+// it on the daily Globe, spread wide so they visibly bend round the globe.
+const ARC = [30, 52, 74] as const;
 function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): [number, number] {
-  const rr = Math.hypot(0.8 * L.R, 0.8 * L.R),
-    a = ((45 + deg) * Math.PI) / 180;
+  const rr = L.R + 26,
+    a = (deg * Math.PI) / 180;
   return [Math.min(L.cx + rr * Math.cos(a), L.w - 26), L.cy + rr * Math.sin(a)];
 }
 
