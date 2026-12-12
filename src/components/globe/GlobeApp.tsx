@@ -7,7 +7,7 @@ import { serverApi, shrinkPhoto, type GlobeApi } from "./api";
 import { Ambient } from "./Ambient";
 import { WeatherSky, clockNow, seasonOverride, tempOverride, override as weatherOverride, useWeather } from "./Weather";
 import { skyAt, weatherSky, type SkyLook } from "./sky";
-import { PlayAllIcon, Shuffle } from "./Shuffle";
+import { Shuffle } from "./Shuffle";
 import { Scene, seasonAt, type Look, type Season } from "./scene";
 import { Compose } from "./Compose";
 import { Chat } from "./Chat";
@@ -2207,7 +2207,7 @@ function Globe({
               className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
               style={{ left: x - 20, top: y - 20, ...glass(darkOn) }}
             >
-              {on ? <StopIcon /> : <PlayAllIcon />}
+              {on ? <StopIcon /> : <PlayDrawn />}
             </button>
           );
         })()}
@@ -3490,8 +3490,16 @@ function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): 
 }
 
 const StopIcon = () => (
-  <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-    <rect x="4" y="4" width="16" height="16" rx="3" />
+  <svg aria-hidden width="17" height="17" viewBox="0 0 24 24">
+    <path d="M5.2 4.8 Q12 4.1 18.9 5.1 Q19.7 12 18.8 19 Q12 19.8 5.1 18.9 Q4.3 12 5.2 4.8Z" fill="#D7262B" stroke="#1D2433" strokeWidth="2.4" strokeLinejoin="round" />
+  </svg>
+);
+
+// the Play circle's button: a hand-drawn red play triangle, thick ink edge,
+// a touch right of centre so it looks centred
+const PlayDrawn = () => (
+  <svg aria-hidden width="25" height="25" viewBox="0 0 24 24" style={{ marginLeft: 3 }}>
+    <path d="M6.3 3.6 Q5.6 12 6.1 20.5 Q13.6 16.6 20.6 12.2 Q13.4 7.6 6.3 3.6Z" fill="#D7262B" stroke="#1D2433" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
   </svg>
 );
 
