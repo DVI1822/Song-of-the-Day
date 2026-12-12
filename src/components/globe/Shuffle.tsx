@@ -15,7 +15,10 @@ import { Cover, glass } from "./ui";
 // their tile.
 type Who = { name: (p: Post) => string | null; open: (p: Post) => void };
 
-export function Shuffle({ songs, who }: { songs: Post[]; who?: Who }) {
+// dockOnly: on the daily Globe, Play is the band round the globe (PlayArc),
+// which also stops it, so nothing shows here; it only keeps the mini player
+// from popping up over the Globe.
+export function Shuffle({ songs, who, dockOnly }: { songs: Post[]; who?: Who; dockOnly?: boolean }) {
   const pv = usePreview();
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,6 +28,7 @@ export function Shuffle({ songs, who }: { songs: Post[]; who?: Who }) {
     return () => setDocked(false);
   }, [setDocked]);
 
+  if (dockOnly) return null;
   if (pv.shuffle || pv.track) return <Controls who={who} songs={songs} />;
   if (!songs.length) return null;
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SCENE_KEY, scenePick, type ScenePick } from "@/lib/setting";
 import { glass } from "./ui";
 
-// The backdrop dial low on the right-hand side, level with the Core tab: a wheel whose
+// The backdrop dial (on the daily Globe now at the bottom middle, side "bottom"): a wheel whose
 // middle sits just off the screen's edge, so only the scene you're on peeks
 // out and the others wait round the rim, out of sight. At rest it tucks
 // further in, just a sliver at the edge; a touch pulls it out (a tap only
@@ -20,12 +20,12 @@ const OFF = 28; // how far past the screen's edge its middle sits
 const RIM = 54; // emblems sit this far from the middle
 const W = RO - OFF + 4; // the slice of it that shows
 const H = 2 * Math.ceil(Math.sqrt(RO * RO - OFF * OFF)) + 4;
-const CX = W + OFF,
-  CY = H / 2;
 const STEP = 40; // degrees between emblems
 const TUCK = 10; // how far it slides in at rest (most of the emblem still shows)
 const REST = 1200; // ms after the last touch before it tucks away
-const HOME = 180; // where the shown emblem sits: straight in from the edge
+// where the shown emblem sits: straight in from the edge (left of the middle
+// on the right-hand side, above it at the bottom of the screen)
+const HOMES = { right: 180, bottom: 270 } as const;
 
 const ink = {
   fill: "none",
@@ -156,15 +156,26 @@ export function choose(p: ScenePick) {
   window.dispatchEvent(new CustomEvent(SCENE_EVENT, { detail: p }));
 }
 
+// side "bottom" (Derek, 2026-12-11): the same dial peeking up from the middle
+// of the bottom edge instead of the right-hand side.
 export function SceneWheel({
-  top,
+  top = 0,
+  side = "right",
   dark,
   wheelRef,
 }: {
   dark: boolean;
   wheelRef?: (el: HTMLDivElement | null) => void;
-  top: number;
+  top?: number;
+  side?: "right" | "bottom";
 }) {
+  const low = side === "bottom";
+  const HOME = HOMES[side];
+  // the box's size, and the wheel's middle in it (just past the screen's edge)
+  const BW = low ? H : W,
+    BH = low ? W : H;
+  const CX = low ? H / 2 : W + OFF,
+    CY = low ? W + OFF : H / 2;
   // the wheel's turn in degrees; the emblem at HOME is SCENES[slot]
   const [turn, setTurn] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -215,6 +226,7 @@ export function SceneWheel({
   // angle of a point round the wheel's middle (where it sits pulled out), in degrees
   const angle = (x: number, y: number) => {
     const p = (box.current!.offsetParent ?? document.body).getBoundingClientRect();
+    if (low) return (Math.atan2(y - (p.bottom - W + CY), x - (p.left + p.width / 2 - H / 2 + CX)) * 180) / Math.PI;
     return (Math.atan2(y - (p.top + top + CY), x - (p.right - W + CX)) * 180) / Math.PI;
   };
 
@@ -223,11 +235,10 @@ export function SceneWheel({
       {/* which one it is, for a moment after a turn */}
       <span
         aria-hidden
-        className="pointer-events-none absolute z-[6] -translate-y-1/2 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[11px] font-semibold transition-opacity duration-300"
+        className={`pointer-events-none absolute z-[6] whitespace-nowrap rounded-full px-2.5 py-[3px] text-[11px] font-semibold transition-opacity duration-300 ${low ? "left-1/2 -translate-x-1/2" : "-translate-y-1/2"}`}
         style={{
           ...glass(dark),
-          right: W + 6 - (out ? 0 : TUCK),
-          top: top + CY,
+          ...(low ? { bottom: W + 6 - (out ? 0 : TUCK) } : { right: W + 6 - (out ? 0 : TUCK), top: top + CY }),
           opacity: label ? 1 : 0,
         }}
       >
@@ -238,13 +249,13 @@ export function SceneWheel({
           box.current = el;
           wheelRef?.(el);
         }}
-        className="absolute right-0 z-[6] select-none overflow-hidden"
+        className={`absolute z-[6] select-none overflow-hidden ${low ? "bottom-0 left-1/2" : "right-0"}`}
         style={{
-          top,
-          width: W,
-          height: H,
+          ...(low ? { marginLeft: -H / 2 } : { top }),
+          width: BW,
+          height: BH,
           touchAction: "none",
-          transform: `translateX(${out ? 0 : TUCK}px)`,
+          transform: low ? `translateY(${out ? 0 : TUCK}px)` : `translateX(${out ? 0 : TUCK}px)`,
           transition: "transform 380ms cubic-bezier(.3,1.3,.5,1)",
           clipPath: `circle(${RO}px at ${CX}px ${CY}px)`,
         }}
@@ -309,8 +320,8 @@ export function SceneWheel({
         <svg
           aria-hidden
           className="pointer-events-none absolute left-0 top-0"
-          width={W}
-          height={W}
+          width={BW}
+          height={BH}
           overflow="visible"
         >
           <circle

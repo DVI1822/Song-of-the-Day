@@ -146,6 +146,7 @@ const REPEATS = FRIENDS.filter((f) => f.post).slice(0, 2);
 REPEATS.forEach((f) => (f.post = { ...f.post!, repeat: true }));
 const demoLols = new Map<string, { n: number; mine: boolean }>(REPEATS.map((f, j) => [f.post!.id, { n: j === 0 ? 4 : 1, mine: false }]));
 const MY_SONGS = history("u0", 0, 40);
+const MY_TODAY: Post = { ...song(99, "u0", TODAY, 2), caption: "on repeat all morning" };
 
 // Feels and notes on friends' songs: a few made up per song, plus whatever
 // you do in the demo (kept until the page reloads).
@@ -338,6 +339,11 @@ const demoApi: GlobeApi = {
       at: new Date(Date.now() - (k * 47 + 12) * 60_000).toISOString(),
     }));
   },
+  async postStats(postId) {
+    await new Promise((r) => setTimeout(r, 150));
+    const r = reactionsOf(postId);
+    return { saves: 2 + (postId.length % 4), feels: r.feels.length, notes: r.notes.length };
+  },
   async crownedBy() {
     await new Promise((r) => setTimeout(r, 200));
     const ex = await demoApi.coreExtras!(ME.id);
@@ -497,7 +503,8 @@ const ACTIVITY: Activity[] = [
 ];
 
 // posted: only that many friends have a song today (/demo?friends=50&posted=15)
-export function DemoGlobe({ count, posted }: { count?: number; posted?: number }) {
+// mine: you've already picked a song today (/demo?mine=1)
+export function DemoGlobe({ count, posted, mine }: { count?: number; posted?: number; mine?: boolean }) {
   let friends = count ? [...FRIENDS, ...moreFriends(count)] : FRIENDS;
   if (posted !== undefined) {
     let left = posted;
@@ -506,7 +513,7 @@ export function DemoGlobe({ count, posted }: { count?: number; posted?: number }
   return (
     <GlobeApp
       me={ME}
-      myPost={null}
+      myPost={mine ? MY_TODAY : null}
       friends={friends}
       mySongs={MY_SONGS}
       redoUsed={false}

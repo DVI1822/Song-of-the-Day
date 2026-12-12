@@ -7,7 +7,7 @@ import { serverApi, shrinkPhoto, type GlobeApi } from "./api";
 import { Ambient } from "./Ambient";
 import { WeatherSky, clockNow, seasonOverride, tempOverride, override as weatherOverride, useWeather } from "./Weather";
 import { skyAt, weatherSky, type SkyLook } from "./sky";
-import { Shuffle } from "./Shuffle";
+import { PlayAllIcon, Shuffle } from "./Shuffle";
 import { Scene, seasonAt, type Look, type Season } from "./scene";
 import { Compose } from "./Compose";
 import { Chat } from "./Chat";
@@ -21,6 +21,7 @@ import { SceneWheel, SCENE_EVENT } from "./SceneWheel";
 import { CoreView } from "./CoreView";
 import { AddToGlobe, TODAY_TILE, TodayTile } from "./CoreToday";
 import { useLiveCrowns } from "./LiveCrowns";
+import { refreshOwnStats, useOwnStats } from "./OwnStats";
 import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { HalloweenScene } from "./HalloweenScene";
@@ -35,10 +36,10 @@ import { CHALK, CORAL, INK, boil, css, drawInkGlobe, inkMode, wobbly } from "./i
 import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
-import { BoardTab, Leaderboard } from "./Ranks";
+import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount } from "./api";
-import { CROWN_EVENT, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
+import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
@@ -404,7 +405,6 @@ function Globe({
   const [myPick, setMyPick] = useState<string | null>(null);
   const [rankTick, setRankTick] = useState(0);
   const [crownOn, setCrownOn] = useState(false); // the crown reminder's square is opened
-  const [crownGone, setCrownGone] = useState(false); // swiped away, until the app is next opened
   // lols on today's repeats (Dunce.tsx), fetched when the repeats change and
   // every minute; lolBurst goes up on a song when you lol it, so a face pops in
   const [lolMap, setLolMap] = useState<Record<string, LolCount>>({});
@@ -954,10 +954,16 @@ function Globe({
         : null
       : (friends.find((f) => f.id === coreWho.id)?.post ??
         (friendCore?.id === coreWho.id ? (friendCore.posts.find((p) => p.day === todayIn(friendCore.profile.timezone ?? "UTC")) ?? null) : undefined));
-  // on your own globe, the crowns on today's song so far (LiveCrowns.tsx)
-  const ownTileCrowns = useLiveCrowns(api, coreOpen && !coreWho && coreToday && !coreToday.repeat ? coreToday.id : null);
-  const [loose, setLoose] = useState<{ post: Post; from: DOMRect } | null>(null);
+  // your own song today, on the tile under your globe and at the bottom of
+  // the daily Globe: the crowns on it so far (LiveCrowns.tsx) and its saves,
+  // likes and notes (OwnStats.tsx). Not asked for while you're on a friend's globe.
+  const myTileOn = Boolean(myPost && landed) && !(coreOpen && coreWho);
+  const ownTileCrowns = useLiveCrowns(api, myTileOn && myPost && !myPost.repeat ? myPost.id : null);
+  const ownTileStats = useOwnStats(api, myTileOn && myPost ? myPost.id : null);
+  // daily: it grew out of your tile at the bottom of the daily Globe
+  const [loose, setLoose] = useState<{ post: Post; from: DOMRect; daily?: boolean } | null>(null);
   const todayTile = useRef<HTMLDivElement>(null); // that tile's cover
+  const myTile = useRef<HTMLDivElement>(null); // your tile's cover on the daily Globe
   const looseRoot = useRef<HTMLDivElement | null>(null);
   const looseOn = useRef(false);
   useEffect(() => void (looseOn.current = loose !== null), [loose]);
@@ -968,12 +974,19 @@ function Globe({
     setFlipped(false);
     setLoose({ post: coreToday, from: el.getBoundingClientRect() });
   };
+  const openMine = () => {
+    const el = myTile.current;
+    if (!myPost || !landed || !el || coreOpen || feat !== null) return;
+    warmCard(myPost);
+    setFlipped(false);
+    setLoose({ post: myPost, from: el.getBoundingClientRect(), daily: true });
+  };
   // let go: the card's cover has turned into the tile's shape (Feature: push);
   // now the whole card shrinks so the cover lands exactly on the tile
   const pushToday = (cover: HTMLElement | null) => {
     setTimeout(() => {
       const root = looseRoot.current,
-        tile = todayTile.current;
+        tile = (loose?.daily ? myTile : todayTile).current;
       if (!cover || !root || !tile || !root.animate) return setLoose(null);
       const a = cover.getBoundingClientRect(),
         b = tile.getBoundingClientRect();
@@ -987,7 +1000,7 @@ function Globe({
     }, HANDOFF_MS);
   };
   // the globe went away under it (it never should): no card left floating
-  if (loose && !coreOpen) setLoose(null);
+  if (loose && (loose.daily ? coreOpen : !coreOpen)) setLoose(null);
   // your own core: the songs you saved, fresh each time it opens
   const [saved, setSaved] = useState<SavedSong[] | null>(null);
   const ownCore = Boolean(coreFor) && !coreWho;
@@ -1613,18 +1626,25 @@ function Globe({
     setMyPost((p) => (p?.id === post.id ? next : p));
     setMySongs((list) => list.map((p) => (p.id === post.id ? next : p)));
   };
+  const redoneThen = (post: Post) => () => {
+    m.current.myLanded = false;
+    m.current.myLock = null;
+    setLanded(false);
+    setMyPost(null);
+    setMySongs((list) => list.filter((p) => p.id !== post.id));
+    closePanel();
+    setCompose(true);
+  };
   const onRedone = (post: Post) => {
     setRedoUsed(true);
-    afterFeat.current = () => {
-      m.current.myLanded = false;
-      m.current.myLock = null;
-      setLanded(false);
-      setMyPost(null);
-      setMySongs((list) => list.filter((p) => p.id !== post.id));
-      closePanel();
-      setCompose(true);
-    };
+    afterFeat.current = redoneThen(post);
     closeFeat();
+  };
+  // the same from the card that grew out of your tile under a globe
+  const onRedoneLoose = (post: Post) => {
+    setRedoUsed(true);
+    setLoose(null);
+    redoneThen(post)();
   };
 
   const onFollowed = (f: Friend) => {
@@ -1772,8 +1792,10 @@ function Globe({
   // the 7 PM push open.
   const crownable = friends.some((f) => f.post && !f.post.repeat && !f.hidden && f.id !== me.id);
   const hourNow = useLocalHour(me.timezone);
-  const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
   const crownDue = posted && !myPick && !!api.ranks && crownable;
+  // the crown circle beside recenter, with its "!", until you've crowned a song;
+  // tapped, it opens the crown reminder's big square (CrownCall.tsx)
+  const nudgeOn = crownDue && !launching && !coreOpen && feat === null;
   const [crownAsk, setCrownAsk] = useState(false); // the push asked for the picker
   useEffect(() => {
     const on = () => setCrownAsk(true);
@@ -1793,12 +1815,9 @@ function Globe({
   }, []);
   if (crownAsk && !launching && hourNow !== null) {
     setCrownAsk(false);
-    if (crownDue && crownLate) {
-      setCrownGone(false);
-      setCrownOn(true);
-    }
+    if (crownDue) setCrownOn(true);
   }
-  if (crownOn && !(crownDue && crownLate)) setCrownOn(false);
+  if (crownOn && !crownDue) setCrownOn(false);
   const shuffleSongs = useMemo(
     () => [...friends.flatMap((f) => (f.post && !f.hidden ? [f.post] : [])), ...(myPost && landed ? [myPost] : [])],
     [friends, myPost, landed],
@@ -1832,6 +1851,34 @@ function Globe({
       },
     };
   }, [friends, myPost, pick, onDaily]);
+  // Play: the globe spins fast for a moment, then flies in to a random song
+  // and opens its card, already playing. The sound starts on the tap itself
+  // (phones only let sound start from a touch).
+  const playing = useRef(false);
+  const playRandom = () => {
+    const s = m.current;
+    if (playing.current || s.featOn || s.coreOn || s.lens !== null || launching) return;
+    const theirs = daily.filter((i) => friends[i].post && !friends[i].hidden);
+    const order = theirs.length ? theirs : myPost && landed ? [ME] : [];
+    if (!order.length) return;
+    const k = order[Math.floor(Math.random() * order.length)];
+    const post = k === ME ? myPost : friends[k]?.post;
+    if (!post) return;
+    pv.play(`song-${post.id}`, post.preview_url ?? `/api/sample?post=${post.id}&audio=1`, undefined, post);
+    warmCard(post);
+    setFocus(null);
+    s.target = null;
+    s.pvel = 0;
+    s.vel = 0.36; // about a turn, slowing down over a second and a half
+    playing.current = true;
+    setTimeout(() => {
+      playing.current = false;
+      const n = m.current;
+      if (n.featOn || n.coreOn) return;
+      n.moved = false;
+      pick(k, false);
+    }, 950);
+  };
   // the title follows how dark the top of the sky is (sky.ts): the weather's
   // sky when there's one, and dark lettering once a fair day clouds over
   const wxSky = weatherSky(weather, darkOn ? 1 : 0, warm);
@@ -2031,7 +2078,7 @@ function Globe({
             onOpen={openToday}
             coverRef={todayTile}
             rootRef={(el) => void (R.current.coreUi[2] = el)}
-            {...(coreWho ? {} : { crowns: ownTileCrowns })}
+            {...(coreWho ? {} : { crowns: ownTileCrowns, stats: ownTileStats })}
           />
         )}
         </div>
@@ -2047,11 +2094,29 @@ function Globe({
       {/* the songs on your globe and the Play button (or the player), with + below until you've posted */}
       <div
         ref={(el) => void (R.current.chrome[1] = el)}
-        className="absolute inset-x-0 bottom-[calc(46px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
+        className="absolute inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
         style={{ minHeight: posted ? 0 : 90 }}
       >
-        {shuffleSongs.length > 0 && !(pv.shuffle || pv.track) && <SongCount n={shuffleSongs.length} dark={darkOn} />}
-        <Shuffle songs={shuffleSongs} who={shuffleWho} />
+        {/* Play is the little circle above recenter; this only keeps the mini player away */}
+        <Shuffle songs={shuffleSongs} who={shuffleWho} dockOnly />
+        {/* your own song today, the same tile as under your globe, with its counts */}
+        {posted && myPost && !launching && (
+          <div className="mt-1 flex w-full justify-center">
+            <TodayTile
+              inline
+              post={myPost}
+              first={null}
+              dark={darkOn}
+              muted={muted}
+              open={loose?.daily === true}
+              onOpen={openMine}
+              coverRef={myTile}
+              rootRef={null}
+              crowns={ownTileCrowns}
+              stats={ownTileStats}
+            />
+          </div>
+        )}
         {!posted && !launching && (
           <button
             type="button"
@@ -2069,16 +2134,56 @@ function Globe({
         )}
       </div>
 
-      {/* the crown reminder after 7 PM, low on the left */}
-      {crownDue && crownLate && !crownGone && !launching && !coreOpen && feat === null && (
-        <CrownNudge
-          open={crownOn}
-          big={Math.round(Math.min(L.w / 2 - 16, L.h / 2 - 60))}
-          onOpen={() => setCrownOn(true)}
+      {/* the crown reminder's big square, from the crown circle or the 7 PM push */}
+      {nudgeOn && crownOn && (
+        <CrownCard
+          from={() => R.current.chrome[12]?.getBoundingClientRect() ?? null}
+          size={Math.round(Math.min(L.w - 140, 212))}
           onClose={() => setCrownOn(false)}
-          onDismiss={() => setCrownGone(true)}
         />
       )}
+
+      {/* two more little circles along the globe's curve beside recenter: Play
+          above it (spins the globe, opens a random song playing; stops it while
+          one plays), and the crown below it with its "!" until you've crowned */}
+      {shuffleSongs.length > 0 &&
+        (() => {
+          const [x, y] = rim(L, ARC[0]);
+          const on = Boolean(pv.shuffle ? !pv.shuffle.paused : pv.track && !pv.track.paused);
+          return (
+            <button
+              ref={(el) => void (R.current.chrome[11] = el)}
+              type="button"
+              onClick={on ? pv.stop : playRandom}
+              aria-label={on ? "Stop the song" : "Play a random song from your globe"}
+              title={on ? "Stop" : "Play a random song"}
+              className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
+              style={{ left: x - 20, top: y - 20, ...glass(darkOn) }}
+            >
+              {on ? <StopIcon /> : <PlayAllIcon />}
+            </button>
+          );
+        })()}
+      {nudgeOn &&
+        (() => {
+          const [x, y] = rim(L, ARC[2]);
+          return (
+            <button
+              ref={(el) => void (R.current.chrome[12] = el)}
+              type="button"
+              onClick={() => setCrownOn(true)}
+              aria-label="Crown a track before the day is over"
+              title="Crown your TopTrack"
+              className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
+              style={{ left: x - 20, top: y - 20, ...glass(darkOn) }}
+            >
+              <span className="flex" style={{ marginTop: 2 }}>
+                <GoldCrown width={24} />
+              </span>
+              <CrownBang />
+            </button>
+          );
+        })()}
 
       {/* recenter: bring every posted song round to the front for a while */}
       <button
@@ -2095,13 +2200,13 @@ function Globe({
         aria-label="Bring the songs to the front"
         title="Bring the songs to the front"
         className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
-        style={{ left: L.cx + L.R * 0.8 - 20, top: L.cy + L.R * 0.8 - 20, ...glass(darkOn) }}
+        style={{ left: rim(L, ARC[1])[0] - 20, top: rim(L, ARC[1])[1] - 20, ...glass(darkOn) }}
       >
         <RecenterIcon />
       </button>
 
       {/* the backdrop: a dial low on the right-hand side, low on the right, spun to pick the scene behind the Globe */}
-      <SceneWheel dark={darkOn} top={Math.min(tabTop + 424, L.h - 120) - 77} wheelRef={(el) => void (R.current.chrome[8] = el)} />
+      <SceneWheel dark={darkOn} side="bottom" wheelRef={(el) => void (R.current.chrome[8] = el)} />
 
       {/* what this is, any time */}
       <HelpButton dark={darkOn} onClick={() => setKeyOn("welcome")} buttonRef={(el) => void (R.current.chrome[5] = el)} />
@@ -2316,15 +2421,10 @@ function Globe({
             openCore(null, p);
           }}
           crown={!api.ranks ? null : myPick ? "given" : !posted ? "post" : crownable ? "left" : null}
-          onCrown={
-            crownLate
-              ? () => {
-                  setBoardOn(false);
-                  setCrownGone(false);
-                  setCrownOn(true);
-                }
-              : undefined
-          }
+          onCrown={() => {
+            setBoardOn(false);
+            setCrownOn(true);
+          }}
         />
       </BoardTab>
 
@@ -2383,33 +2483,49 @@ function Globe({
       )}
 
       {/* today's song from under someone's globe, over their globe */}
-      {loose && coreData && (
+      {loose && (loose.daily || coreData) && (
         <div className="fixed inset-0 z-[505]">
           <Feature
             key={loose.post.id}
-            post={loose.post}
+            post={loose.post.id === myPost?.id ? myPost : loose.post}
             me={me}
-            who={coreWho ? coreWho.display_name : "You"}
-            avatar={coreData.profile.avatar_url ?? null}
-            timeZone={coreData.profile.timezone ?? "UTC"}
+            who={!loose.daily && coreWho ? coreWho.display_name : "You"}
+            avatar={(loose.daily ? (myAvatar ?? me.avatar_url) : coreData?.profile.avatar_url) ?? null}
+            timeZone={(loose.daily ? me.timezone : coreData?.profile.timezone) ?? "UTC"}
             cover={L.cover}
             dark={darkOn}
             left={L.cx - L.cover / 2}
             top={L.cy - L.cover / 2 - FEATURE_HEAD}
             flipped={flipped}
             onFlip={() => setFlipped((f) => !f)}
-            onClose={() => setLoose(null)}
-            onPush={pushToday}
-            onCore={() => setLoose(null)}
+            onClose={() => {
+              if (loose.post.user_id === me.id) refreshOwnStats(api, loose.post.id);
+              setLoose(null);
+            }}
+            onPush={(cover) => {
+              if (loose.post.user_id === me.id) refreshOwnStats(api, loose.post.id);
+              pushToday(cover);
+            }}
+            onCore={() => {
+              setLoose(null);
+              if (loose.daily) void openCore(null);
+            }}
             api={api}
             onBlocked={() => window.location.reload()}
+            {...(loose.post.user_id === me.id && loose.post.id === myPost?.id
+              ? {
+                  onRedo: canRedo ? () => onRedo(loose.post) : undefined,
+                  onRedone: () => onRedoneLoose(loose.post),
+                  onPhoto: canPhoto ? (file: File | null) => onPhoto(myPost, file) : undefined,
+                }
+              : {})}
             crown={
-              coreWho && coreAdded && myPost && landed && api.ranks
+              !loose.daily && coreWho && coreAdded && myPost && landed && api.ranks
                 ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
                 : undefined
             }
             lol={
-              coreWho && loose.post.repeat && api.lols
+              !loose.daily && coreWho && loose.post.repeat && api.lols
                 ? { on: !!lolMap[loose.post.id]?.mine, n: lolMap[loose.post.id]?.n ?? 0, set: (on: boolean) => lolSet(loose.post.id, on) }
                 : undefined
             }
@@ -3308,26 +3424,37 @@ function Clock({ color }: { color: string }) {
   );
 }
 
-// The song count's hollow bubble lettering.
-const outline = (dark: boolean): React.CSSProperties =>
-  dark
-    ? { color: "rgba(230,240,255,0.06)", WebkitTextStroke: "1.5px rgba(230,240,255,0.6)", textShadow: "0 0 18px rgba(180,210,255,0.25)" }
-    : { color: "rgba(13,42,63,0.04)", WebkitTextStroke: "1.5px rgba(13,42,63,0.45)", textShadow: "0 6px 14px rgba(13,42,63,0.12)" };
+// A spot on the globe's curve, as far out as recenter has always sat (0.8R
+// across and down), `deg` round from the right-hand side towards the bottom.
+// Play, recenter and the crown sit close together along it on the daily Globe.
+const ARC = [30, 45, 60] as const;
+function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): [number, number] {
+  const rr = Math.hypot(0.8 * L.R, 0.8 * L.R),
+    a = (deg * Math.PI) / 180;
+  return [Math.min(L.cx + rr * Math.cos(a), L.w - 26), L.cy + rr * Math.sin(a)];
+}
 
-// How many songs are on your globe right now, ready to shuffle.
-function SongCount({ n, dark }: { n: number; dark: boolean }) {
+const StopIcon = () => (
+  <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+  </svg>
+);
+
+// the crown reminder's red "!": its own little white circle sitting right on
+// top of the crown circle, bouncing, so it stands out
+function CrownBang() {
   return (
-    <div
-      aria-label={`${n} ${n === 1 ? "song" : "songs"} on your globe`}
-      className="flex items-baseline gap-1.5 font-bubble font-semibold leading-none tracking-[0.05em] tabular-nums transition-colors duration-500"
+    <span
+      data-motion
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-[-27px] -ml-[13px] flex h-[26px] w-[26px] items-center justify-center rounded-full"
+      style={{ ...glass(false), animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}
     >
-      <span className="text-[26px]" style={outline(dark)}>
-        {n}
-      </span>
-      <span className="text-[11px] tracking-[0.12em]" style={{ color: dark ? "rgba(230,240,255,0.6)" : "rgba(13,42,63,0.5)" }}>
-        {n === 1 ? "SONG" : "SONGS"}
-      </span>
-    </div>
+      <svg width="8" height="17" viewBox="0 0 18 36" className="block overflow-visible">
+        <path d="M3.5 3.2Q9 0.6 14.5 3.2L12 22.5Q9 24 6 22.5Z" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.8" strokeLinejoin="round" />
+        <circle cx="9" cy="30.5" r="3.8" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.8" />
+      </svg>
+    </span>
   );
 }
 

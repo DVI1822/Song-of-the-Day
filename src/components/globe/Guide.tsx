@@ -186,8 +186,10 @@ const STEPS: Step[] = [
           their comment and photo. Pinch a photo to zoom in.
         </p>
         <p>
-          <b>Play</b> hears a sample here; the arrow opens the whole song in your music app. The <b>TopTracks</b> tab
-          on the left lists today&apos;s songs.
+          <b>Play</b>, the little circle above recenter, spins the globe and opens a random song, already playing. The
+          arrow on a card opens the whole song in your music app. The <b>TopTracks</b> tab
+          on the left lists today&apos;s songs. Once you&apos;ve posted, your own song sits at the bottom with its
+          saves, likes, notes and crowns so far.
         </p>
       </>
     ),
@@ -210,8 +212,8 @@ const STEPS: Step[] = [
           day, never your own, and you can move it until midnight.
         </p>
         <p>
-          Each crown is a point on the <b>Leaderboard</b>, the tab on the right. Forget, and a little crown reminds you
-          at 7 PM.
+          Each crown is a point on the <b>Leaderboard</b>, the tab on the right. Until you&apos;ve given yours, a little
+          crown circle with a red &ldquo;!&rdquo; waits beside recenter.
         </p>
         <p>
           Post a song you&apos;ve posted before and you wear the <b>dunce cap</b> for the day: no crowns, just lols.
