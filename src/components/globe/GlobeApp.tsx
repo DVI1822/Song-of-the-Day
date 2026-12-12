@@ -271,6 +271,8 @@ function newMotion(posted: boolean) {
     bgPan: 0, // backdrop pan to apply this frame, in px
     uiDaily: 1, // the daily Globe's tabs and buttons, faded in
     uiCore: 0, // a people globe's, faded in
+    mineTo: true, // your own today tile stays put: on the daily Globe and on yours
+    uiMine: 1, // ...so it only fades going to someone else's globe
     headBottom: 0, // where a people globe's header ends, px from the top
     gy: 0, // the globe nudged down, px, to clear that header
     dk: 0,
@@ -342,6 +344,7 @@ function newEls() {
     turkey: null as HTMLCanvasElement | null,
     sigCore: null as HTMLCanvasElement | null,
     chrome: [] as (HTMLElement | null)[],
+    mine: null as HTMLElement | null, // your own today tile, the same on the daily Globe and yours
     feat: null as HTMLDivElement | null,
     featBack: null as HTMLDivElement | null,
     featCard: null as HTMLDivElement | null,
@@ -741,6 +744,7 @@ function Globe({
       s.pendingCore = false;
       s.faces = false;
       s.inCore = false;
+      s.mineTo = true;
       s.swapMid = null;
       s.slide = 0;
       s.slideP = 1;
@@ -783,6 +787,7 @@ function Globe({
       const ex = who ? await api.coreExtras?.(who.id) : null;
       const people = who ? theirGlobe((ex?.following ?? []).filter((p) => p.id !== who.id), ex?.active) : null;
       if (s.swapMid) return;
+      s.mineTo = who === null;
       swap(s, 1, true, () => {
         s.coreOn = true;
         s.faces = true;
@@ -799,6 +804,7 @@ function Globe({
   const closeCore = useCallback(() => {
     const s = m.current;
     if (!s.faces || s.swapMid) return;
+    s.mineTo = true;
     swap(s, -1, false, () => {
       s.coreOn = false;
       s.pendingCore = false;
@@ -1175,6 +1181,7 @@ function Globe({
       const uiK = Math.min(1, dt * 12);
       s.uiDaily += ((!s.inCore && !s.faces ? 1 : 0) - s.uiDaily) * uiK;
       s.uiCore += ((s.inCore && s.faces ? 1 : 0) - s.uiCore) * uiK;
+      s.uiMine += ((s.mineTo ? 1 : 0) - s.uiMine) * uiK;
 
       if (s.pullOut) {
         s.pullOut = false;
@@ -2067,7 +2074,7 @@ function Globe({
           />
         )}
         {/* their song today, under the globe */}
-        {coreOpen && coreData && coreToday !== undefined && (
+        {coreOpen && coreData && coreToday !== undefined && (coreWho || !posted) && (
           <TodayTile
             post={coreToday}
             first={coreWho ? coreWho.display_name.split(" ")[0] : null}
@@ -2099,24 +2106,6 @@ function Globe({
       >
         {/* Play is the little circle above recenter; this only keeps the mini player away */}
         <Shuffle songs={shuffleSongs} who={shuffleWho} dockOnly />
-        {/* your own song today, the same tile as under your globe, with its counts */}
-        {posted && myPost && !launching && (
-          <div className="mt-1 flex w-full justify-center">
-            <TodayTile
-              inline
-              post={myPost}
-              first={null}
-              dark={darkOn}
-              muted={muted}
-              open={loose?.daily === true}
-              onOpen={openMine}
-              coverRef={myTile}
-              rootRef={null}
-              crowns={ownTileCrowns}
-              stats={ownTileStats}
-            />
-          </div>
-        )}
         {!posted && !launching && (
           <button
             type="button"
@@ -2133,6 +2122,29 @@ function Globe({
           </button>
         )}
       </div>
+
+      {/* your own song today with its counts: one tile, in the same spot on the
+          daily Globe and on your globe, staying put as the globes swipe past */}
+      {posted && myPost && !launching && (
+        <div
+          ref={(el) => void (R.current.mine = el)}
+          className="absolute inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-[6] flex justify-center"
+        >
+          <TodayTile
+            inline
+            post={myPost}
+            first={null}
+            dark={darkOn}
+            muted={muted}
+            open={coreOpen ? loose !== null : loose?.daily === true}
+            onOpen={coreOpen ? openToday : openMine}
+            coverRef={coreOpen ? todayTile : myTile}
+            rootRef={null}
+            crowns={ownTileCrowns}
+            stats={ownTileStats}
+          />
+        </div>
+      )}
 
       {/* the crown reminder's big square, from the crown circle or the 7 PM push */}
       {nudgeOn && crownOn && (
@@ -2919,6 +2931,11 @@ sim: TileSim,
       put(el, "opacity", chrome.toFixed(3));
       put(el, "pointerEvents", off ? "none" : "");
     }
+  // your own today tile doesn't move between the daily Globe and your globe
+  if (r.mine) {
+    put(r.mine, "opacity", Math.min(s.uiMine, 1 - s.fp, 1 - reveal, (1 - lensP) * (1 - lensP)).toFixed(3));
+    put(r.mine, "pointerEvents", s.uiMine < 0.5 || s.fp > 0.3 || reveal > 0.3 || lensP > 0.3 ? "none" : "");
+  }
   // swapping globes, the globe swipes across like the camera cut sideways
   // on a globe of people the globe sits a little lower, clear of the name,
   // picture and bio above it (tiles ride a bit above the sphere's edge)
