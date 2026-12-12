@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/supabase/env";
@@ -106,12 +107,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <div className="adm page-scroll">
       <style dangerouslySetInnerHTML={{ __html: ADMIN_CSS }} />
+      {/* Inside the app there's no browser back button: a big one, pinned
+          low where a thumb reaches it, straight back to the Globe. */}
+      <Link href="/" className="to-globe">
+        ‹ Back to the Globe
+      </Link>
       <header className="top">
         <div>
-          {/* inside the app there's no browser back button */}
-          <a href="/settings" className="back">
-            ‹ Back to TopTrack
-          </a>
           <h1>TopTrack dashboard</h1>
           <p className="muted">
             {s

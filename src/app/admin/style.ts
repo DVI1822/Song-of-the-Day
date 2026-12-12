@@ -127,6 +127,12 @@ export const ADMIN_CSS = `
 .adm .table-tools button, .adm .more { margin-left: auto; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .adm .more { display: block; margin: 12px auto 0; }
 
+.adm { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+.adm .to-globe { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom)); width: min(calc(100% - 32px), 420px);
+  display: flex; align-items: center; justify-content: center; min-height: 60px; border-radius: 999px;
+  background: var(--ink); color: var(--bg); font-size: 18px; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,.22); }
+.adm .to-globe:active { transform: translateX(-50%) scale(0.97); }
 .adm .back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 2px; color: var(--ink2); font-weight: 600; font-size: 13px; }
 .adm .report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .adm .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--grid); font-weight: 600; font-size: 12px; }
