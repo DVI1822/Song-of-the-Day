@@ -12,7 +12,7 @@ import { InviteButton } from "./Invite";
 import { SignalCore } from "./SignalCore";
 import { SongPlayer, usePreview } from "./Preview";
 import { LevelsIcon } from "./Reactions";
-import { CrownTally, CrownsSheet, useLiveCrowns } from "./LiveCrowns";
+import { CrownsSheet, useLiveCrowns } from "./LiveCrowns";
 import { NoteMini } from "./OwnStats";
 import { GoldCrown } from "./Ranks";
 import { Cover, Face, FindBox, FoldHead, SearchIcon, coverRadius, matches, useFold } from "./ui";
@@ -351,7 +351,6 @@ function MyTrack({
               </div>
             </div>
           </button>
-          <CrownTally list={crowns} onOpen={() => setCrownsOpen(true)} className="mr-1" />
           <button
             type="button"
             onClick={() => onPlay(mine)}
