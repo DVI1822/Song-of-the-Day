@@ -326,7 +326,7 @@ export function CoreView({
           side="left"
           onClose={() => setTab(null)}
           id="tt-core-panel"
-          className="pointer-events-auto absolute left-[46px] z-[2] box-border flex flex-col overflow-hidden rounded-[26px]"
+          className="pointer-events-auto absolute left-[46px] z-[6] box-border flex flex-col overflow-hidden rounded-[26px]"
           style={{
             top: panelTop,
             width: panelW,
