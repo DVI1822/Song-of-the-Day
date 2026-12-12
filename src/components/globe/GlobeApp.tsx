@@ -2128,10 +2128,7 @@ function Globe({
       {posted && myPost && !launching && (
         <div
           ref={(el) => void (R.current.mine = el)}
-          className="absolute inset-x-0 z-[6] flex justify-center"
-          // low, clear of the globe: just above the backdrop dial's peek, or
-          // above the iPhone's home bar, whichever is higher
-          style={{ bottom: "max(48px, calc(env(safe-area-inset-bottom) + 14px))" }}
+          className="absolute inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-[6] flex justify-center"
         >
           <TodayTile
             inline
@@ -2936,6 +2933,8 @@ sim: TileSim,
     }
   // your own today tile doesn't move between the daily Globe and your globe
   if (r.mine) {
+    // a smidge lower on your globe, which sits lower than the daily Globe
+    put(r.mine, "translate", s.uiDaily > 0.999 ? "" : `0 ${(MINE_DROP * (1 - s.uiDaily)).toFixed(1)}px`);
     put(r.mine, "opacity", Math.min(s.uiMine, 1 - s.fp, 1 - reveal, (1 - lensP) * (1 - lensP)).toFixed(3));
     put(r.mine, "pointerEvents", s.uiMine < 0.5 || s.fp > 0.3 || reveal > 0.3 || lensP > 0.3 ? "none" : "");
   }
@@ -3448,6 +3447,8 @@ function Clock({ color }: { color: string }) {
 // across and down), `deg` round from the right-hand side towards the bottom.
 // Play, recenter and the crown sit close together along it on the daily Globe.
 const ARC = [30, 45, 60] as const;
+const MINE_DROP = 16; // px your today tile sits lower on your globe than on the daily Globe
+
 function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): [number, number] {
   const rr = Math.hypot(0.8 * L.R, 0.8 * L.R),
     a = (deg * Math.PI) / 180;
