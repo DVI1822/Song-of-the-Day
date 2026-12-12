@@ -11,7 +11,7 @@ import { CautionTape, CoverDunce, LolButton } from "./Dunce";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
-import { NoteBlurbs, blurbLook } from "./NoteBlurbs";
+import { NoteBlurbs } from "./NoteBlurbs";
 import { CrownsSheet, OwnCrownButton, useLiveCrowns } from "./LiveCrowns";
 import { MoreIcon, Safety } from "./Safety";
 import { Cover, CloseIcon } from "./ui";
@@ -711,7 +711,6 @@ export function Feature({
               who={who}
               size={cover}
               radius={radius}
-              look={blurbLook()}
               from={blurbs}
               closing={blurbsClosing}
               onClose={() => setBlurbsClosing(true)}
