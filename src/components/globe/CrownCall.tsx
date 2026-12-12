@@ -5,14 +5,12 @@ import { GoldCrown } from "./Ranks";
 import { CloseIcon } from "./ui";
 
 // The crown reminder (Derek's design). The Leaderboard says up top whether
-// you still have today's crown to give (Ranks.tsx). Once you've posted, a
-// small crown emblem sits low on the left, beside your tile at the bottom of
-// the daily Globe. Until you've crowned a song it's lit: a gold crown in a
-// white square with a red "!" bouncing over it. From 7 PM where you live,
-// when the push goes out too (the crown_nudge migration), it also jingles with
-// confetti now and then. Tapping it lit, or the 7 PM push, grows the square
-// into a bigger one: "Crown your TopTrack for the day". Once you've crowned a
-// song it goes quiet (a faded crown) and tapping it opens the Leaderboard.
+// you still have today's crown to give (Ranks.tsx). From 7 PM where you live,
+// when the push goes out too (the crown_nudge migration), a gold crown pops
+// up in a white square low on the left with a "!" over it, and jingles with
+// confetti now and then. Tapping it, or the 7 PM push, grows the square
+// into a bigger one: "Crown your TopTrack for the day".
+// Once you've crowned a song the crown goes away.
 
 const GOLD = "#ffc94a";
 export const LATE_HOUR = 19;
@@ -46,30 +44,24 @@ export function useLocalHour(timeZone: string) {
 export function CrownNudge({
   open,
   big,
-  lit,
-  late,
   onOpen,
   onClose,
   onDismiss,
 }: {
   open: boolean;
   big: number;
-  lit: boolean; // you haven't crowned a song yet today
-  late: boolean; // 7 PM or later: it jingles with confetti too
   onOpen(): void;
   onClose(): void;
   onDismiss(): void;
 }) {
   const [jingle, setJingle] = useState(0);
-  const loud = lit && late;
   useEffect(() => {
-    if (!loud) return;
     let t = setTimeout(function tick() {
       setJingle((j) => j + 1);
       t = setTimeout(tick, 6000);
     }, 1800);
     return () => clearTimeout(t);
-  }, [loud]);
+  }, []);
   // opened, it's swiped away any way
   const start = useRef<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
@@ -77,11 +69,11 @@ export function CrownNudge({
   const end = () => {
     const d = Math.hypot(drag.x, drag.y);
     moved.current = d > 8;
-    if (d > 50 && (open || lit)) (open ? onClose : onDismiss)();
+    if (d > 50) (open ? onClose : onDismiss)();
     start.current = null;
     setDrag({ x: 0, y: 0 });
   };
-  const small = 54;
+  const small = 66;
   const box = open ? big : small;
   return (
     <>
@@ -100,7 +92,7 @@ export function CrownNudge({
           transition: drag.x || drag.y ? "none" : "width .38s cubic-bezier(.2,.9,.3,1.15), height .38s cubic-bezier(.2,.9,.3,1.15), transform .3s, opacity .3s",
         }}
       >
-        {jingle > 0 && loud && !open && (
+        {jingle > 0 && !open && (
           <span className="absolute left-1/2 top-1/2">
             <Burst key={jingle} seed={jingle} />
           </span>
@@ -120,21 +112,9 @@ export function CrownNudge({
           onPointerUp={end}
           onPointerCancel={end}
           className="pointer-events-auto absolute inset-0 touch-none overflow-hidden border-2 border-card-ink bg-white transition-[border-radius] duration-300"
-          style={{
-            borderRadius: open ? 24 : 15,
-            boxShadow: "3px 4px 0 rgba(13,42,63,0.3)",
-            animation: "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both",
-            opacity: lit || open ? 1 : 0.7,
-          }}
+          style={{ borderRadius: open ? 24 : 18, boxShadow: "3px 4px 0 rgba(13,42,63,0.3)", animation: "crown-pop-in .6s cubic-bezier(.2,.9,.3,1.4) both" }}
         >
-          {!open && (
-            <button
-              type="button"
-              onClick={() => !moved.current && onOpen()}
-              aria-label={lit ? "Crown a track before the day is over" : "You've crowned a track today. Open the Leaderboard"}
-              className="absolute inset-0 z-[2]"
-            />
-          )}
+          {!open && <button type="button" onClick={() => !moved.current && onOpen()} aria-label="Crown a track before the day is over" className="absolute inset-0 z-[2]" />}
           {open && (
             <button type="button" onClick={onClose} aria-label="Close" className="absolute right-0.5 top-0.5 z-[2] flex h-10 w-10 items-center justify-center">
               <CloseIcon size={15} />
@@ -144,13 +124,10 @@ export function CrownNudge({
             <span
               key={jingle}
               className="flex transition-[margin] duration-300"
-              style={{ marginTop: open ? 0 : 6, transformOrigin: "50% 80%", animation: jingle && loud && !open ? "crown-jingle 1.1s ease-in-out both" : undefined }}
+              style={{ marginTop: open ? 0 : 8, transformOrigin: "50% 80%", animation: jingle && !open ? "crown-jingle 1.1s ease-in-out both" : undefined }}
             >
-              <span
-                className="flex transition-[transform,filter] duration-300"
-                style={{ transform: `scale(${open ? 1.38 : 1})`, transformOrigin: "50% 60%", filter: lit || open ? undefined : "grayscale(1)" }}
-              >
-                <GoldCrown width={38} />
+              <span className="flex transition-transform duration-300" style={{ transform: `scale(${open ? 1.15 : 1})`, transformOrigin: "50% 60%" }}>
+                <GoldCrown width={46} />
               </span>
             </span>
             {open && (
@@ -169,12 +146,12 @@ export function CrownNudge({
             )}
           </div>
         </div>
-        {/* the "!" over the crown, bouncing, until you've crowned one */}
-        {!open && lit && (
-          <span aria-hidden className="absolute -top-[34px] left-1/2 flex h-[32px] w-[22px] -translate-x-1/2 items-end justify-center">
+        {/* the "!" over the crown, bouncing */}
+        {!open && (
+          <span aria-hidden className="absolute -top-[40px] left-1/2 flex h-[38px] w-[24px] -translate-x-1/2 items-end justify-center">
             <svg
-              width="15"
-              height="30"
+              width="18"
+              height="36"
               viewBox="0 0 18 36"
               className="block overflow-visible drop-shadow-[2px_2px_0_rgba(13,42,63,0.3)]"
               style={{ animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}

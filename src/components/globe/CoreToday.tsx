@@ -52,12 +52,9 @@ export function TodayTile({
       className={inline ? "flex max-w-full flex-col items-center gap-1.5" : "absolute inset-x-0 z-[6] flex flex-col items-center gap-1.5 px-14"}
       style={inline ? undefined : { top, opacity: 0, pointerEvents: "none" }}
     >
-      {/* on the daily Globe the tile speaks for itself (it's busy down there) */}
-      {!inline && (
-        <div className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
-          {label}
-        </div>
-      )}
+      <div className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
+        {label}
+      </div>
       {post ? (
         <button
           type="button"

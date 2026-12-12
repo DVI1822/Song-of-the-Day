@@ -7,7 +7,7 @@ import { serverApi, shrinkPhoto, type GlobeApi } from "./api";
 import { Ambient } from "./Ambient";
 import { WeatherSky, clockNow, seasonOverride, tempOverride, override as weatherOverride, useWeather } from "./Weather";
 import { skyAt, weatherSky, type SkyLook } from "./sky";
-import { Shuffle } from "./Shuffle";
+import { PlayAllIcon, Shuffle } from "./Shuffle";
 import { Scene, seasonAt, type Look, type Season } from "./scene";
 import { Compose } from "./Compose";
 import { Chat } from "./Chat";
@@ -22,7 +22,6 @@ import { CoreView } from "./CoreView";
 import { AddToGlobe, TODAY_TILE, TodayTile } from "./CoreToday";
 import { useLiveCrowns } from "./LiveCrowns";
 import { refreshOwnStats, useOwnStats } from "./OwnStats";
-import { PlayArc } from "./PlayArc";
 import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { HalloweenScene } from "./HalloweenScene";
@@ -37,10 +36,10 @@ import { CHALK, CORAL, INK, boil, css, drawInkGlobe, inkMode, wobbly } from "./i
 import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
-import { BoardTab, Leaderboard } from "./Ranks";
+import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount } from "./api";
-import { CROWN_EVENT, CrownNudge, LATE_HOUR, takeCrownAsk, useLocalHour } from "./CrownCall";
+import { CROWN_EVENT, CrownNudge, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
@@ -406,7 +405,6 @@ function Globe({
   const [myPick, setMyPick] = useState<string | null>(null);
   const [rankTick, setRankTick] = useState(0);
   const [crownOn, setCrownOn] = useState(false); // the crown reminder's square is opened
-  const [crownGone, setCrownGone] = useState(false); // swiped away, until the app is next opened
   // lols on today's repeats (Dunce.tsx), fetched when the repeats change and
   // every minute; lolBurst goes up on a song when you lol it, so a face pops in
   const [lolMap, setLolMap] = useState<Record<string, LolCount>>({});
@@ -1794,11 +1792,10 @@ function Globe({
   // the 7 PM push open.
   const crownable = friends.some((f) => f.post && !f.post.repeat && !f.hidden && f.id !== me.id);
   const hourNow = useLocalHour(me.timezone);
-  const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
   const crownDue = posted && !myPick && !!api.ranks && crownable;
-  // the crown emblem low on the left once you've posted, lit until you've
-  // crowned a song (CrownCall.tsx)
-  const nudgeOn = posted && !!api.ranks && (crownable || !!myPick) && !crownGone && !launching && !coreOpen && feat === null;
+  // the crown circle beside recenter, with its "!", until you've crowned a song;
+  // tapped, it opens the crown reminder's big square (CrownCall.tsx)
+  const nudgeOn = crownDue && !launching && !coreOpen && feat === null;
   const [crownAsk, setCrownAsk] = useState(false); // the push asked for the picker
   useEffect(() => {
     const on = () => setCrownAsk(true);
@@ -1818,10 +1815,7 @@ function Globe({
   }, []);
   if (crownAsk && !launching && hourNow !== null) {
     setCrownAsk(false);
-    if (crownDue) {
-      setCrownGone(false);
-      setCrownOn(true);
-    }
+    if (crownDue) setCrownOn(true);
   }
   if (crownOn && !crownDue) setCrownOn(false);
   const shuffleSongs = useMemo(
@@ -2103,12 +2097,11 @@ function Globe({
         className="absolute inset-x-0 bottom-[calc(46px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
         style={{ minHeight: posted ? 0 : 90 }}
       >
-        {/* Play is the band round the globe (PlayArc); this only keeps the mini player away */}
+        {/* Play is the little circle above recenter; this only keeps the mini player away */}
         <Shuffle songs={shuffleSongs} who={shuffleWho} dockOnly />
         {/* your own song today, the same tile as under your globe, with its counts */}
         {posted && myPost && !launching && (
-          // on a narrow phone, step right of the crown emblem low on the left
-          <div className="mt-1 flex w-full justify-center" style={nudgeOn && L.w < 410 ? { paddingLeft: 76 } : undefined}>
+          <div className="mt-1 flex w-full justify-center">
             <TodayTile
               inline
               post={myPost}
@@ -2141,32 +2134,58 @@ function Globe({
         )}
       </div>
 
-      {/* the crown emblem low on the left, lit until you've crowned a song */}
-      {nudgeOn && (
+      {/* the crown reminder's big square, from the crown circle or the 7 PM push */}
+      {nudgeOn && crownOn && (
         <CrownNudge
-          open={crownOn}
+          open
           big={Math.round(Math.min(L.w / 2 - 16, L.h / 2 - 60))}
-          lit={crownDue}
-          late={crownLate}
-          onOpen={() => (crownDue ? setCrownOn(true) : setBoardOn(true))}
+          onOpen={() => setCrownOn(true)}
           onClose={() => setCrownOn(false)}
-          onDismiss={() => setCrownGone(true)}
+          onDismiss={() => setCrownOn(false)}
         />
       )}
 
-      {/* Play: bent round the bottom of the globe; spins it and opens a random song, playing */}
-      {shuffleSongs.length > 0 && (
-        <PlayArc
-          cx={L.cx}
-          cy={L.cy}
-          R={L.R}
-          n={shuffleSongs.length}
-          onPlay={playRandom}
-          playing={Boolean(pv.shuffle ? !pv.shuffle.paused : pv.track && !pv.track.paused)}
-          onStop={pv.stop}
-          rootRef={(el) => void (R.current.chrome[11] = el)}
-        />
-      )}
+      {/* two more little circles along the globe's curve beside recenter: Play
+          above it (spins the globe, opens a random song playing; stops it while
+          one plays), and the crown below it with its "!" until you've crowned */}
+      {shuffleSongs.length > 0 &&
+        (() => {
+          const [x, y] = rim(L, -15);
+          const on = Boolean(pv.shuffle ? !pv.shuffle.paused : pv.track && !pv.track.paused);
+          return (
+            <button
+              ref={(el) => void (R.current.chrome[11] = el)}
+              type="button"
+              onClick={on ? pv.stop : playRandom}
+              aria-label={on ? "Stop the song" : "Play a random song from your globe"}
+              title={on ? "Stop" : "Play a random song"}
+              className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
+              style={{ left: x - 20, top: y - 20, ...glass(darkOn) }}
+            >
+              {on ? <StopIcon /> : <PlayAllIcon />}
+            </button>
+          );
+        })()}
+      {nudgeOn &&
+        (() => {
+          const [x, y] = rim(L, 15);
+          return (
+            <button
+              ref={(el) => void (R.current.chrome[12] = el)}
+              type="button"
+              onClick={() => setCrownOn(true)}
+              aria-label="Crown a track before the day is over"
+              title="Crown your TopTrack"
+              className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
+              style={{ left: x - 20, top: y - 20, ...glass(darkOn) }}
+            >
+              <span className="flex" style={{ marginTop: 2 }}>
+                <GoldCrown width={24} />
+              </span>
+              <CrownBang />
+            </button>
+          );
+        })()}
 
       {/* recenter: bring every posted song round to the front for a while */}
       <button
@@ -2404,15 +2423,10 @@ function Globe({
             openCore(null, p);
           }}
           crown={!api.ranks ? null : myPick ? "given" : !posted ? "post" : crownable ? "left" : null}
-          onCrown={
-            crownLate
-              ? () => {
-                  setBoardOn(false);
-                  setCrownGone(false);
-                  setCrownOn(true);
-                }
-              : undefined
-          }
+          onCrown={() => {
+            setBoardOn(false);
+            setCrownOn(true);
+          }}
         />
       </BoardTab>
 
@@ -3409,6 +3423,39 @@ function Clock({ color }: { color: string }) {
       {now &&
         `${now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`}
     </div>
+  );
+}
+
+// A spot on the globe's curve, as far out as the recenter button (which sits
+// 45° below the right-hand side), turned `deg` further round: negative is
+// higher up the side, positive lower, towards the bottom. Kept on screen.
+function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): [number, number] {
+  const rr = Math.hypot(0.8 * L.R, 0.8 * L.R),
+    a = ((45 + deg) * Math.PI) / 180;
+  return [Math.min(L.cx + rr * Math.cos(a), L.w - 26), L.cy + rr * Math.sin(a)];
+}
+
+const StopIcon = () => (
+  <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+  </svg>
+);
+
+// the crown reminder's red "!", bouncing at the crown circle's top left (clear of recenter)
+function CrownBang() {
+  return (
+    <span data-motion aria-hidden className="pointer-events-none absolute -left-[8px] -top-[21px] flex h-[26px] w-[14px] items-end justify-center">
+      <svg
+        width="13"
+        height="26"
+        viewBox="0 0 18 36"
+        className="block overflow-visible drop-shadow-[1.5px_1.5px_0_rgba(13,42,63,0.3)]"
+        style={{ animation: "bang-bounce 1s cubic-bezier(.3,0,.5,1) infinite" }}
+      >
+        <path d="M3.5 3.2Q9 0.6 14.5 3.2L12 22.5Q9 24 6 22.5Z" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.4" strokeLinejoin="round" />
+        <circle cx="9" cy="30.5" r="3.8" fill="#ff5e57" stroke="#0D2A3F" strokeWidth="2.4" />
+      </svg>
+    </span>
   );
 }
 
