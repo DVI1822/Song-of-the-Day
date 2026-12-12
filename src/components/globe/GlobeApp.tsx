@@ -2282,8 +2282,8 @@ function Globe({
         <RecenterIcon />
       </button>
 
-      {/* the backdrop: a dial low on the right-hand side, low on the right, spun to pick the scene behind the Globe */}
-      <SceneWheel dark={darkOn} side="bottom" wheelRef={(el) => void (R.current.chrome[8] = el)} />
+      {/* the backdrop: a dial low on the right-hand side, spun to pick the scene behind the Globe */}
+      <SceneWheel dark={darkOn} top={Math.min(tabTop + 424, L.h - 120) - 77} wheelRef={(el) => void (R.current.chrome[8] = el)} />
 
       {/* what this is, any time */}
       <HelpButton dark={darkOn} onClick={() => setKeyOn("welcome")} buttonRef={(el) => void (R.current.chrome[5] = el)} />
