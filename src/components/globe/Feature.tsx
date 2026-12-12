@@ -11,6 +11,7 @@ import { CautionTape, CoverDunce, LolButton } from "./Dunce";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
+import { NoteBlurbs, blurbLook } from "./NoteBlurbs";
 import { CrownsSheet, OwnCrownButton, useLiveCrowns } from "./LiveCrowns";
 import { MoreIcon, Safety } from "./Safety";
 import { Cover, CloseIcon } from "./ui";
@@ -153,7 +154,21 @@ export function Feature({
   // your own song: who's crowned it so far, live (LiveCrowns.tsx)
   const liveCrowns = useLiveCrowns(api, mine && !post.repeat ? post.id : null);
   const [crownsOpen, setCrownsOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false); // the full list (NotesSheet)
+  // the notes as blurbs on the cover (NoteBlurbs): where the note button is,
+  // from the cover's top left, while they're up
+  const [blurbs, setBlurbs] = useState<{ x: number; y: number } | null>(null);
+  const [blurbsClosing, setBlurbsClosing] = useState(false);
+  const [kbLift, setKbLift] = useState(0);
+  const toggleBlurbs = (button: HTMLElement) => {
+    if (blurbs) return setBlurbsClosing(true);
+    const c = coverWrap.current?.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    if (!c) return setNotesOpen(true);
+    if (flipped) onFlip(); // they land on the front of the cover
+    setBlurbsClosing(false);
+    setBlurbs({ x: b.left + b.width / 2 - c.left, y: b.top + b.height / 2 - c.top });
+  };
   const [likesOpen, setLikesOpen] = useState(false);
   // the sky the Story starts on: the one outside when you tap share
   const [sharing, setSharing] = useState(false);
@@ -352,7 +367,7 @@ export function Feature({
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false); // eats the tap that ends a swipe
   const gone = useRef(false); // on its way out: no more swiping
-  const still = flagging || sinking > 0 || notesOpen || likesOpen || !!sharing;
+  const still = flagging || sinking > 0 || notesOpen || !!blurbs || likesOpen || !!sharing;
   const sway = (d: Drag) => {
     if (d.axis === "x") {
       const x = onSwipe ? d.dx : d.dx * 0.3; // nothing to swipe to: it only gives a little
@@ -524,7 +539,7 @@ export function Feature({
       <div
         ref={setCard}
         className={`absolute flex flex-col gap-3.5 ${still ? "" : "touch-none"}`}
-        style={{ left, top: top - lift, width: cover, opacity: 0, transformOrigin: origin }}
+        style={{ left, top: top - lift - kbLift, width: cover, opacity: 0, transformOrigin: origin }}
       >
         <div
           aria-hidden
@@ -685,6 +700,30 @@ export function Feature({
           </button>
           </div>
           )}
+          {blurbs && !flagging && (
+            <NoteBlurbs
+              api={api}
+              post={post}
+              r={r}
+              setR={setR}
+              meId={me.id}
+              mine={mine}
+              who={who}
+              size={cover}
+              radius={radius}
+              look={blurbLook()}
+              from={blurbs}
+              closing={blurbsClosing}
+              onClose={() => setBlurbsClosing(true)}
+              onClosed={() => {
+                setBlurbs(null);
+                setBlurbsClosing(false);
+                setKbLift(0);
+              }}
+              onAll={() => setNotesOpen(true)}
+              onKeyboard={setKbLift}
+            />
+          )}
           <Singularity size={cover} src={post.artwork_url} target={sinkRef} run={sinking} onDone={sunk} />
           {/* your one redo today, on the bottom left */}
           {!flagging && !sinking && onRedo && <RedoButton error={redoError} onRedo={redo} />}
@@ -727,7 +766,7 @@ export function Feature({
               meId={me.id}
               onFeel={feel}
               onLikes={() => setLikesOpen(true)}
-              onNotes={() => setNotesOpen(true)}
+              onNotes={toggleBlurbs}
               onSave={save}
               crown={
                 post.repeat

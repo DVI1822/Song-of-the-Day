@@ -156,6 +156,9 @@ const NOTE_LINES = [
   "the bridge!!",
   "you always find these first",
   "on repeat since you posted it",
+  "how did I never hear this before",
+  "car ride song for sure",
+  "goosebumps at 2:10",
 ];
 const reactions = new Map<string, Reactions>();
 // Songs you saved to your core: two to start, plus whatever you save.
@@ -172,7 +175,7 @@ function reactionsOf(postId: string): Reactions {
       user: by(j),
       created_at: new Date(now.getTime() - (j + 1) * 1_500_000).toISOString(),
     }));
-    const notes: Note[] = Array.from({ length: seed % 3 }, (_, j) => ({
+    const notes: Note[] = Array.from({ length: 1 + (seed % 5) }, (_, j) => ({
       id: `${postId}-n${j}`,
       post_id: postId,
       body: NOTE_LINES[(seed + j) % NOTE_LINES.length],
