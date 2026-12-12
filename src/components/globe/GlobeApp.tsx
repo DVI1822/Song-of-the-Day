@@ -3424,12 +3424,12 @@ function Clock({ color }: { color: string }) {
   );
 }
 
-// A spot on the globe's curve, a little outside it, `deg` round from the
-// right-hand side towards the bottom. Play, recenter and the crown sit along
-// it on the daily Globe, spread wide so they visibly bend round the globe.
-const ARC = [30, 52, 74] as const;
+// A spot on the globe's curve, as far out as recenter has always sat (0.8R
+// across and down), `deg` round from the right-hand side towards the bottom.
+// Play, recenter and the crown sit close together along it on the daily Globe.
+const ARC = [30, 45, 60] as const;
 function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): [number, number] {
-  const rr = L.R + 26,
+  const rr = Math.hypot(0.8 * L.R, 0.8 * L.R),
     a = (deg * Math.PI) / 180;
   return [Math.min(L.cx + rr * Math.cos(a), L.w - 26), L.cy + rr * Math.sin(a)];
 }
