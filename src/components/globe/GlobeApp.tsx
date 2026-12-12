@@ -22,6 +22,7 @@ import { CoreView } from "./CoreView";
 import { AddToGlobe, TODAY_TILE, TodayTile } from "./CoreToday";
 import { useLiveCrowns } from "./LiveCrowns";
 import { refreshOwnStats, useOwnStats } from "./OwnStats";
+import { PlayArc } from "./PlayArc";
 import { FEATURE_HEAD, Feature, HANDOFF_MS } from "./Feature";
 import { type CoreLook, drift, useCoreLook } from "./coreLook";
 import { HalloweenScene } from "./HalloweenScene";
@@ -1795,8 +1796,9 @@ function Globe({
   const hourNow = useLocalHour(me.timezone);
   const crownLate = hourNow !== null && hourNow >= LATE_HOUR;
   const crownDue = posted && !myPick && !!api.ranks && crownable;
-  // the crown reminder after 7 PM, low on the left (CrownCall.tsx)
-  const nudgeOn = crownDue && crownLate && !crownGone && !launching && !coreOpen && feat === null;
+  // the crown emblem low on the left once you've posted, lit until you've
+  // crowned a song (CrownCall.tsx)
+  const nudgeOn = posted && !!api.ranks && (crownable || !!myPick) && !crownGone && !launching && !coreOpen && feat === null;
   const [crownAsk, setCrownAsk] = useState(false); // the push asked for the picker
   useEffect(() => {
     const on = () => setCrownAsk(true);
@@ -1816,12 +1818,12 @@ function Globe({
   }, []);
   if (crownAsk && !launching && hourNow !== null) {
     setCrownAsk(false);
-    if (crownDue && crownLate) {
+    if (crownDue) {
       setCrownGone(false);
       setCrownOn(true);
     }
   }
-  if (crownOn && !(crownDue && crownLate)) setCrownOn(false);
+  if (crownOn && !crownDue) setCrownOn(false);
   const shuffleSongs = useMemo(
     () => [...friends.flatMap((f) => (f.post && !f.hidden ? [f.post] : [])), ...(myPost && landed ? [myPost] : [])],
     [friends, myPost, landed],
@@ -1855,6 +1857,34 @@ function Globe({
       },
     };
   }, [friends, myPost, pick, onDaily]);
+  // Play: the globe spins fast for a moment, then flies in to a random song
+  // and opens its card, already playing. The sound starts on the tap itself
+  // (phones only let sound start from a touch).
+  const playing = useRef(false);
+  const playRandom = () => {
+    const s = m.current;
+    if (playing.current || s.featOn || s.coreOn || s.lens !== null || launching) return;
+    const theirs = daily.filter((i) => friends[i].post && !friends[i].hidden);
+    const order = theirs.length ? theirs : myPost && landed ? [ME] : [];
+    if (!order.length) return;
+    const k = order[Math.floor(Math.random() * order.length)];
+    const post = k === ME ? myPost : friends[k]?.post;
+    if (!post) return;
+    pv.play(`song-${post.id}`, post.preview_url ?? `/api/sample?post=${post.id}&audio=1`, undefined, post);
+    warmCard(post);
+    setFocus(null);
+    s.target = null;
+    s.pvel = 0;
+    s.vel = 0.36; // about a turn, slowing down over a second and a half
+    playing.current = true;
+    setTimeout(() => {
+      playing.current = false;
+      const n = m.current;
+      if (n.featOn || n.coreOn) return;
+      n.moved = false;
+      pick(k, false);
+    }, 950);
+  };
   // the title follows how dark the top of the sky is (sky.ts): the weather's
   // sky when there's one, and dark lettering once a fair day clouds over
   const wxSky = weatherSky(weather, darkOn ? 1 : 0, warm);
@@ -2073,12 +2103,12 @@ function Globe({
         className="absolute inset-x-0 bottom-[calc(46px+env(safe-area-inset-bottom))] z-[6] flex flex-col items-center justify-end gap-2"
         style={{ minHeight: posted ? 0 : 90 }}
       >
-        {shuffleSongs.length > 0 && !(pv.shuffle || pv.track) && <SongCount n={shuffleSongs.length} dark={darkOn} />}
-        <Shuffle songs={shuffleSongs} who={shuffleWho} />
+        {/* Play is the band round the globe (PlayArc); this only keeps the mini player away */}
+        <Shuffle songs={shuffleSongs} who={shuffleWho} dockOnly />
         {/* your own song today, the same tile as under your globe, with its counts */}
         {posted && myPost && !launching && (
-          // on a narrow phone, step right of the 7 PM crown square low on the left
-          <div className="mt-1 flex w-full justify-center" style={nudgeOn && L.w < 420 ? { paddingLeft: 86 } : undefined}>
+          // on a narrow phone, step right of the crown emblem low on the left
+          <div className="mt-1 flex w-full justify-center" style={nudgeOn && L.w < 410 ? { paddingLeft: 76 } : undefined}>
             <TodayTile
               inline
               post={myPost}
@@ -2111,14 +2141,30 @@ function Globe({
         )}
       </div>
 
-      {/* the crown reminder after 7 PM, low on the left */}
+      {/* the crown emblem low on the left, lit until you've crowned a song */}
       {nudgeOn && (
         <CrownNudge
           open={crownOn}
           big={Math.round(Math.min(L.w / 2 - 16, L.h / 2 - 60))}
-          onOpen={() => setCrownOn(true)}
+          lit={crownDue}
+          late={crownLate}
+          onOpen={() => (crownDue ? setCrownOn(true) : setBoardOn(true))}
           onClose={() => setCrownOn(false)}
           onDismiss={() => setCrownGone(true)}
+        />
+      )}
+
+      {/* Play: bent round the bottom of the globe; spins it and opens a random song, playing */}
+      {shuffleSongs.length > 0 && (
+        <PlayArc
+          cx={L.cx}
+          cy={L.cy}
+          R={L.R}
+          n={shuffleSongs.length}
+          onPlay={playRandom}
+          playing={Boolean(pv.shuffle ? !pv.shuffle.paused : pv.track && !pv.track.paused)}
+          onStop={pv.stop}
+          rootRef={(el) => void (R.current.chrome[11] = el)}
         />
       )}
 
@@ -3362,29 +3408,6 @@ function Clock({ color }: { color: string }) {
     <div className="h-5 text-sm tracking-[0.02em] transition-colors duration-500" style={{ color }}>
       {now &&
         `${now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`}
-    </div>
-  );
-}
-
-// The song count's hollow bubble lettering.
-const outline = (dark: boolean): React.CSSProperties =>
-  dark
-    ? { color: "rgba(230,240,255,0.06)", WebkitTextStroke: "1.5px rgba(230,240,255,0.6)", textShadow: "0 0 18px rgba(180,210,255,0.25)" }
-    : { color: "rgba(13,42,63,0.04)", WebkitTextStroke: "1.5px rgba(13,42,63,0.45)", textShadow: "0 6px 14px rgba(13,42,63,0.12)" };
-
-// How many songs are on your globe right now, ready to shuffle.
-function SongCount({ n, dark }: { n: number; dark: boolean }) {
-  return (
-    <div
-      aria-label={`${n} ${n === 1 ? "song" : "songs"} on your globe`}
-      className="flex items-baseline gap-1.5 font-bubble font-semibold leading-none tracking-[0.05em] tabular-nums transition-colors duration-500"
-    >
-      <span className="text-[26px]" style={outline(dark)}>
-        {n}
-      </span>
-      <span className="text-[11px] tracking-[0.12em]" style={{ color: dark ? "rgba(230,240,255,0.6)" : "rgba(13,42,63,0.5)" }}>
-        {n === 1 ? "SONG" : "SONGS"}
-      </span>
     </div>
   );
 }
