@@ -136,6 +136,8 @@ function makeSeen(key: string) {
     },
   };
 }
+// a tapped "… added you" push while the app is open (lib/native.ts)
+const FRIENDS_EVENT = "tt-friends";
 const seenStore = makeSeen("sotd-added-seen");
 const songsSeenStore = makeSeen("sotd-songs-seen");
 
@@ -373,9 +375,9 @@ function Globe({
   const [addedMe, setAddedMe] = useState(initialAddedMe);
   const [activity, setActivity] = useState(initialActivity);
   const seen = useSyncExternalStore(seenStore.subscribe, seenStore.get, seenStore.server);
-  // what's new since you last opened My friends: people who added you back,
-  // new songs, and feels and notes on your song. People who added you wait in
-  // Find a friend, counted on its tab.
+  // what's new since you last opened My friends: people who added you, and
+  // people who added you back. (New songs, and likes and notes on yours, are
+  // counted on the TopTracks tab instead.)
   const seenAt = seen === "~" ? Infinity : Date.parse(seen) || 0;
   const [seenBefore, setSeenBefore] = useState(seenAt);
   const afterFeat = useRef<(() => void) | null>(null); // runs once the song view has closed
@@ -384,11 +386,12 @@ function Globe({
   const songsSeen = useSyncExternalStore(songsSeenStore.subscribe, songsSeenStore.get, songsSeenStore.server);
   const songsSeenAt = songsSeen === "~" ? Infinity : Date.parse(songsSeen) || 0;
   const [songsSeenBefore, setSongsSeenBefore] = useState(songsSeenAt);
-  const newSongs = friends.filter((f) => !f.hidden && Boolean(f.post) && Date.parse(f.post!.created_at) > songsSeenAt).length;
-  const newPeople =
-    addedMe.length +
-    activity.filter((a) => fresh(a.at)).length +
-    friends.filter((f) => fresh(f.followed_back_at)).length;
+  // the TopTracks tab counts new songs, and likes and notes on yours (they
+  // show under your song there); My Globe counts the people side
+  const newSongs =
+    friends.filter((f) => !f.hidden && Boolean(f.post) && Date.parse(f.post!.created_at) > songsSeenAt).length +
+    activity.filter((a) => Date.parse(a.at) > songsSeenAt).length;
+  const newPeople = addedMe.length + friends.filter((f) => fresh(f.followed_back_at)).length;
   const seePeople = () => {
     setSeenBefore(seenAt);
     seenStore.set(new Date().toISOString());
@@ -1820,6 +1823,38 @@ function Globe({
       navigator.serviceWorker?.removeEventListener("message", fromSw);
     };
   }, []);
+  // "… added you" push: opens My Globe on Friends > Add, where they wait
+  // with Add back. Opened from the push the app loads /?friends=add; tapped
+  // while the app is open it comes in as an event (lib/native.ts, sw.js).
+  const [friendsAsk, setFriendsAsk] = useState(false);
+  useEffect(() => {
+    const on = () => setFriendsAsk(true);
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("friends") === "add") {
+      q.delete("friends");
+      const rest = q.toString();
+      window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+      queueMicrotask(on);
+    }
+    const fromSw = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      if (d?.type === "tt-open" && d.url?.includes("friends=add")) on();
+    };
+    window.addEventListener(FRIENDS_EVENT, on);
+    navigator.serviceWorker?.addEventListener("message", fromSw);
+    return () => {
+      window.removeEventListener(FRIENDS_EVENT, on);
+      navigator.serviceWorker?.removeEventListener("message", fromSw);
+    };
+  }, []);
+  useEffect(() => {
+    if (!friendsAsk || launching) return;
+    queueMicrotask(() => {
+      setFriendsAsk(false);
+      setFriendsFirst(true);
+      void openCore(null);
+    });
+  }, [friendsAsk, launching, openCore]);
   if (crownAsk && !launching && hourNow !== null) {
     setCrownAsk(false);
     if (crownDue) setCrownOn(true);
@@ -2351,6 +2386,7 @@ function Globe({
               me={me}
               friends={friends}
               addedMe={addedMe}
+              activity={activity}
               seenBefore={songsSeenBefore}
               onOpen={fly}
               onAddBack={onAddBack}
@@ -2614,8 +2650,6 @@ function Globe({
                 me={me}
                 friends={friends}
                 addedMe={addedMe}
-                activity={activity}
-                onMine={() => myPost && landed && fly(ME)}
                 seenBefore={seenBefore}
                 onShow={(f) => setHidden(f, false)}
                 onOpen={fly}

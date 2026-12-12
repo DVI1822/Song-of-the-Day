@@ -43,6 +43,8 @@ export async function enableAppPush(save: (endpoint: string) => Promise<void>, a
         if (!url || !url.startsWith("/")) return;
         // the crown reminder opens its picker right where you are
         if (url.includes("crown=1") && window.location.pathname === "/") window.dispatchEvent(new Event("tt-crown"));
+        // someone added you: My Globe > Friends > Add, right where you are
+        else if (url.includes("friends=add") && window.location.pathname === "/") window.dispatchEvent(new Event("tt-friends"));
         else if (url !== window.location.pathname) window.location.assign(url);
       });
     }

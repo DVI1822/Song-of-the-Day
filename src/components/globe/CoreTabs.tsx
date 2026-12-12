@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatDay, monthKey, monthName } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { SongPlayer, usePreview } from "./Preview";
-import { Cover, Face, FindBox, matches } from "./ui";
+import { Cover, Face, FindBox, FoldChevron, matches, useFold } from "./ui";
 import { MY_GLOBE_MAX } from "./onGlobe";
 
 // The three tabs of a core (CoreView): Taste, Songs and People. Drawn like
@@ -800,6 +800,9 @@ export function PeoplePane({
 }) {
   const [who, setWho] = useState<Who>("friends");
   const [q, setQ] = useState("");
+  // the list folds up under its heading: tap the heading, or the tile that's
+  // already picked; picking another tile opens it again
+  const [open, toggle] = useFold("people-list");
   const ers = extras?.followers ?? [],
     ing = extras?.following ?? [];
   const back = new Set(ers.map((p) => p.id));
@@ -827,7 +830,11 @@ export function PeoplePane({
             key={k}
             type="button"
             aria-pressed={who === k}
-            onClick={() => setWho(k)}
+            onClick={() => {
+              if (who === k) return toggle();
+              setWho(k);
+              if (!open) toggle();
+            }}
             className="rounded-[16px] border-2 border-[#1D2433] px-1 py-2 text-center"
             style={who === k ? { background: WASH, boxShadow: `2px 3px 0 ${INK}` } : { background: "#FFFDF6" }}
           >
@@ -838,9 +845,12 @@ export function PeoplePane({
       </div>
 
       <div>
-        <div className={hand}>{{ friends: "Friends", following: "Following", followers: "Followers", globes: "Globes" }[who]}</div>
+        <button type="button" onClick={toggle} aria-expanded={open} className="flex items-center gap-2 text-left">
+          <span className={hand}>{{ friends: "Friends", following: "Following", followers: "Followers", globes: "Globes" }[who]}</span>
+          <FoldChevron open={open} />
+        </button>
         <div className="pb-1 pt-1 text-xs text-muted">{sub[who]}</div>
-        {who === "globes" ? (
+        {!open ? null : who === "globes" ? (
           <div className="flex gap-2.5 overflow-x-auto pb-1 pt-1 [scrollbar-width:none]">
             <div className={`${card} flex w-[140px] flex-none flex-col gap-1.5 !p-2.5`}>
               <MiniGlobe />

@@ -607,7 +607,7 @@ export async function unfollow(profileId: string) {
 
 // Settings > Notifications: the kinds of push someone turned off
 // (supabase/migrations/20261210000000_push_prefs.sql).
-const PUSH_KINDS = ["post", "reaction", "crowned", "lol", "nudge", "crownnudge"] as const;
+const PUSH_KINDS = ["post", "friend", "reaction", "crowned", "lol", "nudge", "crownnudge"] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
 export async function savePushOff(off: PushKind[]): Promise<{ off?: PushKind[]; error?: string }> {

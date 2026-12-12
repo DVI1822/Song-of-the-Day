@@ -63,8 +63,8 @@ export function refreshOwnStats(api: GlobeApi, postId: string) {
   if (api.postStats) ask(api, postId, true);
 }
 
-const NoteMini = () => (
-  <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+export const NoteMini = ({ size = 15 }: { size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M12 3.5c4.9 0 8.5 3.3 8.5 7.6s-3.6 7.6-8.5 7.6c-1 0-2-.1-2.9-.4L4.5 20.5l1.3-3.8C4.3 15.3 3.5 13.3 3.5 11.1c0-4.3 3.6-7.6 8.5-7.6z" />
     <path d="M11 13.5V8.2l3.2-.8" />
     <circle cx="9.9" cy="13.6" r="1.4" fill="currentColor" stroke="none" />

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { formatDay, formatTime, todayIn } from "@/lib/day";
-import type { Activity, AddedMe, Friend, MayKnow, Post, Profile } from "@/lib/types";
+import type { Activity, AddedMe, CrownOn, Friend, MayKnow, Post, Profile } from "@/lib/types";
 import type { GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
 import { ConnectContacts, FindMeNudge, InviteContacts, fromContacts, useContacts, type ContactsState } from "./Contacts";
@@ -13,7 +13,9 @@ import { SignalCore } from "./SignalCore";
 import { SongPlayer, usePreview } from "./Preview";
 import { LevelsIcon } from "./Reactions";
 import { CrownTally, CrownsSheet, useLiveCrowns } from "./LiveCrowns";
-import { Cover, Face, FindBox, SearchIcon, coverRadius, matches } from "./ui";
+import { NoteMini } from "./OwnStats";
+import { GoldCrown } from "./Ranks";
+import { Cover, Face, FindBox, FoldHead, SearchIcon, coverRadius, matches, useFold } from "./ui";
 
 type Found = Profile & { following: boolean };
 
@@ -43,7 +45,7 @@ function GlobeList({
   onCore(p: Profile): void;
   only?: (f: Friend) => boolean; // searching: just the friends that match
 }) {
-  const [unfolded, setOpen] = useState(true);
+  const [unfolded, toggle] = useFold("friends-posted");
   const open = unfolded || Boolean(only);
   const isNew = (at: string | null | undefined) => Boolean(at) && Date.parse(at!) > seenBefore;
   const byName = (a: { f: Friend }, b: { f: Friend }) => a.f.display_name.localeCompare(b.f.display_name);
@@ -57,15 +59,9 @@ function GlobeList({
 
   return (
     <div className="pb-2.5">
-      <button
-        type="button"
-        onClick={() => !only && setOpen(!open)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-1.5 px-2 pb-1.5 pt-2 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
-      >
+      <FoldHead open={open} onToggle={only ? undefined : toggle}>
         {only ? `${shown.length} ${shown.length === 1 ? "friend" : "friends"}` : `Posted today · ${posted} of ${shown.length}`}
-        {!only && <Chevron open={open} />}
-      </button>
+      </FoldHead>
       {open &&
         shown.map(({ f, k }) => {
           const p = f.post;
@@ -143,10 +139,12 @@ export function GlobeTab({
   mine,
   onOpenMine,
   onPost,
+  activity = [],
 }: {
   api: GlobeApi;
   me: Profile;
   friends: Friend[];
+  activity?: Activity[]; // likes and notes on your song today
   mine: Post | null; // your song today, once it's on the Globe
   onOpenMine(): void; // fly to your own card
   onPost(): void; // pick today's song
@@ -177,7 +175,7 @@ export function GlobeTab({
   };
   return (
     <div className="flex-1 overflow-y-auto px-2.5 pb-4">
-      <MyTrack api={api} mine={mine} me={me} zone={zone} playing={playing} onOpen={onOpenMine} onPost={onPost} onPlay={(p) => {
+      <MyTrack api={api} mine={mine} me={me} zone={zone} playing={playing} activity={activity} seenBefore={seenBefore} onOpen={onOpenMine} onPost={onPost} onPlay={(p) => {
         if (playing?.post.id === p.id) return pv.toggle();
         if (p.preview_url) pv.play(`song-${p.id}`, p.preview_url, undefined, p);
         else onOpenMine();
@@ -303,12 +301,16 @@ function MyTrack({
   me,
   zone,
   playing,
+  activity,
+  seenBefore,
   onOpen,
   onPost,
   onPlay,
 }: {
   api: GlobeApi;
   mine: Post | null;
+  activity: Activity[]; // likes and notes on it today
+  seenBefore: number; // when you last opened this tab, in ms
   me: Profile;
   zone: string;
   playing: { post: Post; paused: boolean } | null;
@@ -388,7 +390,97 @@ function MyTrack({
           </span>
         </button>
       )}
+      {mine && (
+        <OnYourSong
+          activity={activity}
+          crowns={mine.repeat ? null : crowns}
+          seenBefore={seenBefore}
+          onMine={onOpen}
+          onCrowns={() => setCrownsOpen(true)}
+        />
+      )}
       {crownsOpen && mine && <CrownsSheet list={crowns} title={mine.title} onClose={() => setCrownsOpen(false)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// On your song: right under your TopTrack today, everything people did with
+// it, newest first: who liked it, who left a note (and what it says), who
+// crowned it. Anything since you last opened this tab gets the red dot. (Who
+// saved it stays private; the count is on your today tile.) The first five
+// show; the rest are a tap away. Folds up under its header like the rest.
+// ---------------------------------------------------------------------------
+
+type Happened = { id: string; kind: "feel" | "note" | "crown"; at: string; user: Profile; body?: string };
+const FIRST = 5;
+
+function OnYourSong({
+  activity,
+  crowns,
+  seenBefore,
+  onMine,
+  onCrowns,
+}: {
+  activity: Activity[];
+  crowns: CrownOn[] | null;
+  seenBefore: number;
+  onMine(): void;
+  onCrowns(): void;
+}) {
+  const [open, toggle] = useFold("toptracks-onsong");
+  const [all, setAll] = useState(false);
+  const list: Happened[] = [
+    ...activity.map((a) => ({ id: a.id, kind: a.kind, at: a.at, user: a.user, body: a.body })),
+    ...(crowns ?? []).map((c) => ({ id: `c-${c.by.id}`, kind: "crown" as const, at: c.at, user: c.by })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const fresh = list.filter((a) => Date.parse(a.at) > seenBefore).length;
+  const shown = all ? list : list.slice(0, FIRST);
+  const zone = localZone();
+  return (
+    <div className="pt-1">
+      <FoldHead open={open} onToggle={toggle}>
+        On your song{list.length ? ` · ${list.length}` : ""}
+        {fresh > 0 && <span className="ml-1.5 text-accent">{fresh} new</span>}
+      </FoldHead>
+      {open &&
+        (list.length ? (
+          <>
+            {shown.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={a.kind === "crown" ? onCrowns : onMine}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-[14px] px-2 py-1.5 text-left"
+              >
+                <span className="relative flex-none">
+                  <Avatar p={a.user} />
+                  <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white text-accent shadow-[0_1px_3px_rgba(13,42,63,0.25)]">
+                    {a.kind === "feel" ? <LevelsIcon on size={11} /> : a.kind === "crown" ? <GoldCrown width={13} /> : <NoteMini size={11} />}
+                  </span>
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-px">
+                  <div className="truncate text-sm">
+                    <span className="font-semibold">{a.user.display_name}</span>
+                    {a.kind === "feel" ? " liked it" : a.kind === "crown" ? " crowned it" : " left a note"}
+                  </div>
+                  {a.body && <div className="line-clamp-2 text-[12px] leading-snug text-muted">“{a.body}”</div>}
+                </div>
+                <div className="flex-none text-[10px] text-muted">{formatTime(a.at, zone)}</div>
+                {Date.parse(a.at) > seenBefore ? <NewDot /> : <span aria-hidden className="w-2 flex-none" />}
+              </button>
+            ))}
+            {list.length > FIRST && (
+              <button type="button" onClick={() => setAll(!all)} className="mx-2 mt-0.5 h-8 text-xs font-semibold text-accent-deep">
+                {all ? "Show less" : `Show all ${list.length}`}
+              </button>
+            )}
+          </>
+        ) : (
+          <div className="px-2 pb-1 text-[12px] leading-snug text-muted">
+            Likes, notes and crowns on your song show up here as they come in.
+          </div>
+        ))}
     </div>
   );
 }
@@ -813,46 +905,6 @@ function Streak({ days }: { days: number }) {
   );
 }
 
-// Likes and notes on your song today, newest first.
-function OnYourSong({ activity, isNew, onMine }: { activity: Activity[]; isNew(at: string): boolean; onMine(): void }) {
-  const feels = activity.filter((a) => a.kind === "feel").length,
-    notes = activity.length - feels;
-  return (
-    <div className="pb-2.5">
-      <Kicker>
-        On your song · {feels} {feels === 1 ? "like" : "likes"}
-        {notes > 0 && `, ${notes} ${notes === 1 ? "note" : "notes"}`}
-      </Kicker>
-      {activity.slice(0, 12).map((a) => (
-        <button
-          key={a.id}
-          type="button"
-          onClick={onMine}
-          className="flex min-h-[50px] w-full items-center gap-3 rounded-[14px] px-2 py-1.5 text-left hover:bg-card-ink/5"
-        >
-          <span className="relative flex-none">
-            <Avatar p={a.user} />
-            {a.kind === "feel" && (
-              <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white text-accent shadow-[0_1px_3px_rgba(13,42,63,0.25)]">
-                <LevelsIcon on size={11} />
-              </span>
-            )}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-px">
-            <div className="truncate text-sm">
-              <span className="font-semibold">{a.user.display_name}</span>
-              {a.kind === "feel" ? " liked it" : " left a note"}
-            </div>
-            {a.body && <div className="line-clamp-2 text-[12px] leading-snug text-muted">“{a.body}”</div>}
-          </div>
-          <div className="flex-none text-[10px] text-muted">{formatTime(a.at, localZone())}</div>
-          {isNew(a.at) && <NewDot />}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // People whose songs you've hidden: still friends, just off your globe.
 function Hidden({
   people,
@@ -865,6 +917,7 @@ function Hidden({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [open, toggle] = useFold("friends-hidden");
   const show = async (f: Friend) => {
     setBusy(f.id);
     setError(null);
@@ -874,8 +927,10 @@ function Hidden({
   };
   return (
     <div className="pt-2.5">
-      <Kicker>Hidden from your globe · {people.length}</Kicker>
-      {people.map((f) => (
+      <FoldHead open={open} onToggle={toggle}>
+        Hidden from your globe · {people.length}
+      </FoldHead>
+      {open && people.map((f) => (
         <div key={f.id} className="flex h-[50px] items-center gap-3 px-2">
           <PersonButton p={f} onCore={onCore}>
             <Avatar p={f} muted />
@@ -1064,12 +1119,14 @@ function PersonRow({
 
 // ---------------------------------------------------------------------------
 // Friends: in My Globe's Friends tab (your own globe), two sub-tabs.
-//   Friends: likes and notes on your song, then everyone on your globe (who has
-//     posted today and who hasn't), and anyone whose songs you've hidden.
+//   Friends: everyone on your globe (who has posted today and who hasn't),
+//     and anyone whose songs you've hidden. (Likes and notes on your song
+//     moved under your song in the daily Globe's TopTracks tab.)
 //   Add: a search by name or username, Connect contacts, then People you may
 //     know: who added you, people from your contacts (marked as such, with the
 //     name you saved them under), and friends of friends. Below that, the
 //     contacts who aren't here yet, to invite.
+// Every section folds up under its header, and stays how you left it.
 // ---------------------------------------------------------------------------
 
 export function FriendsTab({
@@ -1077,9 +1134,7 @@ export function FriendsTab({
   me,
   friends,
   addedMe,
-  activity,
   seenBefore,
-  onMine,
   onShow,
   onOpen,
   onAddBack,
@@ -1093,9 +1148,7 @@ export function FriendsTab({
   me: Profile;
   friends: Friend[];
   addedMe: AddedMe[];
-  activity: Activity[];
   seenBefore: number;
-  onMine(): void; // open your song
   onShow(f: Friend): Promise<string | null>;
   onOpen(k: number): void; // fly to a friend's song
   onAddBack(p: AddedMe): Promise<string | null>;
@@ -1106,6 +1159,11 @@ export function FriendsTab({
   startAdd?: boolean; // open on Add (from the "Find my friends" card)
 }) {
   const [sub, setSub] = useState<"friends" | "add">(startAdd ? "add" : "friends");
+  const [askedAdd, setAskedAdd] = useState(startAdd);
+  if (startAdd !== askedAdd) {
+    setAskedAdd(startAdd);
+    if (startAdd) setSub("add");
+  }
   const [q, setQ] = useState("");
   const [mineQ, setMineQ] = useState(""); // looking through your own friends
   const [found, setFound] = useState<Found[] | null>(null);
@@ -1113,6 +1171,8 @@ export function FriendsTab({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const contacts = useContacts(api);
+  const [addedOpen, toggleAdded] = useFold("add-added");
+  const [knownOpen, toggleKnown] = useFold("add-known");
   const isNew = (at: string) => Date.parse(at) > seenBefore;
   const searching = Boolean(q.trim());
 
@@ -1209,7 +1269,6 @@ export function FriendsTab({
               <FindBox value={mineQ} onChange={setMineQ} placeholder="Search your friends" label="Search your friends by name, username or song" />
             </div>
           )}
-          {activity.length > 0 && !looking && <OnYourSong activity={activity} isNew={isNew} onMine={onMine} />}
           {looking && !friends.some(isHit) ? (
             <div className="px-2 pb-2 pt-2 text-[13px] leading-snug text-muted">
               No friend by that name.{" "}
@@ -1277,13 +1336,17 @@ export function FriendsTab({
                 <ConnectContacts c={contacts} className="mb-1" />
                 {addedMe.length > 0 && (
                   <div className="pb-1">
-                    <Kicker>Added you · {addedMe.length}</Kicker>
-                    {addedMe.map((p) => row(p, addedLine(p)))}
+                    <FoldHead open={addedOpen} onToggle={toggleAdded}>
+                      Added you · {addedMe.length}
+                    </FoldHead>
+                    {addedOpen && addedMe.map((p) => row(p, addedLine(p)))}
                   </div>
                 )}
                 <div className="pb-2.5">
-                  <Kicker>People you may know{suggestions.length ? ` · ${suggestions.length}` : ""}</Kicker>
-                  {known === null ? (
+                  <FoldHead open={knownOpen} onToggle={toggleKnown}>
+                    People you may know{suggestions.length ? ` · ${suggestions.length}` : ""}
+                  </FoldHead>
+                  {!knownOpen ? null : known === null ? (
                     <div className="px-2 py-3 text-[13px] text-muted">Looking…</div>
                   ) : suggestions.length ? (
                     suggestions.map(({ p, line }) => row(p, line))

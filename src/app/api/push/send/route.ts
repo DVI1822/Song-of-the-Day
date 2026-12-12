@@ -6,7 +6,8 @@ import { apnsReady, sendApns, type ApnsMessage } from "@/lib/apns";
 // The database calls this every hour with the people to nudge (post at noon
 // and 9 PM, crown a song at 7 PM: that one opens "Who gets your crown?",
 // CrownCall.tsx), and whenever
-// someone likes a song or leaves a note on it, and when someone posts their
+// someone likes a song or leaves a note on it, adds you to their globe
+// (opens My Globe > Friends > Add), and when someone posts their
 // song for the friends who have them on their globe (see the push migrations). It's
 // signed with PUSH_SECRET, so nobody else can send anything. Browsers get web
 // push; the iPhone app saves its Apple device token as "apns:<token>" and
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
   webpush.setVapidDetails("https://mysong.day", pub, priv);
   const message = (s: Sub): ApnsMessage =>
     s.kind === "reaction" || s.kind === "post"
-      ? { title: s.title, body: s.body, tag: s.tag, url: "/" }
+      ? { title: s.title, body: s.body, tag: s.tag, url: s.tag.startsWith("added-") ? "/?friends=add" : "/" }
       : { ...(NUDGE[s.kind] ?? NUDGE.noon), tag: s.kind === "crown" || s.kind === "crownpost" ? "crown-nudge" : "song-nudge", url: s.kind === "crown" ? "/?crown=1" : "/" };
 
   const apple = subs.filter((s) => s.endpoint.startsWith("apns:"));
@@ -93,6 +94,7 @@ function pushKind(s: Sub): string {
   const tag = "tag" in s ? s.tag : "";
   if (tag.startsWith("crowned-")) return "crowned";
   if (tag.startsWith("lol-")) return "lol";
+  if (tag.startsWith("added-")) return "friend";
   if (tag.startsWith("posted-")) return "post";
   return "reaction";
 }
