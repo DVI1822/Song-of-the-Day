@@ -239,6 +239,8 @@ function newMotion(posted: boolean) {
     featOn: false,
     featOpen: false,
     swing: false, // turning under an open card to the next song (a swipe)
+    // the Play circle's whirl: the globe spins round fast and lands its song front and centre
+    spin: null as null | { t0: number; dur: number; y0: number; y1: number; p0: number; p1: number; kind: SpinKind; done: () => void },
     fp: 0,
     // letting go of a card: when the real tile takes over from its cover
     handoff: null as null | { at: number; el: HTMLElement | null },
@@ -1272,6 +1274,19 @@ function Globe({
         }
       }
 
+      // the Play circle's whirl (playRandom): round and round, landing on its song
+      if (s.spin) {
+        const sp = s.spin,
+          p = Math.min(1, (performance.now() - sp.t0) / sp.dur),
+          e = SPINS[sp.kind].ease(p);
+        s.yaw = sp.y0 + (sp.y1 - sp.y0) * e;
+        s.pitch = sp.p0 + (sp.p1 - sp.p0) * Math.min(1, e) + (SPINS[sp.kind].tumble ? -0.35 * Math.sin(Math.PI * p) : 0);
+        s.vel = 0;
+        if (p >= 1) {
+          s.spin = null;
+          sp.done();
+        }
+      }
       // a song open: the camera stays on it while the Globe turns, so when the
       // card's let go its tile is right there under the cover, upright
       if (s.featOn && s.featOpen && s.lens !== null && !s.swing && !s.drag) s.target = aim(sim.current.pos(s.lens), s.yaw, true);
@@ -1911,15 +1926,30 @@ function Globe({
     setFocus(null);
     s.target = null;
     s.pvel = 0;
-    s.vel = 0.36; // about a turn, slowing down over a second and a half
+    s.vel = 0;
     playing.current = true;
-    setTimeout(() => {
-      playing.current = false;
-      const n = m.current;
-      if (n.featOn || n.coreOn) return;
-      n.moved = false;
-      pick(k, false);
-    }, 950);
+    // whirl round a full turn or more, ending with its song front and centre
+    const kind: SpinKind = (process.env.NODE_ENV !== "production" && (new URLSearchParams(location.search).get("spin") as SpinKind)) || SPIN;
+    const sp = SPINS[kind] ?? SPINS[SPIN];
+    const to = aim(sim.current.pos(k), s.yaw);
+    let d = to.yaw - s.yaw;
+    d -= (2 * Math.PI) * Math.floor(d / (2 * Math.PI)); // 0..2π ahead, the way it already turns
+    s.spin = {
+      t0: performance.now(),
+      dur: sp.dur,
+      y0: s.yaw,
+      y1: s.yaw + d + (2 * Math.PI) * sp.turns,
+      p0: s.pitch,
+      p1: s.pitch + wrapPi(to.pitch - s.pitch),
+      kind,
+      done: () => {
+        playing.current = false;
+        const n = m.current;
+        if (n.featOn || n.coreOn) return;
+        n.moved = false;
+        pick(k, false);
+      },
+    };
   };
   // the title follows how dark the top of the sky is (sky.ts): the weather's
   // sky when there's one, and dark lettering once a fair day clouds over
@@ -3481,6 +3511,21 @@ function Clock({ color }: { color: string }) {
 // across and down), `deg` round from the right-hand side towards the bottom.
 // Play, recenter and the crown sit close together along it on the daily Globe.
 const ARC = [30, 45, 60] as const;
+// The Play circle's whirl: how many full turns, how long, and how it eases.
+type SpinKind = "a" | "b" | "c" | "d";
+const SPIN: SpinKind = "a";
+const outCubic = (p: number) => 1 - Math.pow(1 - p, 3);
+const SPINS: Record<SpinKind, { turns: number; dur: number; ease: (p: number) => number; tumble?: boolean }> = {
+  // one quick turn, slowing into its song
+  a: { turns: 1, dur: 1100, ease: outCubic },
+  // two turns, faster start, longer glide
+  b: { turns: 2, dur: 1600, ease: (p) => 1 - Math.pow(1 - p, 4) },
+  // wind-up: leans back a touch, then whips round one and a half turns
+  c: { turns: 1.5, dur: 1500, ease: (p) => (p < 0.18 ? -0.025 * Math.sin((Math.PI * p) / 0.18) : outCubic((p - 0.18) / 0.82)) },
+  // big whirl: three turns with a little tumble, like a spun globe
+  d: { turns: 3, dur: 1900, ease: (p) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p)), tumble: true },
+};
+
 const MINE_DROP = 16; // px your today tile sits lower on your globe than on the daily Globe
 
 function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): [number, number] {
