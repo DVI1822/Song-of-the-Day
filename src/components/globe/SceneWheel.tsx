@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SCENE_KEY, scenePick, type ScenePick } from "@/lib/setting";
 import { glass } from "./ui";
 
-// The backdrop dial (on the daily Globe now at the bottom middle, side "bottom"): a wheel whose
+// The backdrop dial (on the daily Globe, low on the right-hand side): a wheel whose
 // middle sits just off the screen's edge, so only the scene you're on peeks
 // out and the others wait round the rim, out of sight. At rest it tucks
 // further in, just a sliver at the edge; a touch pulls it out (a tap only
