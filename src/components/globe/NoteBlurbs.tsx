@@ -38,7 +38,6 @@ export function NoteBlurbs({
   onClosed,
   onClose,
   onAll,
-  onKeyboard,
 }: {
   api: GlobeApi;
   post: Post;
@@ -55,8 +54,6 @@ export function NoteBlurbs({
   onClosed(): void;
   onClose(): void;
   onAll(): void; // the full list
-  // the keyboard's covering the pill by this much: lift the card
-  onKeyboard(px: number): void;
 }) {
   const notes = r?.notes ?? [];
   const first = who.split(" ")[0];
@@ -192,18 +189,11 @@ export function NoteBlurbs({
     else setReported(n.id);
   };
 
-  // the keyboard: if it's come up over the pill, lift the card clear of it
-  const focus = () => {
-    const vv = window.visualViewport;
-    const check = () => {
-      const p = pill.current?.getBoundingClientRect();
-      if (!p || !vv) return;
-      const over = p.bottom + 12 - (vv.height + vv.offsetTop);
-      if (over > 0) onKeyboard(over);
-    };
-    setTimeout(check, 350);
-    vv?.addEventListener("resize", check, { once: true });
-  };
+  // The keyboard: nothing to do on the way up. iOS already slides the whole
+  // page up just enough to show the box above the keyboard; moving the card
+  // as well (as this first did) lifted it twice, a keyboard's height too far.
+  // On the way down, make sure the page has slid all the way back.
+  const blur = () => setTimeout(() => window.scrollY && window.scrollTo(0, 0), 60);
 
   const bubble = (n: Note, off: boolean) => {
     const own = n.user.id === meId;
@@ -323,8 +313,7 @@ export function NoteBlurbs({
         <input
           value={text}
           onChange={(e) => setText(e.target.value.slice(0, 200))}
-          onFocus={focus}
-          onBlur={() => onKeyboard(0)}
+          onBlur={blur}
           placeholder={mine ? "Reply to your notes" : `Leave ${first} a note`}
           aria-label="Write a note"
           className="h-full min-w-0 flex-1 bg-transparent text-base text-card-ink outline-none placeholder:text-card-ink/45"
