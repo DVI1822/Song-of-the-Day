@@ -263,32 +263,45 @@ export function CoreView({
 
       {/* who it is */}
       <div ref={headRef} className="pointer-events-none absolute inset-x-6 top-[calc(max(26px,env(safe-area-inset-top))+46px)] flex flex-col items-center gap-0.5 text-center">
-        {/* the picture alone on the left; name, then @username and globe count, on its right */}
-        <div className="flex max-w-full items-center gap-3 text-left">
-          <div className="pointer-events-auto flex-none">
-            <Avatar
-              url={profile?.avatar_url ?? null}
-              name={profile?.display_name ?? ""}
-              onPick={mine ? onAvatar : undefined}
-              onOpen={profile ? (r) => setBig(r) : undefined}
-            />
-          </div>
-          <div className="flex min-w-0 flex-col">
-            <div className="flex min-w-0 items-center">
-              <FitName text={profile?.display_name ?? ""} color={ink} beside={!!sticker} />
-              {sticker}
+        {/* the picture alone on the left; name, then @username and globe count, on its right.
+            Centred, but never under the side tabs (38px wide, at the left edge): the two
+            spacers share the spare room evenly, and the left one never drops below 22px, so
+            with a long name the row slides right and the name shrinks instead. Your own globe
+            has the My profile tab on the right too, so there the right one keeps 22px as well. */}
+        <div className="flex w-full">
+          <span aria-hidden className="min-w-[22px] flex-1 basis-0" />
+          <div className="flex min-w-0 flex-[0_1_auto] items-center gap-3 text-left">
+            <div className="pointer-events-auto flex-none">
+              <Avatar
+                url={profile?.avatar_url ?? null}
+                name={profile?.display_name ?? ""}
+                onPick={mine ? onAvatar : undefined}
+                onOpen={profile ? (r) => setBig(r) : undefined}
+              />
             </div>
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
-              <span className="min-w-0 truncate">@{profile?.username}</span>
-              {count > 0 && (
-                <span className="whitespace-nowrap">
-                  · {count} {count === 1 ? "person" : "people"} on {mine ? "your" : "their"} globe
-                </span>
-              )}
+            <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 items-center">
+                <FitName text={profile?.display_name ?? ""} color={ink} beside={!!sticker} />
+                {sticker}
+              </div>
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
+                <span className="min-w-0 truncate">@{profile?.username}</span>
+                {count > 0 && (
+                  <span className="whitespace-nowrap">
+                    · {count} {count === 1 ? "person" : "people"} on {mine ? "your" : "their"} globe
+                  </span>
+                )}
+              </div>
             </div>
           </div>
+          <span aria-hidden className={`flex-1 basis-0 ${mine ? "min-w-[22px]" : "min-w-0"}`} />
         </div>
-        {profile && <Bio key={profile.id} api={api} userId={profile.id} mine={mine} muted={muted} night={night} />}
+        {/* the bio is kept clear of the side tabs too */}
+        {profile && (
+          <div className="flex w-full flex-col items-center px-[22px]">
+            <Bio key={profile.id} api={api} userId={profile.id} mine={mine} muted={muted} night={night} />
+          </div>
+        )}
       </div>
 
 
@@ -535,7 +548,8 @@ function Avatar({
   }
   const face = (
     <span
-      className="relative flex h-[72px] w-[72px] items-center justify-center overflow-hidden text-[26px] font-semibold"
+      // a little smaller on narrow phones, where it now sits clear of the side tabs
+      className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden text-[23px] font-semibold min-[390px]:h-[72px] min-[390px]:w-[72px] min-[390px]:text-[26px]"
       style={{
         borderRadius: "26%", // the same rounded square as the tiles on the globe
         background: shown ? `center / cover no-repeat url("${shown}")` : "linear-gradient(135deg, #FFE1D6, #F6A9A0)",
@@ -755,7 +769,15 @@ function FitName({ text, color, beside }: { text: string; color: string; beside:
       el.style.webkitLineClamp = "unset";
       el.style.overflowWrap = "normal";
       let s = NAME_MAX;
-      const over = () => el.scrollHeight > s * NAME_LEAD * 2 + 2 || el.scrollWidth > el.clientWidth + 0.5;
+      const over = () => {
+        if (el.scrollHeight > s * NAME_LEAD * 2 + 2 || el.scrollWidth > el.clientWidth + 0.5) return true;
+        // scrollWidth is rounded, so a word a fraction of a pixel too wide slips past the
+        // check above, then breaks onto a third line once it may wrap anywhere; try that too
+        el.style.overflowWrap = "anywhere";
+        const tall = el.scrollHeight > s * NAME_LEAD * 2 + 2;
+        el.style.overflowWrap = "normal";
+        return tall;
+      };
       const shrink = (t: string) => {
         if (node) node.nodeValue = t;
         s = NAME_MAX;
