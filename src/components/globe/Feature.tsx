@@ -159,7 +159,6 @@ export function Feature({
   // from the cover's top left, while they're up
   const [blurbs, setBlurbs] = useState<{ x: number; y: number } | null>(null);
   const [blurbsClosing, setBlurbsClosing] = useState(false);
-  const [kbLift, setKbLift] = useState(0);
   const toggleBlurbs = (button: HTMLElement) => {
     if (blurbs) return setBlurbsClosing(true);
     const c = coverWrap.current?.getBoundingClientRect();
@@ -539,7 +538,7 @@ export function Feature({
       <div
         ref={setCard}
         className={`absolute flex flex-col gap-3.5 ${still ? "" : "touch-none"}`}
-        style={{ left, top: top - lift - kbLift, width: cover, opacity: 0, transformOrigin: origin }}
+        style={{ left, top: top - lift, width: cover, opacity: 0, transformOrigin: origin }}
       >
         <div
           aria-hidden
@@ -717,10 +716,8 @@ export function Feature({
               onClosed={() => {
                 setBlurbs(null);
                 setBlurbsClosing(false);
-                setKbLift(0);
               }}
               onAll={() => setNotesOpen(true)}
-              onKeyboard={setKbLift}
             />
           )}
           <Singularity size={cover} src={post.artwork_url} target={sinkRef} run={sinking} onDone={sunk} />
