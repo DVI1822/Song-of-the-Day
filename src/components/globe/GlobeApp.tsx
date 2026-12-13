@@ -8,6 +8,7 @@ import { Ambient } from "./Ambient";
 import { WeatherSky, clockNow, seasonOverride, tempOverride, override as weatherOverride, useWeather } from "./Weather";
 import { skyAt, weatherSky, type SkyLook } from "./sky";
 import { Shuffle } from "./Shuffle";
+import { PlayDock, type DockLook } from "./PlayDock";
 import { Scene, seasonAt, type Look, type Season } from "./scene";
 import { Compose } from "./Compose";
 import { Chat } from "./Chat";
@@ -372,7 +373,8 @@ function Globe({
 }: Props) {
   // Songs keep playing as you move around; only pausing or starting another stops them.
   const pv = usePreview();
-  const shuffleNow = pv.shuffle?.now ?? null;
+  // whatever is playing: the globe turns to it (the player's next song too)
+  const shuffleNow = pv.shuffle?.now ?? pv.track?.post ?? null;
   const [friends, setFriends] = useState(initialFriends);
   const [addedMe, setAddedMe] = useState(initialAddedMe);
   const [activity, setActivity] = useState(initialActivity);
@@ -1901,17 +1903,37 @@ function Globe({
         const k = kOf(p);
         return k === ME ? "You" : k >= 0 ? friends[k].display_name : null;
       },
+      photo: (p: Post) => {
+        const k = kOf(p);
+        return k === ME ? (myAvatar ?? me.avatar_url ?? null) : k >= 0 ? (friends[k].avatar_url ?? null) : null;
+      },
       open: (p: Post) => {
         const k = kOf(p);
         if (k === -1 || (k !== ME && !onDaily.has(k)) || m.current.featOn || m.current.coreOn) return;
         pick(k, false);
       },
     };
-  }, [friends, myPost, pick, onDaily]);
+  }, [friends, myPost, pick, onDaily, myAvatar, me.avatar_url]);
+  // which player grows out of Play (trying looks: ?player=pill|card|tap)
+  const dockLook: DockLook = (process.env.NODE_ENV !== "production" && (new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("player") as DockLook)) || "pill";
   // Play: the globe spins fast for a moment, then flies in to a random song
   // and opens its card, already playing. The sound starts on the tap itself
   // (phones only let sound start from a touch).
   const playing = useRef(false);
+  // play one song's sample; when it ends, carry on with another from the globe
+  // (the globe turns to each), unless its card is open
+  const listen = (post: Post) =>
+    pv.play(`song-${post.id}`, post.preview_url ?? `/api/sample?post=${post.id}&audio=1`, () => {
+      const n = m.current;
+      if (n.featOn || n.coreOn) return pv.stop();
+      listenNext(post.id);
+    }, post);
+  const listenNext = (not: string) => {
+    const pool = shuffleSongs.filter((p) => p.id !== not);
+    const post = anyOf(pool);
+    if (post) listen(post);
+    else pv.stop();
+  };
   const playRandom = () => {
     const s = m.current;
     if (playing.current || s.featOn || s.coreOn || s.lens !== null || launching) return;
@@ -1921,7 +1943,7 @@ function Globe({
     const k = order[Math.floor(Math.random() * order.length)];
     const post = k === ME ? myPost : friends[k]?.post;
     if (!post) return;
-    pv.play(`song-${post.id}`, post.preview_url ?? `/api/sample?post=${post.id}&audio=1`, undefined, post);
+    listen(post);
     warmCard(post);
     setFocus(null);
     s.target = null;
@@ -2226,19 +2248,19 @@ function Globe({
       {shuffleSongs.length > 0 &&
         (() => {
           const [x, y] = rim(L, ARC[0]);
-          const on = Boolean(pv.shuffle ? !pv.shuffle.paused : pv.track && !pv.track.paused);
           return (
-            <button
-              ref={(el) => void (R.current.chrome[11] = el)}
-              type="button"
-              onClick={on ? pv.stop : playRandom}
-              aria-label={on ? "Stop the song" : "Play a random song from your globe"}
-              title={on ? "Stop" : "Play a random song"}
-              className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
-              style={{ left: x - 20, top: y - 20, ...glass(darkOn) }}
-            >
-              {on ? <StopIcon /> : <PlayDrawn />}
-            </button>
+            <PlayDock
+              x={x}
+              y={y}
+              maxW={x + 20 - 12}
+              dark={darkOn}
+              look={dockLook}
+              who={shuffleWho}
+              onPlay={playRandom}
+              onNext={listenNext}
+              playIcon={<PlayDrawn />}
+              circleRef={(el) => void (R.current.chrome[11] = el)}
+            />
           );
         })()}
       {nudgeOn &&
@@ -3511,6 +3533,7 @@ function Clock({ color }: { color: string }) {
 // across and down), `deg` round from the right-hand side towards the bottom.
 // Play, recenter and the crown sit close together along it on the daily Globe.
 const ARC = [30, 45, 60] as const;
+const anyOf = <T,>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 // The Play circle's whirl: how many full turns, how long, and how it eases.
 type SpinKind = "a" | "b" | "c" | "d";
 const SPIN: SpinKind = "a";
@@ -3533,12 +3556,6 @@ function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): 
     a = (deg * Math.PI) / 180;
   return [Math.min(L.cx + rr * Math.cos(a), L.w - 26), L.cy + rr * Math.sin(a)];
 }
-
-const StopIcon = () => (
-  <svg aria-hidden width="17" height="17" viewBox="0 0 24 24">
-    <path d="M5.2 4.8 Q12 4.1 18.9 5.1 Q19.7 12 18.8 19 Q12 19.8 5.1 18.9 Q4.3 12 5.2 4.8Z" fill="#D7262B" stroke="#1D2433" strokeWidth="2.4" strokeLinejoin="round" />
-  </svg>
-);
 
 // the Play circle's button: a hand-drawn red play triangle, soft round corners, thick ink edge,
 // a touch right of centre so it looks centred
