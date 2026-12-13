@@ -21,6 +21,7 @@ export type DockWho = {
 const C = 40; // the circle
 const PILL_H = 60;
 const CARD_H = 214;
+const CARD_DOWN_H = 176;
 
 export function PlayDock({
   x,
@@ -31,6 +32,7 @@ export function PlayDock({
   who,
   onPlay,
   onNext,
+  down = false,
   playIcon,
   circleRef,
 }: {
@@ -42,6 +44,7 @@ export function PlayDock({
   who: DockWho;
   onPlay: () => void;
   onNext: (not: string) => void; // another song from the globe
+  down?: boolean; // the player hangs down from the circle instead of rising from it
   playIcon: ReactNode;
   circleRef: (el: HTMLElement | null) => void;
 }) {
@@ -56,8 +59,8 @@ export function PlayDock({
   const open = Boolean(live);
   const big = useBig(look, live?.id ?? null);
   const tall = open && (look === "card" || (look === "tap" && big.on));
-  const w = open ? Math.min(maxW, tall ? 264 : 330) : C;
-  const h = !open ? C : tall ? CARD_H : PILL_H;
+  const w = open ? Math.min(maxW, tall ? (down ? 300 : 264) : 330) : C;
+  const h = !open ? C : tall ? (down ? CARD_DOWN_H : CARD_H) : PILL_H;
   const p = Math.min(1, pv.at / 30);
 
   const next = () => {
@@ -88,7 +91,7 @@ export function PlayDock({
       style={{
         ...glass(dark),
         right: `calc(100% - ${x + C / 2}px)`,
-        top: y + C / 2 - h,
+        top: down ? y - C / 2 : y + C / 2 - h,
         width: w,
         height: h,
         borderRadius: open ? (tall ? 24 : PILL_H / 2) : C / 2,
@@ -104,7 +107,7 @@ export function PlayDock({
           style={{ borderRadius: "inherit" }}
         >
           <div
-            className="absolute bottom-0 right-0"
+            className={`absolute right-0 ${down ? "top-0" : "bottom-0"}`}
             style={{
               width: w,
               height: h,
@@ -120,6 +123,7 @@ export function PlayDock({
                 p={p}
                 onInfo={tapInfo}
                 onFold={look === "tap" ? () => big.set(false) : undefined}
+                down={down}
               />
             ) : (
               <PillBody
@@ -133,7 +137,10 @@ export function PlayDock({
             {/* the bottom row's other buttons, left of the circle */}
             <div
               className="absolute flex items-center"
-              style={{ right: C + 6, bottom: tall ? 7 : (PILL_H - 36) / 2 }}
+              style={{
+                right: C + 6,
+                [down ? "top" : "bottom"]: tall ? 7 : (PILL_H - 36) / 2,
+              }}
             >
               {tall && (
                 <button
@@ -184,8 +191,8 @@ export function PlayDock({
           width: C,
           height: C,
           right: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
-          bottom: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
-          transition: "right 420ms ease, bottom 420ms ease",
+          [down ? "top" : "bottom"]: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
+          transition: "right 420ms ease, bottom 420ms ease, top 420ms ease",
         }}
       >
         {open && <Ring p={p} />}
@@ -279,7 +286,9 @@ function CardBody({
   p,
   onInfo,
   onFold,
+  down,
 }: {
+  down?: boolean;
   now: Post;
   by: string | null;
   photo: string | null;
@@ -291,18 +300,25 @@ function CardBody({
   return (
     <div className="absolute inset-0 flex flex-col px-3.5 pt-3">
       {/* who put it there */}
-      <div className="flex items-center gap-2">
+      <div
+        className="flex items-center gap-2"
+        style={down ? { paddingRight: 150 } : undefined}
+      >
         {photo ? (
           <Face src={photo} size={24} />
         ) : (
           <span className="h-6 w-6 flex-none rounded-full bg-accent/15" />
         )}
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-accent">
-          {by === "You"
-            ? "Your TopTrack today"
-            : by
-              ? `${by}’s TopTrack`
-              : "Today’s TopTrack"}
+          {down
+            ? by === "You"
+              ? "You"
+              : (by ?? "")
+            : by === "You"
+              ? "Your TopTrack today"
+              : by
+                ? `${by}’s TopTrack`
+                : "Today’s TopTrack"}
         </span>
         {onFold && (
           <button

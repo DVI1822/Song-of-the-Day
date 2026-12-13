@@ -1915,6 +1915,8 @@ function Globe({
     };
   }, [friends, myPost, pick, onDaily, myAvatar, me.avatar_url]);
   // which player grows out of Play (trying looks: ?player=pill|card|tap)
+  // trying Play below recenter (where the crown is), its player hanging down: ?play=low
+  const playLow = process.env.NODE_ENV !== "production" && typeof location !== "undefined" && new URLSearchParams(location.search).get("play") === "low";
   const dockLook: DockLook = (process.env.NODE_ENV !== "production" && (new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("player") as DockLook)) || "pill";
   // Play: the globe spins fast for a moment, then flies in to a random song
   // and opens its card, already playing. The sound starts on the tap itself
@@ -2247,9 +2249,10 @@ function Globe({
           one plays), and the crown below it with its "!" until you've crowned */}
       {shuffleSongs.length > 0 &&
         (() => {
-          const [x, y] = rim(L, ARC[0]);
+          const [x, y] = rim(L, ARC[playLow ? 2 : 0]);
           return (
             <PlayDock
+              down={playLow}
               x={x}
               y={y}
               maxW={x + 20 - 12}
@@ -2265,7 +2268,7 @@ function Globe({
         })()}
       {nudgeOn &&
         (() => {
-          const [x, y] = rim(L, ARC[2]);
+          const [x, y] = rim(L, ARC[playLow ? 0 : 2]);
           return (
             <button
               ref={(el) => void (R.current.chrome[12] = el)}
