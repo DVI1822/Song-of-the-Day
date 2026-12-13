@@ -3560,7 +3560,7 @@ function rim(L: { cx: number; cy: number; R: number; w: number }, deg: number): 
 // the Play circle's button: a hand-drawn red play triangle, soft round corners, thick ink edge,
 // a touch right of centre so it looks centred
 const PlayDrawn = () => (
-  <svg aria-hidden width="25" height="25" viewBox="0 0 24 24" style={{ marginLeft: 3 }}>
+  <svg aria-hidden width="25" height="25" viewBox="0 0 24 24" style={{ marginLeft: 1 }}>
     <path d="M6.1 7.4 Q5.7 12 6.1 16.6 Q6.3 20.7 9.9 18.8 Q14.6 16.2 18.9 13.7 Q21.6 12 18.9 10.3 Q14.5 7.7 9.9 5.2 Q6.3 3.3 6.1 7.4Z" fill="#D7262B" stroke="#1D2433" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
   </svg>
 );

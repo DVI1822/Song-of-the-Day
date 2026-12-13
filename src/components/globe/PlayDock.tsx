@@ -189,8 +189,8 @@ export function PlayDock({
         style={{
           width: C,
           height: C,
-          right: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
-          top: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
+          right: open ? (tall ? 4 : (PILL_H - C) / 2) : 0,
+          top: open ? (tall ? 4 : (PILL_H - C) / 2) : 0,
           transition: "right 420ms ease, top 420ms ease",
         }}
       >
