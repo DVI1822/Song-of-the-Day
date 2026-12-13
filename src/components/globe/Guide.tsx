@@ -186,7 +186,8 @@ const STEPS: Step[] = [
           their comment and photo. Pinch a photo to zoom in.
         </p>
         <p>
-          <b>Play</b>, the little circle above recenter, spins the globe and opens a random song, already playing. The
+          <b>Play</b>, the little circle below recenter, spins the globe and opens a random song, already playing. Close
+          the card and a little player shows who picked it and keeps the songs coming. The
           arrow on a card opens the whole song in your music app. The <b>TopTracks</b> tab
           on the left lists today&apos;s songs. Once you&apos;ve posted, your own song sits at the bottom with its
           saves, likes, notes and crowns so far.

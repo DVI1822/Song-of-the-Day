@@ -8,7 +8,7 @@ import { Ambient } from "./Ambient";
 import { WeatherSky, clockNow, seasonOverride, tempOverride, override as weatherOverride, useWeather } from "./Weather";
 import { skyAt, weatherSky, type SkyLook } from "./sky";
 import { Shuffle } from "./Shuffle";
-import { PlayDock, type DockLook } from "./PlayDock";
+import { PlayDock } from "./PlayDock";
 import { Scene, seasonAt, type Look, type Season } from "./scene";
 import { Compose } from "./Compose";
 import { Chat } from "./Chat";
@@ -1915,9 +1915,6 @@ function Globe({
     };
   }, [friends, myPost, pick, onDaily, myAvatar, me.avatar_url]);
   // which player grows out of Play (trying looks: ?player=pill|card|tap)
-  // trying Play below recenter (where the crown is), its player hanging down: ?play=low
-  const playLow = process.env.NODE_ENV !== "production" && typeof location !== "undefined" && new URLSearchParams(location.search).get("play") === "low";
-  const dockLook: DockLook = (process.env.NODE_ENV !== "production" && (new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("player") as DockLook)) || "pill";
   // Play: the globe spins fast for a moment, then flies in to a random song
   // and opens its card, already playing. The sound starts on the tap itself
   // (phones only let sound start from a touch).
@@ -2245,19 +2242,19 @@ function Globe({
       )}
 
       {/* two more little circles along the globe's curve beside recenter: Play
-          above it (spins the globe, opens a random song playing; stops it while
-          one plays), and the crown below it with its "!" until you've crowned */}
+          below it (spins the globe, opens a random song playing; while songs
+          play, the player grows out of it, PlayDock.tsx), and the crown above
+          it with its "!" until you've crowned */}
       {shuffleSongs.length > 0 &&
         (() => {
-          const [x, y] = rim(L, ARC[playLow ? 2 : 0]);
+          const [x, y] = rim(L, ARC[2]);
           return (
             <PlayDock
-              down={playLow}
               x={x}
               y={y}
               maxW={x + 20 - 12}
               dark={darkOn}
-              look={dockLook}
+              room={() => (R.current.mine?.getBoundingClientRect().top ?? L.h - 160) - (y - 20)}
               who={shuffleWho}
               onPlay={playRandom}
               onNext={listenNext}
@@ -2268,7 +2265,7 @@ function Globe({
         })()}
       {nudgeOn &&
         (() => {
-          const [x, y] = rim(L, ARC[playLow ? 0 : 2]);
+          const [x, y] = rim(L, ARC[0]);
           return (
             <button
               ref={(el) => void (R.current.chrome[12] = el)}
@@ -3534,7 +3531,7 @@ function Clock({ color }: { color: string }) {
 
 // A spot on the globe's curve, as far out as recenter has always sat (0.8R
 // across and down), `deg` round from the right-hand side towards the bottom.
-// Play, recenter and the crown sit close together along it on the daily Globe.
+// The crown, recenter and Play sit close together along it on the daily Globe.
 const ARC = [30, 45, 60] as const;
 const anyOf = <T,>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 // The Play circle's whirl: how many full turns, how long, and how it eases.

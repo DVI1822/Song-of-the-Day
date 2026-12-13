@@ -6,12 +6,13 @@ import { usePreview } from "./Preview";
 import { Cover, glass } from "./ui";
 
 // The Play circle on the daily Globe, and the little player that grows out of
-// it while a song plays: who put the song there, the song, its artist and
-// album, how far in it is, and next / pause / stop. The circle stays where it
-// is (on the globe's curve, above recenter); the player opens out to its left
-// ("pill"), or up and to its left ("card"). "tap" is the pill that unfolds
-// into the card when you tap it.
-export type DockLook = "pill" | "card" | "tap";
+// it while a song plays. The circle stays put (the lowest of the three on the
+// globe's curve, below recenter) and turns into pause/play with a red ring for
+// how far into the 30-second sample it is. The player opens out to its left as
+// a pill: the cover, the song, its artist and album, whose TopTrack it is, next
+// and stop. Tap the song and the pill unfolds downwards into a card (their
+// photo and name, a bigger cover, their caption, a time bar, back); tap it
+// again to open the song's card on the Globe.
 export type DockWho = {
   name: (p: Post) => string | null;
   photo: (p: Post) => string | null;
@@ -20,19 +21,18 @@ export type DockWho = {
 
 const C = 40; // the circle
 const PILL_H = 60;
-const CARD_H = 214;
-const CARD_DOWN_H = 176;
+const CARD_H = 176;
+const CARD_W = 300;
 
 export function PlayDock({
   x,
   y,
   maxW,
   dark,
-  look,
+  room,
   who,
   onPlay,
   onNext,
-  down = false,
   playIcon,
   circleRef,
 }: {
@@ -40,11 +40,10 @@ export function PlayDock({
   y: number;
   maxW: number; // how wide the player may grow, circle included
   dark: boolean;
-  look: DockLook;
+  room: () => number; // px free below the circle's top, for the card
   who: DockWho;
   onPlay: () => void;
   onNext: (not: string) => void; // another song from the globe
-  down?: boolean; // the player hangs down from the circle instead of rising from it
   playIcon: ReactNode;
   circleRef: (el: HTMLElement | null) => void;
 }) {
@@ -57,10 +56,10 @@ export function PlayDock({
   const now = live ?? last;
   const paused = sh ? sh.paused : Boolean(pv.track?.paused);
   const open = Boolean(live);
-  const big = useBig(look, live?.id ?? null);
-  const tall = open && (look === "card" || (look === "tap" && big.on));
-  const w = open ? Math.min(maxW, tall ? (down ? 300 : 264) : 330) : C;
-  const h = !open ? C : tall ? (down ? CARD_DOWN_H : CARD_H) : PILL_H;
+  const big = useBig(live?.id ?? null);
+  const tall = open && big.on;
+  const w = open ? Math.min(maxW, tall ? CARD_W : 330) : C;
+  const h = !open ? C : tall ? CARD_H : PILL_H;
   const p = Math.min(1, pv.at / 30);
 
   const next = () => {
@@ -79,7 +78,8 @@ export function PlayDock({
   const photo = now ? who.photo(now) : null;
   const tapInfo = () => {
     if (!now) return;
-    if (look === "tap" && !big.on) return big.set(true);
+    // no room to hang down (a small phone): the card rises from the pill instead
+    if (!big.on) return big.set(true, room() < CARD_H + 8);
     who.open(now);
   };
 
@@ -91,7 +91,7 @@ export function PlayDock({
       style={{
         ...glass(dark),
         right: `calc(100% - ${x + C / 2}px)`,
-        top: down ? y - C / 2 : y + C / 2 - h,
+        top: tall && big.lift ? y - C / 2 + PILL_H - h : y - C / 2,
         width: w,
         height: h,
         borderRadius: open ? (tall ? 24 : PILL_H / 2) : C / 2,
@@ -99,7 +99,7 @@ export function PlayDock({
           "width 420ms cubic-bezier(.2,.9,.25,1.1), height 420ms cubic-bezier(.2,.9,.25,1.1), top 420ms cubic-bezier(.2,.9,.25,1.1), border-radius 420ms ease",
       }}
     >
-      {/* what's playing: drawn at full size, anchored bottom-right, so the
+      {/* what's playing: drawn at full size, anchored top-right, so the
           growing box uncovers it from the circle outwards */}
       {now && (
         <div
@@ -107,7 +107,7 @@ export function PlayDock({
           style={{ borderRadius: "inherit" }}
         >
           <div
-            className={`absolute right-0 ${down ? "top-0" : "bottom-0"}`}
+            className="absolute right-0 top-0"
             style={{
               width: w,
               height: h,
@@ -122,8 +122,7 @@ export function PlayDock({
                 photo={photo}
                 p={p}
                 onInfo={tapInfo}
-                onFold={look === "tap" ? () => big.set(false) : undefined}
-                down={down}
+                onFold={() => big.set(false)}
               />
             ) : (
               <PillBody
@@ -134,12 +133,12 @@ export function PlayDock({
                 onInfo={tapInfo}
               />
             )}
-            {/* the bottom row's other buttons, left of the circle */}
+            {/* the top row's other buttons, left of the circle */}
             <div
               className="absolute flex items-center"
               style={{
                 right: C + 6,
-                [down ? "top" : "bottom"]: tall ? 7 : (PILL_H - 36) / 2,
+                top: tall ? 7 : (PILL_H - 36) / 2,
               }}
             >
               {tall && (
@@ -191,8 +190,8 @@ export function PlayDock({
           width: C,
           height: C,
           right: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
-          [down ? "top" : "bottom"]: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
-          transition: "right 420ms ease, bottom 420ms ease, top 420ms ease",
+          top: open ? (tall ? 4 : (PILL_H - C) / 2) : -1,
+          transition: "right 420ms ease, top 420ms ease",
         }}
       >
         {open && <Ring p={p} />}
@@ -202,17 +201,15 @@ export function PlayDock({
   );
 }
 
-// "tap": the pill opens out into the card when its song is tapped, and folds
-// back when another song starts
-function useBig(look: DockLook, id: string | null) {
-  const [s, setS] = useState<{ id: string | null; on: boolean }>({
-    id: null,
-    on: false,
-  });
-  if (s.id !== id) setS({ id, on: false });
+// the pill unfolds into the card when its song is tapped, and folds back when
+// another song starts
+function useBig(id: string | null) {
+  const [s, setS] = useState({ id, on: false, lift: false });
+  if (s.id !== id) setS({ id, on: false, lift: false });
   return {
-    on: look === "tap" && s.id === id && s.on,
-    set: (on: boolean) => setS({ id, on }),
+    on: s.id === id && s.on,
+    lift: s.lift,
+    set: (on: boolean, lift = false) => setS({ id, on, lift }),
   };
 }
 
@@ -286,50 +283,35 @@ function CardBody({
   p,
   onInfo,
   onFold,
-  down,
 }: {
-  down?: boolean;
   now: Post;
   by: string | null;
   photo: string | null;
   p: number;
   onInfo: () => void;
-  onFold?: () => void;
+  onFold: () => void;
 }) {
   const at = Math.round(p * 30);
   return (
     <div className="absolute inset-0 flex flex-col px-3.5 pt-3">
       {/* who put it there */}
-      <div
-        className="flex items-center gap-2"
-        style={down ? { paddingRight: 150 } : undefined}
-      >
+      <div className="flex items-center gap-2" style={{ paddingRight: 150 }}>
         {photo ? (
           <Face src={photo} size={24} />
         ) : (
           <span className="h-6 w-6 flex-none rounded-full bg-accent/15" />
         )}
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-accent">
-          {down
-            ? by === "You"
-              ? "You"
-              : (by ?? "")
-            : by === "You"
-              ? "Your TopTrack today"
-              : by
-                ? `${by}’s TopTrack`
-                : "Today’s TopTrack"}
+          {by ?? ""}
         </span>
-        {onFold && (
-          <button
-            type="button"
-            onClick={onFold}
-            aria-label="Fold the player"
-            className="-mr-1.5 flex h-7 w-7 items-center justify-center opacity-60"
-          >
-            <FoldIcon />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onFold}
+          aria-label="Fold the player"
+          className="-mr-1.5 flex h-7 w-7 flex-none items-center justify-center opacity-60"
+        >
+          <FoldIcon />
+        </button>
       </div>
       {/* the song */}
       <button
@@ -497,6 +479,6 @@ const FoldIcon = () => (
     {...line}
     strokeWidth={2.2}
   >
-    <path d="M6 9l6 6 6-6" />
+    <path d="M6 15l6-6 6 6" />
   </svg>
 );
