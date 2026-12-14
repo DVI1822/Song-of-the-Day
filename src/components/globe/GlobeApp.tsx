@@ -1827,18 +1827,6 @@ function Globe({
 
   // where someone stands, for an open card's top line
   const leadOf = (uid: string) => ({ month: leaderIds.includes(uid), all: allLeaderIds.includes(uid) });
-  // where someone stands, for an open card's top line
-  const leadOf = (uid: string) => ({ month: leaderIds.includes(uid), all: allLeaderIds.includes(uid) });
-  // TEMPHOOK
-  useEffect(() => {
-    (window as unknown as { __aimLead: (w: string) => void }).__aimLead = (w) => {
-      const t = tiles.find((x) => (w === "all" ? x.allGold && !x.gold : w === "both" ? x.gold && x.allGold : x.gold && !x.allGold));
-      if (!t) return;
-      const st = m.current;
-      st.vel = 0;
-      st.target = aim(sim.current.pos(t.k), st.yaw);
-    };
-  });
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
   const featWho = feat === ME ? "You" : feat !== null ? friends[feat]?.display_name ?? "" : "";
   const featTz = feat === ME ? me.timezone : feat !== null ? friends[feat]?.timezone ?? "UTC" : "UTC";
