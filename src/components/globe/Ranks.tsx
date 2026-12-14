@@ -427,7 +427,7 @@ export function Leaderboard({
 }
 
 // The Streaks view: everyone on your globe by days in a row, best ever below
-// the name. Whoever's first wears the flaming border on the Globe (Streaks.tsx).
+// the name.
 function StreakBoard({ me, friends, streaks, onCore }: { me: Profile; friends: Friend[]; streaks: StreakRow[]; onCore(p: Profile): void }) {
   const byId = new Map(streaks.map((s) => [s.who, s]));
   const rows = [{ p: me, hidden: false }, ...friends.map((f) => ({ p: f as Profile, hidden: f.hidden }))]
@@ -479,7 +479,7 @@ function StreakBoard({ me, friends, streaks, onCore }: { me: Profile; friends: F
           );
         })}
         <p className="px-2 pt-2 text-[11px] leading-snug text-muted">
-          Post a song every day to keep your streak. Every 7 days in a row earns a streak saver (hold up to 2), and a day you miss uses one instead of ending your streak. The longest streak on your globe wears a flaming border.
+          Post a song every day to keep your streak. Every 7 days in a row earns a streak saver (hold up to 2), and a day you miss uses one instead of ending your streak.
         </p>
       </div>
     </>

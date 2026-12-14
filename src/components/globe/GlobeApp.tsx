@@ -38,7 +38,6 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
-import { FlameRing } from "./Streaks";
 import { standing } from "./standing";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount, StreakRow } from "./api";
@@ -104,7 +103,7 @@ type PanelName = "friends";
 // gold: the leaderboard's #1 this month (TileLayer draws the gold border);
 // allGold: the All time #1 (the gold crown on top). Both can be true
 // dunce: a repeat song today (Dunce.tsx), with its lols; burst pops the newest
-// flame: the longest streak on your globe, at least FLAME_MIN days (Streaks.tsx)
+// flame: the longest streak on your globe, at least FLAME_MIN days (not drawn yet: its border is still being designed; FlameRing in Streaks.tsx is the first try)
 type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; allGold?: boolean; flame?: boolean; dunce?: boolean; lols?: number; burst?: number };
 type TileEls = {
   box: HTMLDivElement | null;
@@ -3410,7 +3409,7 @@ const TileLayer = memo(function TileLayer({
     if (col === 2) add(-1, 0);
     return out.join(", ") || undefined;
   };
-  return tiles.map(({ k, wait, art, label, gold, allGold, flame, dunce, lols, burst }) => {
+  return tiles.map(({ k, wait, art, label, gold, allGold, dunce, lols, burst }) => {
     if (!els.current.has(k)) els.current.set(k, { box: null, face: null, facets: [], shades: [] });
     const te = els.current.get(k)!;
     const facets = [];
@@ -3487,8 +3486,6 @@ const TileLayer = memo(function TileLayer({
         {/* the leaders: the month's #1 wears the gold border (rim above, a warm
             glow behind), the All time #1 the logo's gold crown on its top edge;
             one person can wear both. An open card says which beside the name (Feature) */}
-        {/* the longest streak on your globe: flames all round, behind any gold glow */}
-        {flame && !wait && <FlameRing W={W} />}
         {gold && !wait && (
           <div
             aria-hidden

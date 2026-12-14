@@ -219,7 +219,7 @@ const STEPS: Step[] = [
         </p>
         <p>
           Post every day to grow your <b>streak</b> (the flame by your name). Every 7 days earns a streak saver for a day
-          you miss, and the longest streak on your globe gets a flaming border.
+          you miss.
         </p>
         <p>
           Post a song you&apos;ve posted before and you wear the <b>dunce cap</b> for the day: no crowns, just lols.
