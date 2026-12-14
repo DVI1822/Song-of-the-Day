@@ -38,6 +38,7 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
+import { AllTimeCrown, LeaderLabel, MARK, type MarkLook } from "./LeaderMarks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
@@ -98,7 +99,7 @@ const LAUNCH_WAIT = 1200;
 type PanelName = "friends";
 // gold: the leaderboard's #1 this month (TileLayer draws the glow and crown)
 // dunce: a repeat song today (Dunce.tsx), with its lols; burst pops the newest
-type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; dunce?: boolean; lols?: number; burst?: number };
+type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; allGold?: boolean; dunce?: boolean; lols?: number; burst?: number };
 type TileEls = {
   box: HTMLDivElement | null;
   face: HTMLButtonElement | null; // the cover's facets, hidden round the far side
@@ -191,6 +192,10 @@ const SWIPE = 0.8, // one globe out and the next in
   BG_PAN = 0.32; // how far the backdrop pans per screen the globe travels
 // a person's tile: their picture, or their initials on a colour of their own
 const FACE_HUES = ["#FF5E57", "#5FAF6B", "#5B8DEF", "#F2B632", "#B77DE8", "#2FB5A8", "#EF7FB0", "#E8894A"];
+// what a screen reader hears for a leader's tile
+const leadSay = (month?: boolean, all?: boolean) =>
+  month && all ? ". Number one on the leaderboard this month and all time" : month ? ". Number one on the leaderboard this month" : all ? ". Number one on the leaderboard all time" : "";
+
 function faceArt(url: string | null, name: string, id: string) {
   if (url) return `url("${url.replace(/"/g, "%22")}")`;
   let h = 0;
@@ -447,6 +452,8 @@ function Globe({
   // whoever is #1 on the leaderboard this month (more than one on a tie):
   // their song gets the gold glow and the crown on the Globe
   const [leaderIds, setLeaderIds] = useState<string[]>([]);
+  // and whoever is #1 All time: they wear the All time crown (LeaderMarks.tsx)
+  const [allLeaderIds, setAllLeaderIds] = useState<string[]>([]);
   useEffect(() => {
     if (!api.ranks) return;
     let on = true;
@@ -456,6 +463,8 @@ function Globe({
         if (!on) return;
         const top = Math.max(0, ...b.map((x) => x.month));
         setLeaderIds(top > 0 ? b.filter((x) => x.month === top).map((x) => x.who) : []);
+        const allTop = Math.max(0, ...b.map((x) => x.all ?? 0));
+        setAllLeaderIds(allTop > 0 ? b.filter((x) => x.all === allTop).map((x) => x.who) : []);
       })
       .catch(() => {});
     return () => {
@@ -1779,37 +1788,54 @@ function Globe({
           // someone's globe: the people on it, its owner as your own spot
           const p = k === ME ? (coreWho ?? meNow) : coreWho ? theirPeople?.list[k] : friends[k];
           if (!p) return { k, wait: true, art: "", label: "" };
-          return { k, wait: false, art: faceArt(p.avatar_url ?? null, p.display_name, p.id), label: `${p.display_name}. Open their globe` };
+          const gold = leaderIds.includes(p.id),
+            allGold = allLeaderIds.includes(p.id);
+          return { k, wait: false, gold, allGold, art: faceArt(p.avatar_url ?? null, p.display_name, p.id), label: `${p.display_name}${leadSay(gold, allGold)}. Open their globe` };
         }
         if (k === ME) {
           const wait = !landed || !myPost;
           const gold = !wait && !myPost?.repeat && leaderIds.includes(me.id);
+          const allGold = !wait && !myPost?.repeat && allLeaderIds.includes(me.id);
           return {
             k,
             wait,
             gold,
+            allGold,
             dunce: !wait && !!myPost?.repeat,
             lols: myPost ? (lolMap[myPost.id]?.n ?? 0) : 0,
             art: myPost ? coverBackground(myPost.artwork_url, myPost.title) : "",
-            label: wait ? "Your spot. Add today's song" : `Your song, ${myPost!.title}${myPost!.repeat ? ", a repeat" : ""}. Open${gold ? ". Number one on the leaderboard" : ""}`,
+            label: wait ? "Your spot. Add today's song" : `Your song, ${myPost!.title}${myPost!.repeat ? ", a repeat" : ""}. Open${leadSay(gold, allGold)}`,
           };
         }
         const f = friends[k];
         const gold = !!f.post && !f.post.repeat && leaderIds.includes(f.id);
+        const allGold = !!f.post && !f.post.repeat && allLeaderIds.includes(f.id);
         return {
           k,
           wait: !f.post,
           gold,
+          allGold,
           dunce: !!f.post?.repeat,
           lols: f.post ? (lolMap[f.post.id]?.n ?? 0) : 0,
           burst: f.post ? (lolBurst[f.post.id] ?? 0) : 0,
           art: f.post ? coverBackground(f.post.artwork_url, f.post.title) : "",
-          label: f.post ? `${f.display_name}, ${f.post.title}${f.post.repeat ? ", a repeat" : ""}. Open${gold ? ". Number one on the leaderboard" : ""}` : `${f.display_name} hasn't posted yet`,
+          label: f.post ? `${f.display_name}, ${f.post.title}${f.post.repeat ? ", a repeat" : ""}. Open${leadSay(gold, allGold)}` : `${f.display_name} hasn't posted yet`,
         };
       }),
-    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, me.id, lolMap, lolBurst],
+    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, allLeaderIds, me.id, lolMap, lolBurst],
   );
 
+  // TEMP (leader marks screenshots): turn the globe to a leader's tile
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    (window as unknown as { __aimLead: (w: string) => void }).__aimLead = (w) => {
+      const t = tiles.find((x) => (w === "all" ? x.allGold && !x.gold : w === "both" ? x.gold && x.allGold : x.gold && !x.allGold));
+      if (!t) return;
+      const st = m.current;
+      st.vel = 0;
+      st.target = aim(sim.current.pos(t.k), st.yaw);
+    };
+  });
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
   const featWho = feat === ME ? "You" : feat !== null ? friends[feat]?.display_name ?? "" : "";
   const featTz = feat === ME ? me.timezone : feat !== null ? friends[feat]?.timezone ?? "UTC" : "UTC";
@@ -3320,6 +3346,8 @@ function drawRipples(s: Motion, cv: HTMLCanvasElement | null, sim: TileSim, { Rb
 // ---------------------------------------------------------------------------
 
 const GOLD_RIM = "#F2B632";
+// the leader marks' look while choosing: ?mark=a|b|c (LeaderMarks.tsx)
+const look: MarkLook = (typeof window !== "undefined" && (new URLSearchParams(window.location.search).get("mark") as MarkLook)) || MARK;
 const CROWN_PATH = "M4.6 18.6 3.4 8.3l5 4.1L12 5.6l3.6 6.8 5-4.1-1.2 10.3Z";
 
 const TileLayer = memo(function TileLayer({
@@ -3355,7 +3383,7 @@ const TileLayer = memo(function TileLayer({
     if (col === 2) add(-1, 0);
     return out.join(", ") || undefined;
   };
-  return tiles.map(({ k, wait, art, label, gold, dunce, lols, burst }) => {
+  return tiles.map(({ k, wait, art, label, gold, allGold, dunce, lols, burst }) => {
     if (!els.current.has(k)) els.current.set(k, { box: null, face: null, facets: [], shades: [] });
     const te = els.current.get(k)!;
     const facets = [];
@@ -3429,9 +3457,24 @@ const TileLayer = memo(function TileLayer({
           className="backface-hidden absolute inset-0 opacity-60"
           style={{ transform: "rotateY(180deg)", background: "rgba(13,42,63,0.05)", borderRadius: "26%" }}
         />
+        {(gold || allGold) && !wait && (
+          <>
+            {/* the leaders: the month's #1 gets a warm gold glow behind the tile and the
+                logo's crown on its top edge, the All time #1 their own crown; both a label */}
+            <LeaderLabel look={look} W={W} month={!!gold} all={!!allGold} />
+            {allGold && (
+              <span
+                aria-hidden
+                className="backface-hidden pointer-events-none absolute block"
+                style={{ left: W * 0.19, top: -W * 0.56, transform: "translateZ(5px) rotate(-8deg)" }}
+              >
+                <AllTimeCrown look={look} width={W * 0.62} />
+              </span>
+            )}
+          </>
+        )}
         {gold && !wait && (
           <>
-            {/* a warm gold glow behind the tile, and the logo's crown on its top edge */}
             <div
               aria-hidden
               className="backface-hidden pointer-events-none absolute"
@@ -3442,7 +3485,7 @@ const TileLayer = memo(function TileLayer({
                 background: "radial-gradient(closest-side, rgba(255,214,100,0.95), rgba(255,201,74,0.55) 55%, rgba(255,201,74,0) 100%)",
               }}
             />
-            <svg
+            {!allGold && <svg
               aria-hidden
               width={W * 0.5}
               height={W * 0.38}
@@ -3456,7 +3499,7 @@ const TileLayer = memo(function TileLayer({
               {[3.4, 12, 20.6].map((x, j) => (
                 <circle key={x} cx={x} cy={j === 1 ? 4.4 : 7.2} r={1.25} fill="#ff5e57" stroke="#0d2a3f" strokeWidth={0.8} />
               ))}
-            </svg>
+            </svg>}
           </>
         )}
         {dunce && !wait && (

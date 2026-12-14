@@ -425,11 +425,23 @@ const demoApi: GlobeApi = {
     },
     async board() {
       await new Promise((r) => setTimeout(r, 250));
-      return FRIENDS.slice(0, 9).map((f, j) => {
+      const board = FRIENDS.slice(0, 9).map((f, j) => {
         const last = Math.floor(rnd(j + 40, 5) * 3);
         const month = 1 + Math.floor(rnd(j + 7, 2) * 11) + last;
         return { who: f.id, month, last, all: month + Math.floor(rnd(j + 21, 3) * 40) };
       }).concat([{ who: ME.id, month: 7, last: 1, all: 31 }]);
+      // ?lead=split: you lead this month, a friend all time; ?lead=both: you lead both
+      const lead = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("lead") : null;
+      if (lead) {
+        const mine = board[board.length - 1];
+        mine.month = 40;
+        if (lead === "both") mine.all = 200;
+        else {
+          const f = FRIENDS.slice(0, 9).filter((x) => x.post && !x.post.repeat).at(-1)!;
+          board.find((x) => x.who === f.id)!.all = 200;
+        }
+      }
+      return board;
     },
   },
   async loadCore(id) {
