@@ -6,7 +6,7 @@ import type { Post, Profile } from "@/lib/types";
 import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
-import { CoverCrown, CrownButton, GoldCrown } from "./Ranks";
+import { CoverCrown, CrownButton } from "./Ranks";
 import { CautionTape, CoverDunce, LolButton } from "./Dunce";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
@@ -578,8 +578,8 @@ export function Feature({
                 <span className="display min-w-0 truncate text-[20px] leading-tight text-card-ink">{who}</span>
                 {/* where they stand on your Leaderboard, right beside the name */}
                 {lead && (lead.month || lead.all) && (
-                  <span className="flex flex-none items-center gap-[3px] self-center whitespace-nowrap text-xs font-semibold text-card-ink">
-                    <GoldCrown width={14} />
+                  <span className="flex flex-none items-center gap-2 self-center whitespace-nowrap text-xs font-semibold text-card-ink">
+                    <span aria-hidden>·</span>
                     {leadLine(lead)}
                   </span>
                 )}
