@@ -2,7 +2,7 @@
 
 import type { GlobeApi } from "@/components/globe/api";
 import { GlobeApp } from "@/components/globe/GlobeApp";
-import { addDays, todayIn } from "@/lib/day";
+import { addDays, streakInfo, todayIn } from "@/lib/day";
 import type { Activity, AddedMe, Friend, Message, Note, Post, Profile, Reactions, SavedSong } from "@/lib/types";
 
 // The Globe with made-up friends. Works without signing in; nothing is saved.
@@ -442,6 +442,22 @@ const demoApi: GlobeApi = {
         }
       }
       return board;
+    },
+    // friends' made-up streaks; yours counted from your made-up songs.
+    // ?streak=friends: a few friends who posted tie for the longest, to see the flaming border
+    async streaks(ids) {
+      const mine = streakInfo(MY_SONGS.map((p) => p.day), TODAY);
+      if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("streak") === "friends") {
+        const lead = new Set(FRIENDS.filter((f) => f.post && !f.post.repeat).slice(0, 6).map((f) => f.id));
+        return ids.map((id) => (lead.has(id) ? { who: id, days: 99, best: 99, savers: 2 } : { who: id, days: id === ME.id ? mine.days : 4, best: 40, savers: 0 }));
+      }
+      return ids.flatMap((id) => {
+        if (id === ME.id) return mine.best ? [{ who: id, ...mine }] : [];
+        const f = FRIENDS.find((x) => x.id === id);
+        if (!f?.streak) return [];
+        const j = FRIENDS.indexOf(f);
+        return [{ who: id, days: f.streak, best: f.streak + Math.floor(rnd(j, 31) * 12), savers: Math.min(2, Math.floor(f.streak / 7)) }];
+      });
     },
   },
   async loadCore(id) {

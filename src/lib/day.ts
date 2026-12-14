@@ -14,18 +14,51 @@ export function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-// Consecutive days posted, ending today (or yesterday, if today's song
-// isn't in yet so the streak is still alive).
-export function streak(days: string[], today: string): number {
+// A streak: days in a row with a song, ending today (or yesterday, if today's
+// song isn't in yet, so the streak is still alive). Every 7 days posted in a
+// streak earns a streak saver (you hold at most 2), and a day you miss uses
+// one up instead of ending the streak; a saved day doesn't add to it. best is
+// the longest streak ever, savers included. The database counts the same way
+// (streak_run() in 20261217000000_streak_savers.sql): keep the two in step.
+export const SAVER_EVERY = 7;
+export const SAVER_MAX = 2;
+export type StreakInfo = { days: number; best: number; savers: number };
+
+export function streakInfo(days: string[], today: string): StreakInfo {
   const set = new Set(days);
-  let cursor = set.has(today) ? today : addDays(today, -1);
-  let n = 0;
-  while (set.has(cursor)) {
-    n++;
-    cursor = addDays(cursor, -1);
+  const sorted = [...set].filter((d) => d <= today).sort();
+  if (!sorted.length) return { days: 0, best: 0, savers: 0 };
+  let run = 0,
+    earn = 0,
+    savers = 0,
+    best = 0;
+  for (let d = sorted[0]; d <= today; d = addDays(d, 1)) {
+    if (set.has(d)) {
+      run++;
+      earn++;
+      if (earn === SAVER_EVERY) {
+        savers = Math.min(SAVER_MAX, savers + 1);
+        earn = 0;
+      }
+      best = Math.max(best, run);
+    } else if (d < today) {
+      if (run > 0 && savers > 0) savers--;
+      else {
+        run = 0;
+        earn = 0;
+        savers = 0;
+      }
+    }
   }
-  return n;
+  return { days: run, best, savers };
 }
+
+export function streak(days: string[], today: string): number {
+  return streakInfo(days, today).days;
+}
+
+// The streak badges: a week, a month, 100 days and a year in a row.
+export const STREAK_BADGES = [7, 30, 100, 365] as const;
 
 export function formatTime(iso: string, timeZone?: string): string {
   return new Date(iso).toLocaleTimeString("en-US", {

@@ -17,7 +17,7 @@ import { apnsReady, sendApns, type ApnsMessage } from "@/lib/apns";
 // a few hours (net._http_response), and it's in the Vercel logs too.
 
 type Sub = { endpoint: string; p256dh: string; auth: string } & (
-  | { kind: "noon" | "crown" | "crownpost" | "night" }
+  | { kind: "noon" | "crown" | "crownpost" | "night"; streak?: number; savers?: number }
   | { kind: "reaction" | "post"; title: string; body: string; tag: string }
 );
 
@@ -30,6 +30,14 @@ const NUDGE = {
   },
   night: { title: "Still time for your top track", body: "Your globe closes at midnight." },
 };
+
+// The 9 PM nudge, for someone on a streak of a week or more (push_tick sends
+// streak only then): how long it is, and whether a saver would cover today.
+function nightNudge(streak: number, savers: number) {
+  return savers > 0
+    ? { title: `Keep your ${streak}-day streak going 🔥`, body: "Post your TopTrack before midnight. If you don't, a streak saver covers today." }
+    : { title: `Your ${streak}-day streak ends at midnight 🔥`, body: "Post your TopTrack to keep it going." };
+}
 
 export async function POST(req: Request) {
   const secret = process.env.PUSH_SECRET;
@@ -48,7 +56,7 @@ export async function POST(req: Request) {
   const message = (s: Sub): ApnsMessage =>
     s.kind === "reaction" || s.kind === "post"
       ? { title: s.title, body: s.body, tag: s.tag, url: s.tag.startsWith("added-") ? "/?friends=add" : "/" }
-      : { ...(NUDGE[s.kind] ?? NUDGE.noon), tag: s.kind === "crown" || s.kind === "crownpost" ? "crown-nudge" : "song-nudge", url: s.kind === "crown" ? "/?crown=1" : "/" };
+      : { ...(s.kind === "night" && (s.streak ?? 0) >= 7 ? nightNudge(s.streak!, s.savers ?? 0) : (NUDGE[s.kind] ?? NUDGE.noon)), tag: s.kind === "crown" || s.kind === "crownpost" ? "crown-nudge" : "song-nudge", url: s.kind === "crown" ? "/?crown=1" : "/" };
 
   const apple = subs.filter((s) => s.endpoint.startsWith("apns:"));
   const appleGone = sendApns(apple.map((s) => ({ token: s.endpoint.slice(5), msg: message(s) })));

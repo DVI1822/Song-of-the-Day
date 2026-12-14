@@ -1,8 +1,9 @@
 "use client";
 
 import { CrownCount } from "./CrownCount";
+import { StreakCard } from "./Streaks";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { addDays, initials, streak, todayIn } from "@/lib/day";
+import { initials, streakInfo, todayIn } from "@/lib/day";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { BIO_MAX, type GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
@@ -182,8 +183,9 @@ export function CoreView({
   // every crown they've won: the Leaderboard's all-time count when they're on
   // it (so the sticker and the board always agree), else from their songs
   const crowns = rank?.all ? rank.total : Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
+  // their streak, savers included (lib/day.ts): on the sticker and the Streak card in Taste
+  const st = posts ? streakInfo(days, today) : null;
   const shelf: ShelfItem[] = [
-    { n: posts ? String(streak(days, today)) : "–", label: "day streak", icon: "flame" },
     {
       n: extras ? String(crowns) : "–",
       label: crowns === 1 ? "crown" : "crowns",
@@ -192,7 +194,6 @@ export function CoreView({
     },
     ...(rank ? [{ n: `#${rank.n}`, label: rank.all ? "all time" : "this month" }] : []),
     { n: posts ? String(list.length) : "–", label: list.length === 1 ? "song" : "songs" },
-    { n: posts ? String(bestStreak(days)) : "–", label: "best streak" },
   ];
 
   const count = mine && globe ? globe.people : (extras?.following.length ?? 0);
@@ -222,10 +223,14 @@ export function CoreView({
 
   // waits for the rank too, so the sticker doesn't grow after it lands
   const sticker =
-    extras && crowns > 0 && (rank !== undefined || !api.ranks) ? (
+    extras && (crowns > 0 || (st?.days ?? 0) > 0) && (rank !== undefined || !api.ranks) && posts ? (
       <CrownCount
         n={crowns}
         rank={rank?.all ? rank.n : undefined}
+        streak={st?.days ?? 0}
+        best={st?.best ?? 0}
+        mine={mine}
+        first={first}
         onOpen={() => {
           // yours: who crowned you; theirs: their songs that were crowned
           if (mine && api.crownedBy) {
@@ -280,7 +285,8 @@ export function CoreView({
               />
             </div>
             <div className="flex min-w-0 flex-col">
-              <div className="flex min-w-0 items-center">
+              {/* the sticker sits beside the name, or under it when both don't fit */}
+              <div className="flex min-w-0 flex-wrap items-center">
                 <FitName text={profile?.display_name ?? ""} color={ink} beside={!!sticker} />
                 {sticker}
               </div>
@@ -361,6 +367,7 @@ export function CoreView({
             {tab === "taste" && (
               <>
                 <Shelf items={shelf} />
+                <StreakCard info={st} mine={mine} first={first} />
                 {mine && crownsOpen && <CrownedByCard list={crownedBy} posts={list} onPerson={onPerson} />}
                 <TastePane taste={taste} failed={tasteFailed} first={first} />
               </>
@@ -722,22 +729,6 @@ function Bio({ api, userId, mine, muted, night }: { api: GlobeApi; userId: strin
   );
 }
 
-// The longest run of days in a row with a song.
-function bestStreak(days: string[]) {
-  const set = new Set(days);
-  let best = 0;
-  for (const d of set) {
-    if (set.has(addDays(d, -1))) continue; // not the start of a run
-    let n = 0,
-      c = d;
-    while (set.has(c)) {
-      n++;
-      c = addDays(c, 1);
-    }
-    best = Math.max(best, n);
-  }
-  return best;
-}
 
 // The name, big, over up to two lines beside the crown sticker. A name too
 // long for that shrinks (to 18px at the least) until it fits; past that the
@@ -809,7 +800,7 @@ function FitName({ text, color, beside }: { text: string; color: string; beside:
   return (
     <div
       ref={ref}
-      className="display min-w-0 overflow-hidden [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere]"
+      className="display overflow-hidden [min-width:min(96px,max-content)] [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere]"
       style={{ color, fontSize: size, lineHeight: NAME_LEAD, WebkitLineClamp: 2 }}
     >
       {shown}

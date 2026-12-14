@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient as createAdmin, type SupabaseClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./supabase/env";
-import { addDays, streak, todayIn } from "./day";
+import { addDays, streakInfo, todayIn } from "./day";
 
 // The numbers behind /admin. Everything is read with the secret key (so it
 // sees every row, past the usual privacy rules) and only ever on the server,
@@ -235,18 +235,10 @@ export async function loadStats(rangeDays: number | null) {
     if (a) a.push(p.day);
     else postDays.set(p.user_id, [p.day]);
   }
-  const longest = (ds: string[]) => {
-    const sorted = [...new Set(ds)].sort();
-    let best = 0, run = 0;
-    sorted.forEach((d, i) => {
-      run = i > 0 && daysBetween(sorted[i - 1], d) === 1 ? run + 1 : 1;
-      best = Math.max(best, run);
-    });
-    return best;
-  };
   const streakRows = profiles.map((p) => {
     const ds = postDays.get(p.id) ?? [];
-    return { id: p.id, current: streak(ds, todayIn(p.timezone)), longest: longest(ds), daysPosted: new Set(ds).size };
+    const st = streakInfo(ds, todayIn(p.timezone)); // savers included, as in the app
+    return { id: p.id, current: st.days, longest: st.best, daysPosted: new Set(ds).size };
   });
   const streakBuckets = [
     { label: "0", test: (n: number) => n === 0 },
@@ -257,6 +249,22 @@ export async function loadStats(rangeDays: number | null) {
     { label: "14–29", test: (n: number) => n >= 14 && n <= 29 },
     { label: "30+", test: (n: number) => n >= 30 },
   ].map((b) => ({ label: b.label, value: streakRows.filter((r) => b.test(r.current)).length }));
+
+  // streak facts: who's on one, who'll lose one tonight, badges earned
+  const postedToday = new Set(profiles.filter((p) => (postDays.get(p.id) ?? []).includes(todayIn(p.timezone))).map((p) => p.id));
+  const streakFacts = {
+    live: streakRows.filter((r) => r.current >= 2).length,
+    atRisk: streakRows.filter((r) => r.current > 0 && !postedToday.has(r.id)).length,
+    badges: [7, 30, 100, 365].map((n) => ({ n, people: streakRows.filter((r) => r.longest >= n).length })),
+    longest: [...streakRows]
+      .filter((r) => r.current >= 2)
+      .sort((a, b) => b.current - a.current)
+      .slice(0, 10)
+      .map((r) => {
+        const p = profiles.find((x) => x.id === r.id)!;
+        return { name: p.display_name ?? p.username ?? "?", days: r.current, best: r.longest };
+      }),
+  };
 
   // --- funnel -----------------------------------------------------------------------
   const posters = new Set(posts.map((p) => p.user_id));
@@ -420,6 +428,7 @@ export async function loadStats(rangeDays: number | null) {
     activity,
     engagement,
     streakBuckets,
+    streakFacts,
     funnel,
     cohorts,
     hours,

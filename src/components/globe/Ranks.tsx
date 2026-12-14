@@ -3,7 +3,8 @@
 import { useEffect, useState, type Ref } from "react";
 import { addDays, monthKey, monthName, todayIn } from "@/lib/day";
 import type { CrownedBy, Friend, Post, Profile, Score } from "@/lib/types";
-import type { GlobeApi } from "./api";
+import type { GlobeApi, StreakRow } from "./api";
+import { StreakFlame } from "./Streaks";
 import { CrownedByCard } from "./CoreTabs";
 import { PullTab, useSwipeAway } from "./pull";
 import { CloseIcon, Face, glass } from "./ui";
@@ -232,7 +233,7 @@ export function BoardTab({
 // ---------------------------------------------------------------------------
 
 type Row = { p: Profile; month: number; last: number; all: number };
-type View = "month" | "all";
+type View = "month" | "all" | "streak";
 
 export function Leaderboard({
   api,
@@ -241,6 +242,7 @@ export function Leaderboard({
   mySongs,
   open,
   tick,
+  streaks,
   onCore,
   crown,
   onCrown,
@@ -251,6 +253,8 @@ export function Leaderboard({
   mySongs: Post[];
   open: boolean;
   tick: number; // goes up when your crown moves, to fetch again
+  // streaks on your globe (null before the streaks migration: no Streaks view)
+  streaks?: StreakRow[] | null;
   onCore(p: Profile): void;
   // today's crown, up top: still yours to give, given, or not yet (you
   // haven't posted); onCrown opens "Crown a track" (CrownCall.tsx)
@@ -321,7 +325,11 @@ export function Leaderboard({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {crown && <CrownLeft state={crown} onCrown={onCrown} />}
-      {hasAll && <ViewSwitch view={view} month={monthName(month, false)} onView={setView} />}
+      {(hasAll || streaks) && <ViewSwitch view={view} month={monthName(month, false)} onView={setView} all={hasAll} streak={!!streaks} />}
+      {view === "streak" && streaks ? (
+        <StreakBoard me={me} friends={friends} streaks={streaks} onCore={onCore} />
+      ) : (
+      <>
       <div className="flex-none px-[18px] pb-2">
         <div className="display text-[26px] leading-none">{all ? "All time" : monthName(month, false)}</div>
         <div className="pt-1 text-[11px] text-muted">
@@ -412,13 +420,75 @@ export function Leaderboard({
           </>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }
 
-// This month or All time: two ink-edged paper halves, the chosen one filled
+// The Streaks view: everyone on your globe by days in a row, best ever below
+// the name. Whoever's first wears the flaming border on the Globe (Streaks.tsx).
+function StreakBoard({ me, friends, streaks, onCore }: { me: Profile; friends: Friend[]; streaks: StreakRow[]; onCore(p: Profile): void }) {
+  const byId = new Map(streaks.map((s) => [s.who, s]));
+  const rows = [{ p: me, hidden: false }, ...friends.map((f) => ({ p: f as Profile, hidden: f.hidden }))]
+    .filter((r) => !r.hidden)
+    .map((r) => ({ p: r.p, days: byId.get(r.p.id)?.days ?? 0, best: byId.get(r.p.id)?.best ?? 0 }))
+    .filter((r) => r.days > 0 || r.p.id === me.id)
+    .sort((a, b) => b.days - a.days || b.best - a.best || a.p.display_name.localeCompare(b.p.display_name));
+  const place = (i: number) => {
+    let j = i;
+    while (j > 0 && rows[j - 1].days === rows[i].days) j--;
+    return j + 1;
+  };
+  const col = "text-[10px] font-semibold uppercase tracking-[0.12em] text-muted";
+  return (
+    <>
+      <div className="flex-none px-[18px] pb-2">
+        <div className="display text-[26px] leading-none">Streaks</div>
+        <div className="pt-1 text-[11px] text-muted">days in a row on your globe · best ever below the name</div>
+      </div>
+      <div className="flex flex-none items-center gap-2.5 border-b border-current/10 px-[18px] pb-1.5" aria-hidden>
+        <span className={`${col} w-6 text-center`}>Rank</span>
+        <span className={`${col} flex-1 pl-[42px]`}>Name</span>
+        <span className={`${col} text-right`}>Days</span>
+      </div>
+      <div className="flex-1 overflow-y-auto px-2.5 pb-4 pt-1">
+        {rows.map((r, i) => {
+          const mine = r.p.id === me.id;
+          return (
+            <div key={r.p.id} className={mine ? "rounded-[14px] bg-coral/10" : ""}>
+              {i > 0 && !mine && rows[i - 1].p.id !== me.id && <div aria-hidden className="mx-2 h-px bg-current opacity-[0.07]" />}
+              <button
+                type="button"
+                onClick={() => onCore(r.p)}
+                aria-label={`${mine ? "You" : r.p.display_name}, ${r.days}-day streak, best ${r.best}`}
+                className="flex h-[54px] w-full items-center gap-2.5 rounded-[14px] px-2 text-left"
+              >
+                <span className="w-6 flex-none text-center font-bubble text-[15px] font-semibold tabular-nums text-muted">{r.days > 0 ? place(i) : "–"}</span>
+                <Face p={r.p} size={32} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-semibold">{mine ? "You" : r.p.display_name}</span>
+                  {r.best > 0 && <span className="text-[11px] leading-tight tabular-nums text-muted">best {r.best}</span>}
+                </span>
+                <span className="flex flex-none items-center justify-end gap-1 font-bubble text-[17px] font-semibold tabular-nums">
+                  {r.days > 0 && <StreakFlame size={13} />}
+                  {r.days}
+                </span>
+              </button>
+            </div>
+          );
+        })}
+        <p className="px-2 pt-2 text-[11px] leading-snug text-muted">
+          Post a song every day to keep your streak. Every 7 days in a row earns a streak saver (hold up to 2), and a day you miss uses one instead of ending your streak. The longest streak on your globe wears a flaming border.
+        </p>
+      </div>
+    </>
+  );
+}
+
+// This month, All time or Streaks: ink-edged paper segments, the chosen one filled
 // in navy.
-function ViewSwitch({ view, month, onView }: { view: View; month: string; onView(v: View): void }) {
+function ViewSwitch({ view, month, onView, all, streak }: { view: View; month: string; onView(v: View): void; all: boolean; streak: boolean }) {
   const half = (v: View, label: string) => {
     const on = view === v;
     return (
@@ -442,7 +512,8 @@ function ViewSwitch({ view, month, onView }: { view: View; month: string; onView
       style={{ background: "#fffdf6", border: `1.8px solid ${INK}` }}
     >
       {half("month", month)}
-      {half("all", "All time")}
+      {all && half("all", "All time")}
+      {streak && half("streak", "Streaks")}
     </div>
   );
 }

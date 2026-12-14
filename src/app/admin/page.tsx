@@ -383,7 +383,36 @@ function Retention({ s }: { s: S }) {
         </div>
         <h3 style={{ marginTop: 18 }}>Current streaks</h3>
         <Columns rows={s.streakBuckets} color={C.orange} label="People" />
-        <p className="muted small">Days in a row posting, by each person&apos;s own calendar.</p>
+        <p className="muted small">Days in a row posting, by each person&apos;s own calendar (streak savers included).</p>
+        <div className="facts big" style={{ marginTop: 12 }}>
+          <span>
+            <b>{n(s.streakFacts.live)}</b> on a streak of 2+ days
+          </span>
+          <span>
+            <b>{n(s.streakFacts.atRisk)}</b> haven&apos;t posted yet today (streak at risk)
+          </span>
+          {s.streakFacts.badges.map((b) => (
+            <span key={b.n}>
+              <b>{n(b.people)}</b> earned the {b.n}-day badge
+            </span>
+          ))}
+        </div>
+        {s.streakFacts.longest.length > 0 && (
+          <>
+            <h3 style={{ marginTop: 18 }}>Longest live streaks</h3>
+            <table>
+              <tbody>
+                {s.streakFacts.longest.map((r, i) => (
+                  <tr key={i}>
+                    <td>{r.name}</td>
+                    <td className="num">{r.days} 🔥</td>
+                    <td className="num muted">best {r.best}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
       </div>
     </section>
   );

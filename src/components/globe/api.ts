@@ -150,7 +150,12 @@ export type RankApi = {
   mine(day: string): Promise<string | null>;
   set(postId: string | null): Promise<{ error?: string }>;
   board(): Promise<Score[]>;
+  // streaks now, best ever and savers left, for these people (null until
+  // 20261217000000_streak_savers.sql is run: no Streaks view or flames then)
+  streaks?(ids: string[]): Promise<StreakRow[] | null>;
 };
+
+export type StreakRow = { who: string; days: number; best: number; savers: number };
 
 const supabaseRanks: RankApi = {
   async mine(day) {
@@ -171,6 +176,11 @@ const supabaseRanks: RankApi = {
       last: r.last_points,
       ...(r.all_points != null ? { all: r.all_points } : {}),
     }));
+  },
+  async streaks(ids) {
+    const { data, error } = await createClient().rpc("streak_stats", { ids });
+    if (error) return null;
+    return (data ?? []) as StreakRow[];
   },
 };
 
