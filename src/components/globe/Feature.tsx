@@ -574,20 +574,18 @@ export function Feature({
               {!avatar && initials(mine ? me.display_name : who)}
             </span>
             <span className="flex min-w-0 flex-col">
-              <span className="display truncate text-[20px] leading-tight text-card-ink">{who}</span>
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="display min-w-0 truncate text-[20px] leading-tight text-card-ink">{who}</span>
+                {/* where they stand on your Leaderboard, right beside the name */}
+                {lead && (lead.month || lead.all) && (
+                  <span className="flex flex-none items-center gap-[3px] self-center whitespace-nowrap text-xs font-semibold text-card-ink">
+                    <GoldCrown width={14} />
+                    {leadLine(lead)}
+                  </span>
+                )}
+              </span>
               <span className="truncate text-xs text-muted">
                 {time}
-                {lead && (lead.month || lead.all) && (
-                  <>
-                    {" · "}
-                    <span className="font-semibold text-card-ink">
-                      <span className="mr-[3px] inline-block align-[-1px]">
-                        <GoldCrown width={13} />
-                      </span>
-                      {leadLine(lead)}
-                    </span>
-                  </>
-                )}
                 {post.place && ` · ${post.place}`}
               </span>
             </span>

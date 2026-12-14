@@ -1825,7 +1825,7 @@ function Globe({
     [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, allLeaderIds, me.id, lolMap, lolBurst],
   );
 
-  // where someone stands, for an open card's top line
+  // where someone stands, beside their name on an open card
   const leadOf = (uid: string) => ({ month: leaderIds.includes(uid), all: allLeaderIds.includes(uid) });
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
   const featWho = feat === ME ? "You" : feat !== null ? friends[feat]?.display_name ?? "" : "";
@@ -3450,7 +3450,7 @@ const TileLayer = memo(function TileLayer({
         />
         {/* the leaders: the month's #1 wears the gold border (rim above, a warm
             glow behind), the All time #1 the logo's gold crown on its top edge;
-            one person can wear both. An open card's top line says which (Feature) */}
+            one person can wear both. An open card says which beside the name (Feature) */}
         {gold && !wait && (
           <div
             aria-hidden
