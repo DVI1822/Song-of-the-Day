@@ -38,7 +38,7 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
-import { AllTimeCrown, LeaderLabel, MARK, type MarkLook } from "./LeaderMarks";
+import { LeaderLabel } from "./LeaderMarks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
@@ -97,7 +97,8 @@ const WAIT_SIZE = 1 / 3;
 // longest the opening paper waits on the backdrop being built, ms
 const LAUNCH_WAIT = 1200;
 type PanelName = "friends";
-// gold: the leaderboard's #1 this month (TileLayer draws the glow and crown)
+// gold: the leaderboard's #1 this month (TileLayer draws the gold border);
+// allGold: the All time #1 (the gold crown on top). Both: LeaderMarks.tsx
 // dunce: a repeat song today (Dunce.tsx), with its lols; burst pops the newest
 type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; allGold?: boolean; dunce?: boolean; lols?: number; burst?: number };
 type TileEls = {
@@ -450,9 +451,9 @@ function Globe({
     return e;
   };
   // whoever is #1 on the leaderboard this month (more than one on a tie):
-  // their song gets the gold glow and the crown on the Globe
+  // their song wears the gold border on the Globe
   const [leaderIds, setLeaderIds] = useState<string[]>([]);
-  // and whoever is #1 All time: they wear the All time crown (LeaderMarks.tsx)
+  // and whoever is #1 All time: they wear the gold crown
   const [allLeaderIds, setAllLeaderIds] = useState<string[]>([]);
   useEffect(() => {
     if (!api.ranks) return;
@@ -1825,17 +1826,6 @@ function Globe({
     [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, allLeaderIds, me.id, lolMap, lolBurst],
   );
 
-  // TEMP (leader marks screenshots): turn the globe to a leader's tile
-  useEffect(() => {
-    if (process.env.NODE_ENV === "production") return;
-    (window as unknown as { __aimLead: (w: string) => void }).__aimLead = (w) => {
-      const t = tiles.find((x) => (w === "all" ? x.allGold && !x.gold : w === "both" ? x.gold && x.allGold : x.gold && !x.allGold));
-      if (!t) return;
-      const st = m.current;
-      st.vel = 0;
-      st.target = aim(sim.current.pos(t.k), st.yaw);
-    };
-  });
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
   const featWho = feat === ME ? "You" : feat !== null ? friends[feat]?.display_name ?? "" : "";
   const featTz = feat === ME ? me.timezone : feat !== null ? friends[feat]?.timezone ?? "UTC" : "UTC";
@@ -3346,8 +3336,6 @@ function drawRipples(s: Motion, cv: HTMLCanvasElement | null, sim: TileSim, { Rb
 // ---------------------------------------------------------------------------
 
 const GOLD_RIM = "#F2B632";
-// the leader marks' look while choosing: ?mark=a|b|c (LeaderMarks.tsx)
-const look: MarkLook = (typeof window !== "undefined" && (new URLSearchParams(window.location.search).get("mark") as MarkLook)) || MARK;
 const CROWN_PATH = "M4.6 18.6 3.4 8.3l5 4.1L12 5.6l3.6 6.8 5-4.1-1.2 10.3Z";
 
 const TileLayer = memo(function TileLayer({
@@ -3457,50 +3445,38 @@ const TileLayer = memo(function TileLayer({
           className="backface-hidden absolute inset-0 opacity-60"
           style={{ transform: "rotateY(180deg)", background: "rgba(13,42,63,0.05)", borderRadius: "26%" }}
         />
-        {(gold || allGold) && !wait && (
-          <>
-            {/* the leaders: the month's #1 gets a warm gold glow behind the tile and the
-                logo's crown on its top edge, the All time #1 their own crown; both a label */}
-            <LeaderLabel look={look} W={W} month={!!gold} all={!!allGold} />
-            {allGold && (
-              <span
-                aria-hidden
-                className="backface-hidden pointer-events-none absolute block"
-                style={{ left: W * 0.19, top: -W * 0.56, transform: "translateZ(5px) rotate(-8deg)" }}
-              >
-                <AllTimeCrown look={look} width={W * 0.62} />
-              </span>
-            )}
-          </>
-        )}
+        {/* the leaders: the month's #1 wears the gold border (rim above, a warm
+            glow behind), the All time #1 the logo's gold crown on its top edge;
+            one person can wear both, and the ribbon says which */}
+        {(gold || allGold) && !wait && <LeaderLabel W={W} month={!!gold} all={!!allGold} />}
         {gold && !wait && (
-          <>
-            <div
-              aria-hidden
-              className="backface-hidden pointer-events-none absolute"
-              style={{
-                inset: -W * 0.28,
-                borderRadius: "40%",
-                transform: `translateZ(${(-W * 0.15).toFixed(1)}px)`,
-                background: "radial-gradient(closest-side, rgba(255,214,100,0.95), rgba(255,201,74,0.55) 55%, rgba(255,201,74,0) 100%)",
-              }}
-            />
-            {!allGold && <svg
-              aria-hidden
-              width={W * 0.5}
-              height={W * 0.38}
-              viewBox="2 3.4 20 16"
-              className="backface-hidden pointer-events-none absolute overflow-visible"
-              style={{ left: W * 0.25, top: -W * 0.34, transform: "translateZ(4px) rotate(-8deg)" }}
-            >
-              <path d={CROWN_PATH} fill="#ffc94a" stroke="#0d2a3f" strokeWidth={1} strokeLinejoin="round" />
-              <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
-              <path d="M5.2 16h13.6" stroke="#0d2a3f" strokeWidth={0.85} strokeLinecap="round" />
-              {[3.4, 12, 20.6].map((x, j) => (
-                <circle key={x} cx={x} cy={j === 1 ? 4.4 : 7.2} r={1.25} fill="#ff5e57" stroke="#0d2a3f" strokeWidth={0.8} />
-              ))}
-            </svg>}
-          </>
+          <div
+            aria-hidden
+            className="backface-hidden pointer-events-none absolute"
+            style={{
+              inset: -W * 0.28,
+              borderRadius: "40%",
+              transform: `translateZ(${(-W * 0.15).toFixed(1)}px)`,
+              background: "radial-gradient(closest-side, rgba(255,214,100,0.95), rgba(255,201,74,0.55) 55%, rgba(255,201,74,0) 100%)",
+            }}
+          />
+        )}
+        {allGold && !wait && (
+          <svg
+            aria-hidden
+            width={W * 0.5}
+            height={W * 0.38}
+            viewBox="2 3.4 20 16"
+            className="backface-hidden pointer-events-none absolute overflow-visible"
+            style={{ left: W * 0.25, top: -W * 0.34, transform: "translateZ(4px) rotate(-8deg)" }}
+          >
+            <path d={CROWN_PATH} fill="#ffc94a" stroke="#0d2a3f" strokeWidth={1} strokeLinejoin="round" />
+            <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
+            <path d="M5.2 16h13.6" stroke="#0d2a3f" strokeWidth={0.85} strokeLinecap="round" />
+            {[3.4, 12, 20.6].map((x, j) => (
+              <circle key={x} cx={x} cy={j === 1 ? 4.4 : 7.2} r={1.25} fill="#ff5e57" stroke="#0d2a3f" strokeWidth={0.8} />
+            ))}
+          </svg>
         )}
         {dunce && !wait && (
           <>

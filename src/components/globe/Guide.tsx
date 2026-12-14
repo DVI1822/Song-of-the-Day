@@ -213,8 +213,9 @@ const STEPS: Step[] = [
           day, never your own, and you can move it until midnight.
         </p>
         <p>
-          Each crown is a point on the <b>Leaderboard</b>, the tab on the right. Until you&apos;ve given yours, a little
-          crown circle with a red &ldquo;!&rdquo; waits beside recenter.
+          Each crown is a point on the <b>Leaderboard</b>, the tab on the right. The month&apos;s #1 gets a gold border on
+          their tile, the all time #1 wears the crown. Until you&apos;ve given yours, a little crown circle with a red
+          &ldquo;!&rdquo; waits beside recenter.
         </p>
         <p>
           Post a song you&apos;ve posted before and you wear the <b>dunce cap</b> for the day: no crowns, just lols.
