@@ -6,7 +6,7 @@ import type { Post, Profile } from "@/lib/types";
 import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
-import { CoverCrown, CrownButton } from "./Ranks";
+import { CoverCrown, CrownButton, GoldCrown } from "./Ranks";
 import { CautionTape, CoverDunce, LolButton } from "./Dunce";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
@@ -66,6 +66,7 @@ export function Feature({
   onPhoto,
   crown,
   lol,
+  lead,
   story,
   rootRef,
   backdropRef,
@@ -113,6 +114,8 @@ export function Feature({
   // a repeat (Dunce.tsx): no crown, an lol button in its place
   lol?: { on: boolean; n: number; set(on: boolean): Promise<string | null> };
   story: StoryOf;
+  // the poster leads your Leaderboard this month and/or all time
+  lead?: { month: boolean; all: boolean };
   rootRef: Ref<HTMLDivElement>;
   backdropRef: Ref<HTMLDivElement>;
   cardRef: Ref<HTMLDivElement>;
@@ -574,6 +577,17 @@ export function Feature({
               <span className="display truncate text-[20px] leading-tight text-card-ink">{who}</span>
               <span className="truncate text-xs text-muted">
                 {time}
+                {lead && (lead.month || lead.all) && (
+                  <>
+                    {" · "}
+                    <span className="font-semibold text-card-ink">
+                      <span className="mr-[3px] inline-block align-[-1px]">
+                        <GoldCrown width={13} />
+                      </span>
+                      {leadLine(lead)}
+                    </span>
+                  </>
+                )}
                 {post.place && ` · ${post.place}`}
               </span>
             </span>
@@ -848,3 +862,9 @@ function play(el: HTMLElement, keys: Toss, delay: number) {
 // smaller cover, so all 100 characters fit inside the square.
 const captionSize = (text: string, cover: number) =>
   Math.round((text.length > 70 ? 18 : text.length > 40 ? 21 : 25) * Math.min(1, cover / 320));
+
+// "#1 in December", "#1 all time" or "#1 Dec + all time", on your Leaderboard
+function leadLine({ month, all }: { month: boolean; all: boolean }) {
+  const m = new Date().toLocaleString("en-US", { month: "long" });
+  return month && all ? `#1 ${m.slice(0, 3)} + all time` : month ? `#1 in ${m}` : "#1 all time";
+}

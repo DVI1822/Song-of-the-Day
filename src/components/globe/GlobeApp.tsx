@@ -38,7 +38,6 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
-import { LeaderLabel } from "./LeaderMarks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
@@ -98,7 +97,7 @@ const WAIT_SIZE = 1 / 3;
 const LAUNCH_WAIT = 1200;
 type PanelName = "friends";
 // gold: the leaderboard's #1 this month (TileLayer draws the gold border);
-// allGold: the All time #1 (the gold crown on top). Both: LeaderMarks.tsx
+// allGold: the All time #1 (the gold crown on top). Both can be true
 // dunce: a repeat song today (Dunce.tsx), with its lols; burst pops the newest
 type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; allGold?: boolean; dunce?: boolean; lols?: number; burst?: number };
 type TileEls = {
@@ -1826,6 +1825,20 @@ function Globe({
     [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, allLeaderIds, me.id, lolMap, lolBurst],
   );
 
+  // where someone stands, for an open card's top line
+  const leadOf = (uid: string) => ({ month: leaderIds.includes(uid), all: allLeaderIds.includes(uid) });
+  // where someone stands, for an open card's top line
+  const leadOf = (uid: string) => ({ month: leaderIds.includes(uid), all: allLeaderIds.includes(uid) });
+  // TEMPHOOK
+  useEffect(() => {
+    (window as unknown as { __aimLead: (w: string) => void }).__aimLead = (w) => {
+      const t = tiles.find((x) => (w === "all" ? x.allGold && !x.gold : w === "both" ? x.gold && x.allGold : x.gold && !x.allGold));
+      if (!t) return;
+      const st = m.current;
+      st.vel = 0;
+      st.target = aim(sim.current.pos(t.k), st.yaw);
+    };
+  });
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
   const featWho = feat === ME ? "You" : feat !== null ? friends[feat]?.display_name ?? "" : "";
   const featTz = feat === ME ? me.timezone : feat !== null ? friends[feat]?.timezone ?? "UTC" : "UTC";
@@ -2590,6 +2603,7 @@ function Globe({
               : undefined
           }
           story={storyOf}
+          lead={leadOf(featPost.user_id)}
           rootRef={(el) => void (R.current.feat = el)}
           backdropRef={(el) => void (R.current.featBack = el)}
           cardRef={(el) => void (R.current.featCard = el)}
@@ -2604,6 +2618,7 @@ function Globe({
           <Feature
             key={loose.post.id}
             post={loose.post.id === myPost?.id ? myPost : loose.post}
+            lead={leadOf(loose.post.user_id)}
             me={me}
             who={!loose.daily && coreWho ? coreWho.display_name : "You"}
             avatar={(loose.daily ? (myAvatar ?? me.avatar_url) : coreData?.profile.avatar_url) ?? null}
@@ -3447,8 +3462,7 @@ const TileLayer = memo(function TileLayer({
         />
         {/* the leaders: the month's #1 wears the gold border (rim above, a warm
             glow behind), the All time #1 the logo's gold crown on its top edge;
-            one person can wear both, and the ribbon says which */}
-        {(gold || allGold) && !wait && <LeaderLabel W={W} month={!!gold} all={!!allGold} />}
+            one person can wear both. An open card's top line says which (Feature) */}
         {gold && !wait && (
           <div
             aria-hidden
