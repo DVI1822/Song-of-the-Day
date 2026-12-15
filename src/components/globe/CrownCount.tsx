@@ -39,26 +39,25 @@ export function CrownCount({
     const w = Math.min(280, window.innerWidth - 24);
     setAt({ left: Math.max(12, Math.min(window.innerWidth - 12 - w, r.left + r.width / 2 - w / 2)), top: r.bottom + 12 });
   };
-  // all three numbers: a little smaller, so the name keeps room beside it
-  const three = rank != null && n > 0 && streak > 0;
-  const bar = <span aria-hidden className="mx-[3px] h-[20px] w-[2.2px] flex-none rounded-full" style={{ background: INK, opacity: 0.85 }} />;
+  // small (Derek, 2026-12-15), so the name keeps the room beside it
+  const bar = <span aria-hidden className="mx-[2px] h-[15px] w-[1.8px] flex-none rounded-full" style={{ background: INK, opacity: 0.85 }} />;
   const num = (v: number | string, small?: string) => (
-    <span className="display font-bold leading-none" style={{ color: INK, fontSize: three ? 20 : 23 }}>
-      {small && <span style={{ fontSize: three ? 14 : 16 }}>{small}</span>}
+    <span className="display font-bold leading-none" style={{ color: INK, fontSize: 16 }}>
+      {small && <span style={{ fontSize: 12 }}>{small}</span>}
       {v}
     </span>
   );
   const parts = [
     rank != null && <span key="r">{num(rank, "#")}</span>,
     n > 0 && (
-      <span key="c" className="flex items-center gap-1.5">
-        <GoldCrown width={three ? 24 : 28} />
+      <span key="c" className="flex items-center gap-1">
+        <GoldCrown width={19} />
         {num(n)}
       </span>
     ),
     streak > 0 && (
       <span key="s" className="flex items-center gap-1">
-        <StreakFlame size={three ? 15 : 17} />
+        <StreakFlame size={11} />
         {num(streak)}
       </span>
     ),
@@ -72,11 +71,11 @@ export function CrownCount({
         onClick={toggle}
         aria-expanded={!!at}
         aria-label={`${rank ? `Number ${rank} all time, ` : ""}${n} ${n === 1 ? "crown" : "crowns"} won${streak ? `, ${streak}-day streak` : ""}. What these mean`}
-        className="pointer-events-auto my-[7px] ml-3 mr-1 flex flex-none rotate-[7deg] items-center gap-1.5 rounded-[14px] pb-[4px] pl-[8px] pr-[12px] pt-[5px]"
-        style={{ background: PAPER, border: `2.6px solid ${INK}`, boxShadow: `3px 3.5px 0 ${INK}` }}
+        className="pointer-events-auto my-[5px] ml-2.5 mr-1 flex flex-none rotate-[7deg] items-center gap-1 rounded-[10px] pb-[3px] pl-[6px] pr-[8px] pt-[4px]"
+        style={{ background: PAPER, border: `2px solid ${INK}`, boxShadow: `2px 2.5px 0 ${INK}` }}
       >
         {parts.map((p, i) => (
-          <span key={i} className={`flex items-center ${three ? "gap-1" : "gap-1.5"}`}>
+          <span key={i} className="flex items-center gap-1">
             {i > 0 && bar}
             {p}
           </span>

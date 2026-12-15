@@ -285,11 +285,9 @@ export function CoreView({
               />
             </div>
             <div className="flex min-w-0 flex-col">
-              {/* the sticker sits beside the name, or under it when both don't fit */}
-              <div className="flex min-w-0 flex-wrap items-center">
-                <FitName text={profile?.display_name ?? ""} color={ink} beside={!!sticker} />
-                {sticker}
-              </div>
+              {/* the name gets the whole width (Derek, 2026-12-15: never squeezed by the
+                  sticker); the sticker has its own line under the @username */}
+              <FitName text={profile?.display_name ?? ""} color={ink} beside={false} />
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
                 <span className="min-w-0 truncate">@{profile?.username}</span>
                 {count > 0 && (
@@ -298,13 +296,14 @@ export function CoreView({
                   </span>
                 )}
               </div>
+              {sticker && <div className="-ml-2.5 flex">{sticker}</div>}
             </div>
           </div>
           <span aria-hidden className={`flex-1 basis-0 ${mine ? "min-w-[22px]" : "min-w-0"}`} />
         </div>
         {/* the bio is kept clear of the side tabs too */}
         {profile && (
-          <div className="flex w-full flex-col items-center px-[22px]">
+          <div className="mt-1.5 flex w-full flex-col items-center px-[22px]">
             <Bio key={profile.id} api={api} userId={profile.id} mine={mine} muted={muted} night={night} />
           </div>
         )}
@@ -800,7 +799,7 @@ function FitName({ text, color, beside }: { text: string; color: string; beside:
   return (
     <div
       ref={ref}
-      className="display overflow-hidden [min-width:min(96px,max-content)] [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere]"
+      className="display min-w-0 overflow-hidden [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere]"
       style={{ color, fontSize: size, lineHeight: NAME_LEAD, WebkitLineClamp: 2 }}
     >
       {shown}
