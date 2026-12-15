@@ -440,7 +440,11 @@ const demoApi: GlobeApi = {
       }).concat([{ who: ME.id, month: 7, last: 1, all: 31 }]);
       // ?lead=split: you lead this month, a friend all time; ?lead=both: you lead both
       const lead = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("lead") : null;
-      if (lead) {
+      if (lead === "friend") {
+        // ?lead=friend: one friend leads this month and all time (with ?streak=friends, the streak too)
+        const f = FRIENDS.slice(0, 9).filter((x) => x.post && !x.post.repeat).at(-1)!;
+        Object.assign(board.find((x) => x.who === f.id)!, { month: 40, all: 200 });
+      } else if (lead) {
         const mine = board[board.length - 1];
         mine.month = 40;
         if (lead === "both") mine.all = 200;
@@ -457,6 +461,7 @@ const demoApi: GlobeApi = {
       const mine = streakInfo(MY_SONGS.map((p) => p.day), TODAY);
       if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("streak") === "friends") {
         const lead = new Set(FRIENDS.filter((f) => f.post && !f.post.repeat).slice(0, 6).map((f) => f.id));
+        lead.add(FRIENDS.slice(0, 9).filter((x) => x.post && !x.post.repeat).at(-1)!.id);
         return ids.map((id) => (lead.has(id) ? { who: id, days: 99, best: 99, savers: 2 } : { who: id, days: id === ME.id ? mine.days : 4, best: 40, savers: 0 }));
       }
       return ids.flatMap((id) => {

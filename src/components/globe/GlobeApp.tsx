@@ -38,6 +38,7 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
+import { StreakMark, type FlameLook } from "./Streaks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount, StreakRow } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
@@ -93,6 +94,11 @@ export function GlobeApp(props: Props) {
 
 // the streak leader's flaming border needs a streak of at least this many days
 const FLAME_MIN = 3;
+// the streak leader's mark is still being designed: only /demo?flame=<look> draws one
+const FLAME_TRY: FlameLook | null =
+  typeof window !== "undefined" && window.location.pathname.startsWith("/demo")
+    ? ((new URLSearchParams(window.location.search).get("flame") as FlameLook | null) ?? null)
+    : null;
 
 // someone who hasn't posted yet: their spot is a third the size of a song
 const WAIT_SIZE = 1 / 3;
@@ -3401,7 +3407,7 @@ const TileLayer = memo(function TileLayer({
     if (col === 2) add(-1, 0);
     return out.join(", ") || undefined;
   };
-  return tiles.map(({ k, wait, art, label, gold, allGold, dunce, lols, burst }) => {
+  return tiles.map(({ k, wait, art, label, gold, allGold, flame, dunce, lols, burst }) => {
     if (!els.current.has(k)) els.current.set(k, { box: null, face: null, facets: [], shades: [] });
     const te = els.current.get(k)!;
     const facets = [];
@@ -3468,6 +3474,8 @@ const TileLayer = memo(function TileLayer({
       <div
         key={k}
         ref={(el) => void (te.box = el)}
+        data-flame={flame && !wait ? "" : undefined}
+        data-gold={gold && !wait ? "" : undefined}
         className="preserve-3d absolute"
         style={{ left: -half, top: -half, width: W, height: W, transformOrigin: `${half}px ${half}px` }}
       >
@@ -3478,6 +3486,8 @@ const TileLayer = memo(function TileLayer({
         {/* the leaders: the month's #1 wears the gold border (rim above, a warm
             glow behind), the All time #1 the logo's gold crown on its top edge;
             one person can wear both */}
+        {/* the longest streak: its mark is still being picked (Streaks.tsx); /demo?flame=<look> shows one */}
+        {flame && !wait && FLAME_TRY && <StreakMark W={W} look={FLAME_TRY} />}
         {gold && !wait && (
           <div
             aria-hidden

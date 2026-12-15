@@ -139,6 +139,114 @@ export function FlameRing({ W }: { W: number }) {
 }
 
 // ---------------------------------------------------------------------------
+// Other looks for the streak leader's mark, to choose from (?flame=ring,
+// stamp, campfire, sparks or tail on /demo). Not shipped yet.
+
+export type FlameLook = "ring" | "stamp" | "campfire" | "sparks" | "tail"; // campfire: the tile on fire
+
+// the tile on fire: flames rising from behind it, over the top edge and up
+// the sides (the bottom stays clean)
+function burnOutline(scale: number): string {
+  const pts: Pt[] = [];
+  const n = 16;
+  // from the lower left corner, up, across the top, down to the lower right
+  for (let i = 0; i <= n; i++) {
+    const t = 0.625 + (0.75 * i) / n; // round-square param: left side bottom .. right side bottom
+    const v = onRoundSquare(t, 0.26);
+    pts.push([v.p[0] + v.n[0] * 0.02, v.p[1] + v.n[1] * 0.02]);
+    if (i < n) {
+      const tip = onRoundSquare(t + 0.375 / n, 0.26);
+      const up = (1 - tip.n[1]) / 2; // 1 on top, 0.5 on the sides
+      const len = (0.06 + 0.34 * up * up * up + 0.06 * Math.abs(Math.sin(i * 2.3))) * scale;
+      pts.push([tip.p[0] + tip.n[0] * 0.02 + tip.n[0] * len * 0.35, tip.p[1] - len]);
+    }
+  }
+  pts.push([0.9, 0.7], [0.5, 0.6], [0.1, 0.7]);
+  return smooth(pts);
+}
+const BURN_OUT = burnOutline(1);
+const BURN_IN = burnOutline(0.3);
+
+const SPARKS: [number, number, number, number][] = [
+  // x, y (tile units), size, delay
+  [0.98, 0.04, 0.2, 0],
+  [1.14, -0.2, 0.15, 0.6],
+  [0.82, -0.3, 0.13, 1.1],
+  [1.2, 0.18, 0.12, 1.7],
+  [1.04, -0.44, 0.1, 0.3],
+];
+
+export function StreakMark({ W, look }: { W: number; look: FlameLook }) {
+  if (look === "ring") return <FlameRing W={W} />;
+  if (look === "stamp")
+    return (
+      <div
+        aria-hidden
+        className="backface-hidden pointer-events-none absolute flex items-center justify-center rounded-full"
+        style={{
+          width: W * 0.56,
+          height: W * 0.56,
+          right: -W * 0.16,
+          bottom: -W * 0.16,
+          background: "#ffe1d6",
+          border: `${Math.max(1.5, W * 0.022)}px solid ${INK}`,
+          boxShadow: `${W * 0.02}px ${W * 0.025}px 0 ${INK}`,
+          transform: "translateZ(5px) rotate(-10deg)",
+        }}
+      >
+        <StreakFlame size={W * 0.26} shadow={false} />
+      </div>
+    );
+  if (look === "campfire") {
+    const pad = 0.4;
+    return (
+      <div
+        aria-hidden
+        className="backface-hidden pointer-events-none absolute"
+        style={{ left: -W * pad, top: -W * pad, width: W * (1 + 2 * pad), height: W * (1 + 2 * pad), transform: `translateZ(${(-W * 0.04).toFixed(1)}px)` }}
+      >
+        <svg width="100%" height="100%" viewBox={`${-pad} ${-pad} ${1 + 2 * pad} ${1 + 2 * pad}`} className="block overflow-visible">
+          <path d={BURN_OUT} fill={RED} stroke={INK} strokeWidth={0.024} strokeLinejoin="round" />
+          <path d={BURN_IN} fill={GOLD} stroke={INK} strokeWidth={0.016} strokeLinejoin="round" />
+        </svg>
+      </div>
+    );
+  }
+  if (look === "sparks")
+    return (
+      <div aria-hidden className="backface-hidden pointer-events-none absolute inset-0" style={{ transform: "translateZ(4px)" }}>
+        {SPARKS.map(([x, y, sz, d], i) => (
+          <span
+            key={i}
+            className="streak-spark absolute block"
+            style={{ left: W * x, top: W * y, width: W * sz, height: W * sz * 1.3, animationDelay: `${d}s` }}
+          >
+            <svg viewBox="0 0 10 13" width="100%" height="100%" className="block overflow-visible">
+              <path d="M5 0.8C6 4 9 6 9 8.6 9 11 7.2 12.4 5 12.4S1 11 1 8.6C1 6 4 4 5 0.8Z" fill={i % 2 ? GOLD : RED} stroke={INK} strokeWidth={1.1} strokeLinejoin="round" />
+            </svg>
+          </span>
+        ))}
+        <span className="absolute block" style={{ right: -W * 0.2, top: W * 0.38, transform: "rotate(8deg)" }}>
+          <StreakFlame size={W * 0.3} />
+        </span>
+      </div>
+    );
+  // tail: a flame streaming off the tile's left side, like it's moving fast
+  return (
+    <div
+      aria-hidden
+      className="backface-hidden pointer-events-none absolute"
+      style={{ left: -W * 0.7, top: W * 0.05, width: W * 0.85, height: W * 0.9, transform: `translateZ(${(-W * 0.04).toFixed(1)}px)` }}
+    >
+      <svg viewBox="0 0 85 90" width="100%" height="100%" className="block overflow-visible">
+        <path d="M84 6C60 2 40 10 26 4 30 14 18 18 2 16 14 26 10 34 20 40 6 46 4 56 0 62 16 62 22 70 34 72 30 80 40 86 84 84Z" fill={RED} stroke={INK} strokeWidth={2.2} strokeLinejoin="round" />
+        <path d="M84 20C66 18 54 24 44 20 46 28 36 32 26 32 34 40 30 46 38 50 28 54 30 62 26 66 38 64 44 70 52 70 52 76 60 78 84 74Z" fill={GOLD} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // A streak badge: a paper stamp with the flame and its number, earned once
 // someone's best streak reaches it.
 
