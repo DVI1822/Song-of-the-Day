@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { SAVER_EVERY, SAVER_MAX, STREAK_BADGES, type StreakInfo } from "@/lib/day";
 
 // Streaks, drawn in the app's ink: the flame, the flaming border the streak
@@ -32,63 +33,79 @@ export function StreakFlame({ size, shadow = true, dim = false }: { size: number
 }
 
 // ---------------------------------------------------------------------------
-// The streak leader's mark: a golden flame in the bottom-left corner of the
-// tile (Derek, 2026-12-15), drawn like the logo's gold crown: gold body,
-// pale gold heart, ink edge. Its two tips lick about like a real flame
-// (SMIL morph); the heart breathes a little (data-motion keeps it with Reduce Motion on).
+// The streak leader's mark (Derek, 2026-12-15): a gold enamel pin shaped like
+// a flame, sitting on the tile's bottom-left corner, with a red face and a
+// little bonfire inside. The bonfire's tongues lick about and a shine sweeps
+// across the pin. It's SMIL, so it plays in Safari and keeps moving with Reduce
+// Motion on (Derek wants it moving).
 
 const GOLD_DEEP = "#f0a92a";
 const GOLD_PALE = "#fff3c4";
+const PIN_RED = "#c8442c";
+const PIN_SIDE = "#e07a2c";
 
-// The flame's outline with its two tips moved: big tip (bx, by), small tip
-// (sx, sy), the notch between them nudged by nx. Same commands every time, so
-// the outlines can be morphed into each other.
-const f2 = (n: number) => +n.toFixed(2);
-function flameD(bx: number, by: number, sx: number, sy: number, nx: number) {
-  const dbx = bx - 6.4, dby = by - 1.5, dsx = sx - 3.3, dsy = sy - 3.3;
-  return `M5 11.2C7.2 11.2 8.8 9.7 8.8 7.6C8.8 5.2 ${f2(6.8 + dbx * 0.5)} ${f2(4 + dby * 0.4)} ${f2(bx)} ${f2(by)}C${f2(5 + dbx * 0.6)} ${f2(2.6 + dby * 0.6)} ${f2(4.4 + nx * 0.5)} 4 ${f2(4.6 + nx)} 5.3C${f2(3.8 + nx * 0.5)} 4.9 ${f2(3.4 + dsx * 0.5)} ${f2(4.1 + dsy * 0.5)} ${f2(sx)} ${f2(sy)}C${f2(1.9 + dsx * 0.4)} ${f2(4.5 + dsy * 0.4)} 1.2 6 1.2 7.6C1.2 9.7 2.8 11.2 5 11.2Z`;
+// the pin's outline, in a 100 x 124 box
+const PIN =
+  "M50 0C60 20 78 26 80 46C84 38 84 30 82 24C96 40 100 60 96 82C91 108 72 124 50 124C28 124 9 108 4 82C1 64 8 48 20 38C20 46 23 52 28 56C27 34 36 16 50 0Z";
+
+const f1 = (n: number) => n.toFixed(1);
+// one tongue of the bonfire: base centre x, base y, half width w, height h, tip lean
+function tongue(x: number, by: number, w: number, h: number, lean: number) {
+  const tx = x + lean, ty = by - h;
+  return `M${f1(x - w)} ${by}C${f1(x - w * 1.1)} ${f1(by - h * 0.45)} ${f1(tx - w * 0.5)} ${f1(ty + h * 0.35)} ${f1(tx)} ${f1(ty)}C${f1(tx + w * 0.25)} ${f1(ty + h * 0.3)} ${f1(x + w * 1.1)} ${f1(by - h * 0.45)} ${f1(x + w)} ${by}C${f1(x + w * 0.6)} ${f1(by + w * 0.55)} ${f1(x - w * 0.6)} ${f1(by + w * 0.55)} ${f1(x - w)} ${by}Z`;
 }
-// the tips licking about (Derek: "the top move around like a flame would")
-const LICK: [number, number, number, number, number][] = [
-  [6.4, 1.5, 3.3, 3.3, 0],
-  [5.8, 1.15, 3.05, 3.55, -0.1],
-  [6.95, 1.75, 3.65, 3.0, 0.1],
-  [6.15, 0.95, 2.95, 3.7, -0.05],
-  [6.85, 1.35, 3.55, 3.15, 0.08],
-  [6.4, 1.5, 3.3, 3.3, 0],
+// each tongue over one 3 s loop (whole waves only, so the loop is seamless)
+const LOOP = 3;
+const wave = (k: number, t: number, ph = 0) => Math.sin((2 * Math.PI * k * t) / LOOP + ph);
+const TONGUES: { fill: string; sw: number; at: (t: number) => string }[] = [
+  { fill: PIN_SIDE, sw: 4, at: (t) => tongue(32, 110, 20, 62 + 8 * wave(2, t, 1), -8 + 6 * wave(3, t)) },
+  { fill: PIN_SIDE, sw: 4, at: (t) => tongue(70, 110, 20, 66 + 8 * wave(3, t, 2), 8 + 6 * wave(2, t, 1)) },
+  { fill: GOLD, sw: 4, at: (t) => tongue(50, 112, 27, 100 + 10 * wave(2, t), 4 * wave(3, t, 3) + 3 * wave(1, t)) },
+  { fill: GOLD_PALE, sw: 3.4, at: (t) => tongue(50, 108, 12, 46 + 6 * wave(4, t), 3 * wave(3, t, 1)) },
 ];
-const LICK_D = LICK.map((k) => flameD(...k)).join(";");
-const EASE = ".45 0 .55 1";
+const STEPS = 36;
+const TONGUE_VALUES = TONGUES.map(({ at }) => Array.from({ length: STEPS + 1 }, (_, i) => at((i / STEPS) * LOOP)).join(";"));
 
 export function StreakEmblem({ W }: { W: number }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   return (
     <div
       aria-hidden
       className="backface-hidden pointer-events-none absolute"
-      style={{ width: W * 0.34, height: W * 0.42, left: -W * 0.1, bottom: -W * 0.04, transform: "translateZ(5px) rotate(-8deg)" }}
+      style={{ width: W * 0.42, height: W * 0.42 * (136 / 112), left: -W * 0.14, bottom: -W * 0.08, transform: "translateZ(5px) rotate(-8deg)" }}
     >
-      <span className="block h-full w-full" style={{ filter: `drop-shadow(${W * 0.02}px ${W * 0.026}px 0 rgba(13,42,63,0.35))` }}>
-        <svg viewBox="0.6 0.8 8.8 11" width="100%" height="100%" className="block overflow-visible">
-          <path d={FLAME_OUT} fill={GOLD} stroke={INK} strokeWidth={0.7} strokeLinejoin="round">
-            {/* SMIL, so it plays in Safari and isn't stopped by Reduce Motion (Derek wants it moving) */}
-            <animate
-              attributeName="d"
-              dur="1.5s"
-              repeatCount="indefinite"
-              values={LICK_D}
-              keyTimes="0;.2;.4;.6;.8;1"
-              calcMode="spline"
-              keySplines={Array(5).fill(EASE).join(";")}
-            />
+      <svg
+        viewBox="-6 -6 112 136"
+        width="100%"
+        height="100%"
+        className="block overflow-visible"
+        style={{ filter: `drop-shadow(${W * 0.02}px ${W * 0.026}px 0 rgba(13,42,63,0.35))` }}
+      >
+        <defs>
+          <clipPath id={`${id}o`}>
+            <path d={PIN} />
+          </clipPath>
+          <clipPath id={`${id}i`}>
+            <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" />
+          </clipPath>
+        </defs>
+        <path d={PIN} fill={GOLD_DEEP} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
+        <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" fill={PIN_RED} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
+        <g clipPath={`url(#${id}i)`}>
+          <g transform="translate(50 74) scale(.7) translate(-51 -66)">
+            {TONGUES.map(({ fill, sw, at }, i) => (
+              <path key={i} d={at(0)} fill={fill} stroke={INK} strokeWidth={sw} strokeLinejoin="round">
+                <animate attributeName="d" dur={`${LOOP}s`} repeatCount="indefinite" values={TONGUE_VALUES[i]} />
+              </path>
+            ))}
+          </g>
+        </g>
+        <g clipPath={`url(#${id}o)`}>
+          <path d="M0 -10L16 -10L-34 140L-50 140Z" fill="#fff" opacity={0.5}>
+            <animateTransform attributeName="transform" type="translate" dur={`${LOOP}s`} repeatCount="indefinite" values="-60 0;170 0;170 0" keyTimes="0;.45;1" />
           </path>
-          <path
-            d="M5 11.2c2.2 0 3.8-1.5 3.8-3.6 0-1.3-.6-2.3-1.2-3.3.2 1.6-.6 2.9-2 3.6.5-1.4.1-2.8-.8-3.8-.3 1.5-1.2 2.4-2.1 3.2-.3-.4-.5-.9-.6-1.4C1.5 6.6 1.2 7.1 1.2 7.6c0 2.1 1.6 3.6 3.8 3.6Z"
-            fill={GOLD_DEEP}
-            opacity={0.55}
-          />
-          <path data-motion="" className="streak-heart" d={FLAME_IN} fill={GOLD_PALE} stroke={INK} strokeWidth={0.45} strokeLinejoin="round" />
-        </svg>
-      </span>
+        </g>
+      </svg>
     </div>
   );
 }
