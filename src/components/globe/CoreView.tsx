@@ -110,6 +110,8 @@ export function CoreView({
   // all-time totals are in the database); undefined while it loads, null
   // when they aren't on your board
   const [rank, setRank] = useState<{ n: number; all: boolean; total: number } | null | undefined>(undefined);
+  // the day their streak counts from, if it was reset (a board pause); undefined while it loads
+  const [streakFrom, setStreakFrom] = useState<string | null | undefined>(undefined);
   // your own globe: who crowned your songs, behind the crowns chip
   const [crownsOpen, setCrownsOpen] = useState(false);
   const [crownedBy, setCrownedBy] = useState<CrownedBy[] | null>(null);
@@ -122,6 +124,7 @@ export function CoreView({
     setTaste(null);
     setTasteFailed(false);
     setRank(undefined);
+    setStreakFrom(undefined);
     setCrownsOpen(false);
     setCrownedBy(null);
     setTab(startTab ?? null);
@@ -132,6 +135,9 @@ export function CoreView({
     if (!id) return;
     let on = true;
     api.coreExtras?.(id).then((x) => on && setExtras(x));
+    (api.ranks?.streakFrom?.(id) ?? Promise.resolve(null))
+      .then((d) => on && setStreakFrom(d))
+      .catch(() => on && setStreakFrom(null));
     api.ranks
       ?.board()
       .then((b) => {
@@ -184,7 +190,16 @@ export function CoreView({
   // it (so the sticker and the board always agree), else from their songs
   const crowns = rank?.all ? rank.total : Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
   // their streak, savers included (lib/day.ts): on the sticker and the Streak card in Taste
-  const st = posts ? streakInfo(days, today) : null;
+  // (a reset streak counts only from its new start, but keeps its best)
+  const st =
+    posts && streakFrom !== undefined
+      ? streakFrom
+        ? (() => {
+            const now = streakInfo(days.filter((d) => d >= streakFrom), today);
+            return { ...now, best: Math.max(now.best, streakInfo(days.filter((d) => d < streakFrom), today).best) };
+          })()
+        : streakInfo(days, today)
+      : null;
   const shelf: ShelfItem[] = [
     {
       n: extras ? String(crowns) : "–",
@@ -223,7 +238,7 @@ export function CoreView({
 
   // waits for the rank too, so the sticker doesn't grow after it lands
   const sticker =
-    extras && (crowns > 0 || (st?.days ?? 0) > 0) && (rank !== undefined || !api.ranks) && posts ? (
+    extras && (crowns > 0 || (st?.days ?? 0) > 0) && (rank !== undefined || !api.ranks) && posts && st ? (
       <CrownCount
         n={crowns}
         rank={rank?.all ? rank.n : undefined}

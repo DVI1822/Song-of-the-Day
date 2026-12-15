@@ -156,6 +156,9 @@ export type RankApi = {
   // streaks now, best ever and savers left, for these people (null until
   // 20261217000000_streak_savers.sql is run: no Streaks view or flames then)
   streaks?(ids: string[]): Promise<StreakRow[] | null>;
+  // the day someone's streak counts from, when it was reset by a board pause
+  // (20261219000000_board_pause.sql); null when it never was
+  streakFrom?(id: string): Promise<string | null>;
 };
 
 export type StreakRow = { who: string; days: number; best: number; savers: number };
@@ -184,6 +187,10 @@ const supabaseRanks: RankApi = {
     const { data, error } = await createClient().rpc("streak_stats", { ids });
     if (error) return null;
     return (data ?? []) as StreakRow[];
+  },
+  async streakFrom(id) {
+    const { data } = await createClient().from("board_pauses").select("streak_from").eq("user_id", id).maybeSingle();
+    return (data?.streak_from as string | undefined) ?? null;
   },
 };
 
