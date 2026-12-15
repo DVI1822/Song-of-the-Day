@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { SAVER_EVERY, SAVER_MAX, STREAK_BADGES, type StreakInfo } from "@/lib/day";
 
 // Streaks, drawn in the app's ink: the flame, the flaming border the streak
@@ -32,107 +33,68 @@ export function StreakFlame({ size, shadow = true, dim = false }: { size: number
 }
 
 // ---------------------------------------------------------------------------
-// The flaming border: the streak leader's tile on the Globe. One flame
-// outline all the way round (tall on top, low along the bottom, leaning up),
-// gold inside red, drawn behind the tile so only the flames show past its edge.
+// The streak leader's mark (Derek, 2026-12-15): a gold enamel pin shaped like
+// a flame, sitting on the tile's bottom-left corner, with a red face and a
+// small gold copy of the flame inside that sways like a flame (Derek); a shine
+// sweeps across the pin. It's SMIL, so it plays in Safari and keeps moving with Reduce
+// Motion on (Derek wants it moving).
 
-type Pt = [number, number];
+const GOLD_DEEP = "#f0a92a";
+const PIN_RED = "#c8442c";
 
-// a point on a rounded square (side 1, corner r) and its outward normal, t in [0, 1)
-function onRoundSquare(t: number, r: number): { p: Pt; n: Pt } {
-  const s = 1 - 2 * r,
-    arc = (Math.PI / 2) * r,
-    per = 4 * s + 4 * arc;
-  let d = (((t % 1) + 1) % 1) * per;
-  // top edge, left to right, then clockwise
-  const sides: [Pt, Pt, Pt][] = [
-    [[r, 0], [1, 0], [0, -1]],
-    [[1, r], [0, 1], [1, 0]],
-    [[1 - r, 1], [-1, 0], [0, 1]],
-    [[0, 1 - r], [0, -1], [-1, 0]],
-  ];
-  const corners: Pt[] = [
-    [1 - r, r],
-    [1 - r, 1 - r],
-    [r, 1 - r],
-    [r, r],
-  ];
-  for (let i = 0; i < 4; i++) {
-    const [[x, y], [dx, dy], n] = sides[i];
-    if (d <= s) return { p: [x + dx * d, y + dy * d], n };
-    d -= s;
-    if (d <= arc) {
-      const a0 = -Math.PI / 2 + (i * Math.PI) / 2,
-        a = a0 + d / r;
-      const [cx, cy] = corners[i];
-      return { p: [cx + Math.cos(a) * r, cy + Math.sin(a) * r], n: [Math.cos(a), Math.sin(a)] };
-    }
-    d -= arc;
-  }
-  return { p: [r, 0], n: [0, -1] };
-}
+// the pin's outline, in a 100 x 124 box
+const PIN =
+  "M50 0C60 20 78 26 80 46C84 38 84 30 82 24C96 40 100 60 96 82C91 108 72 124 50 124C28 124 9 108 4 82C1 64 8 48 20 38C20 46 23 52 28 56C27 34 36 16 50 0Z";
 
-// a closed curve through the points (Catmull-Rom as cubic Béziers)
-function smooth(pts: Pt[], k = 1): string {
-  const n = pts.length;
-  const f = (v: number) => (v * k).toFixed(2);
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  for (let i = 0; i < n; i++) {
-    const p0 = pts[(i - 1 + n) % n],
-      p1 = pts[i],
-      p2 = pts[(i + 1) % n],
-      p3 = pts[(i + 2) % n];
-    const c1: Pt = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2: Pt = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d + "Z";
-}
+const LOOP = 2.4;
+// the sway: the flame leans from its base, tips moving most, and stretches a little
+const SWAY = "-9;7;-4;9;-9";
+const SWAY_TIMES = "0;.3;.5;.75;1";
+const STRETCH = "1 1;1 1.06;1 .97;1 1.05;1 1";
+const EASE4 = Array(4).fill(".45 0 .55 1").join(";");
 
-function flameOutline(scale: number, tongues: number, seed: number): string {
-  const pts: Pt[] = [];
-  const rnd = (i: number) => {
-    const x = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
-    return x - Math.floor(x);
-  };
-  for (let i = 0; i < tongues; i++) {
-    const t = i / tongues;
-    const v = onRoundSquare(t, 0.26);
-    pts.push([v.p[0] + v.n[0] * 0.03 * scale, v.p[1] + v.n[1] * 0.03 * scale]); // a dip between flames
-    const tip = onRoundSquare(t + 0.5 / tongues, 0.26);
-    // tall on top, low along the bottom, every flame leaning up
-    const up = (1 - tip.n[1]) / 2;
-    const len = (0.07 + 0.3 * up * up + 0.07 * rnd(i)) * scale;
-    const dx = tip.n[0] * 0.8,
-      dy = tip.n[1] - 0.9;
-    const m = Math.hypot(dx, dy) || 1;
-    pts.push([tip.p[0] + tip.n[0] * 0.03 * scale + (dx / m) * len, tip.p[1] + tip.n[1] * 0.03 * scale + (dy / m) * len]);
-  }
-  return smooth(pts);
-}
-
-// the tile itself, cut out of the flames so they only ring it
-const HOLE = (() => {
-  const i = 0.04,
-    r = 0.24,
-    a = i,
-    b = 1 - i;
-  return `M${a + r} ${a}H${b - r}A${r} ${r} 0 0 1 ${b} ${a + r}V${b - r}A${r} ${r} 0 0 1 ${b - r} ${b}H${a + r}A${r} ${r} 0 0 1 ${a} ${b - r}V${a + r}A${r} ${r} 0 0 1 ${a + r} ${a}Z`;
-})();
-const RING_OUT = flameOutline(1, 14, 3) + HOLE;
-const RING_IN = flameOutline(0.42, 14, 3) + HOLE;
-
-export function FlameRing({ W }: { W: number }) {
-  const pad = 0.4;
+export function StreakEmblem({ W }: { W: number }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   return (
     <div
       aria-hidden
       className="backface-hidden pointer-events-none absolute"
-      style={{ left: -W * pad, top: -W * pad, width: W * (1 + 2 * pad), height: W * (1 + 2 * pad), transform: `translateZ(${(-W * 0.04).toFixed(1)}px)` }}
+      style={{ width: W * 0.42, height: W * 0.42 * (136 / 112), left: -W * 0.14, bottom: -W * 0.08, transform: "translateZ(5px) rotate(-8deg)" }}
     >
-      <svg width="100%" height="100%" viewBox={`${-pad} ${-pad} ${1 + 2 * pad} ${1 + 2 * pad}`} className="block overflow-visible">
-        <path d={RING_OUT} fill={RED} fillRule="evenodd" stroke={INK} strokeWidth={0.024} strokeLinejoin="round" />
-        <path d={RING_IN} fill={GOLD} fillRule="evenodd" stroke={INK} strokeWidth={0.014} strokeLinejoin="round" />
+      <svg
+        viewBox="-6 -6 112 136"
+        width="100%"
+        height="100%"
+        className="block overflow-visible"
+        style={{ filter: `drop-shadow(${W * 0.02}px ${W * 0.026}px 0 rgba(13,42,63,0.35))` }}
+      >
+        <defs>
+          <clipPath id={`${id}o`}>
+            <path d={PIN} />
+          </clipPath>
+          <clipPath id={`${id}i`}>
+            <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" />
+          </clipPath>
+        </defs>
+        <path d={PIN} fill={GOLD_DEEP} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
+        <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" fill={PIN_RED} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
+        {/* the inner flame: a small gold copy of the pin, swaying from its base */}
+        <g clipPath={`url(#${id}i)`}>
+          <g transform="translate(50 108)">
+            <g>
+              <animateTransform attributeName="transform" type="skewX" dur={`${LOOP}s`} repeatCount="indefinite" values={SWAY} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
+              <g>
+                <animateTransform attributeName="transform" type="scale" dur={`${LOOP * 0.75}s`} repeatCount="indefinite" values={STRETCH} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
+                <path d={PIN} transform="scale(.5) translate(-50 -124)" fill={GOLD} stroke={INK} strokeWidth={8} strokeLinejoin="round" />
+              </g>
+            </g>
+          </g>
+        </g>
+        <g clipPath={`url(#${id}o)`}>
+          <path d="M0 -10L16 -10L-34 140L-50 140Z" fill="#fff" opacity={0.5}>
+            <animateTransform attributeName="transform" type="translate" dur={`${LOOP}s`} repeatCount="indefinite" values="-60 0;170 0;170 0" keyTimes="0;.45;1" />
+          </path>
+        </g>
       </svg>
     </div>
   );
