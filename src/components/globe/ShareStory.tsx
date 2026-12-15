@@ -149,7 +149,7 @@ export function ShareSheet({ post, today, me, of, onClose, z = 490 }: { post: Po
             {/* drawing the spinning globe frame by frame takes a while on a phone:
                 say so up front so nobody thinks it's stuck */}
             <div className={`text-xs ${ready || story === "failed" ? "truncate text-muted" : "font-semibold text-accent-deep"}`}>
-              {ready || story === "failed" ? "Friends tap the link and land on your globe" : "Your spinning globe takes about a minute to make. Keep this open."}
+              {ready || story === "failed" ? "Friends tap the link and land on your globe" : "Your spinning globe takes a minute or two to make. Keep this open."}
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center">
