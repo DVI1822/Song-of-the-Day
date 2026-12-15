@@ -4,6 +4,7 @@ import { CrownCount } from "./CrownCount";
 import { StreakCard } from "./Streaks";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { initials, streakInfo, todayIn } from "@/lib/day";
+import { boardPause } from "@/lib/boardPause";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { BIO_MAX, type GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
@@ -110,8 +111,6 @@ export function CoreView({
   // all-time totals are in the database); undefined while it loads, null
   // when they aren't on your board
   const [rank, setRank] = useState<{ n: number; all: boolean; total: number } | null | undefined>(undefined);
-  // the day their streak counts from, if it was reset (a board pause); undefined while it loads
-  const [streakFrom, setStreakFrom] = useState<string | null | undefined>(undefined);
   // your own globe: who crowned your songs, behind the crowns chip
   const [crownsOpen, setCrownsOpen] = useState(false);
   const [crownedBy, setCrownedBy] = useState<CrownedBy[] | null>(null);
@@ -124,7 +123,6 @@ export function CoreView({
     setTaste(null);
     setTasteFailed(false);
     setRank(undefined);
-    setStreakFrom(undefined);
     setCrownsOpen(false);
     setCrownedBy(null);
     setTab(startTab ?? null);
@@ -135,9 +133,6 @@ export function CoreView({
     if (!id) return;
     let on = true;
     api.coreExtras?.(id).then((x) => on && setExtras(x));
-    (api.ranks?.streakFrom?.(id) ?? Promise.resolve(null))
-      .then((d) => on && setStreakFrom(d))
-      .catch(() => on && setStreakFrom(null));
     api.ranks
       ?.board()
       .then((b) => {
@@ -188,18 +183,22 @@ export function CoreView({
   const days = list.map((p) => p.day);
   // every crown they've won: the Leaderboard's all-time count when they're on
   // it (so the sticker and the board always agree), else from their songs
-  const crowns = rank?.all ? rank.total : Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
+  // (on a board pause, lib/boardPause.ts: crowns on songs since it began don't count)
+  const pause = boardPause(profile?.username);
+  const counted = pause ? new Set(list.filter((p) => p.day >= pause.since).map((p) => p.id)) : null;
+  const crowns = rank?.all
+    ? rank.total
+    : Object.entries(extras?.picks ?? {}).reduce((a, [post, n]) => (counted?.has(post) ? a : a + n), 0);
   // their streak, savers included (lib/day.ts): on the sticker and the Streak card in Taste
-  // (a reset streak counts only from its new start, but keeps its best)
-  const st =
-    posts && streakFrom !== undefined
-      ? streakFrom
-        ? (() => {
-            const now = streakInfo(days.filter((d) => d >= streakFrom), today);
-            return { ...now, best: Math.max(now.best, streakInfo(days.filter((d) => d < streakFrom), today).best) };
-          })()
-        : streakInfo(days, today)
-      : null;
+  // (a paused streak counts only from its new start, but keeps its best)
+  const st = !posts
+    ? null
+    : pause
+      ? (() => {
+          const now = streakInfo(days.filter((d) => d >= pause.streakFrom), today);
+          return { ...now, best: Math.max(now.best, streakInfo(days.filter((d) => d < pause.streakFrom), today).best) };
+        })()
+      : streakInfo(days, today);
   const shelf: ShelfItem[] = [
     {
       n: extras ? String(crowns) : "–",
@@ -238,7 +237,7 @@ export function CoreView({
 
   // waits for the rank too, so the sticker doesn't grow after it lands
   const sticker =
-    extras && (crowns > 0 || (st?.days ?? 0) > 0) && (rank !== undefined || !api.ranks) && posts && st ? (
+    extras && (crowns > 0 || (st?.days ?? 0) > 0) && (rank !== undefined || !api.ranks) && posts ? (
       <CrownCount
         n={crowns}
         rank={rank?.all ? rank.n : undefined}

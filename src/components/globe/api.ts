@@ -28,6 +28,7 @@ import {
   type NewPost,
   type ReportReason,
 } from "@/app/actions";
+import { BOARD_PAUSE } from "@/lib/boardPause";
 import { createClient } from "@/lib/supabase/client";
 import type { ResolvedSong } from "@/lib/songs";
 import { itunesSearch, type SongHit } from "@/lib/songSearch";
@@ -156,12 +157,24 @@ export type RankApi = {
   // streaks now, best ever and savers left, for these people (null until
   // 20261217000000_streak_savers.sql is run: no Streaks view or flames then)
   streaks?(ids: string[]): Promise<StreakRow[] | null>;
-  // the day someone's streak counts from, when it was reset by a board pause
-  // (20261219000000_board_pause.sql); null when it never was
-  streakFrom?(id: string): Promise<string | null>;
 };
 
 export type StreakRow = { who: string; days: number; best: number; savers: number };
+
+// the ids of people on a board pause (lib/boardPause.ts), looked up once
+let pausedIds: Promise<Set<string>> | null = null;
+function boardPaused(): Promise<Set<string>> {
+  const names = Object.keys(BOARD_PAUSE);
+  if (!names.length) return Promise.resolve(new Set());
+  pausedIds ??= Promise.resolve(
+    createClient()
+      .from("profiles")
+      .select("id")
+      .in("username", names)
+      .then(({ data }) => new Set((data ?? []).map((r) => r.id as string))),
+  ).catch(() => new Set<string>());
+  return pausedIds;
+}
 
 const supabaseRanks: RankApi = {
   async mine(day) {
@@ -175,8 +188,10 @@ const supabaseRanks: RankApi = {
     return { error: error.code === "P0001" ? error.message : "Couldn't save that. Try again." };
   },
   async board() {
-    const { data } = await createClient().rpc("leaderboard");
-    return ((data ?? []) as { who: string; month_points: number; last_points: number; all_points?: number }[]).map((r) => ({
+    const [{ data }, paused] = await Promise.all([createClient().rpc("leaderboard"), boardPaused()]);
+    return ((data ?? []) as { who: string; month_points: number; last_points: number; all_points?: number }[])
+      .filter((r) => !paused.has(r.who))
+      .map((r) => ({
       who: r.who,
       month: r.month_points,
       last: r.last_points,
@@ -184,13 +199,9 @@ const supabaseRanks: RankApi = {
     }));
   },
   async streaks(ids) {
-    const { data, error } = await createClient().rpc("streak_stats", { ids });
+    const [{ data, error }, paused] = await Promise.all([createClient().rpc("streak_stats", { ids }), boardPaused()]);
     if (error) return null;
-    return (data ?? []) as StreakRow[];
-  },
-  async streakFrom(id) {
-    const { data } = await createClient().from("board_pauses").select("streak_from").eq("user_id", id).maybeSingle();
-    return (data?.streak_from as string | undefined) ?? null;
+    return ((data ?? []) as StreakRow[]).filter((r) => !paused.has(r.who));
   },
 };
 

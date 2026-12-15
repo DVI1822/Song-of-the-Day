@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type Ref } from "react";
 import { addDays, monthKey, monthName, todayIn } from "@/lib/day";
+import { boardPause } from "@/lib/boardPause";
 import type { CrownedBy, Friend, Post, Profile, Score } from "@/lib/types";
 import type { GlobeApi, StreakRow } from "./api";
 import { FlamePin, LeaderCrown, STREAK_LEAD_MIN, StreakFlame } from "./Streaks";
@@ -379,7 +380,7 @@ export function Leaderboard({
     { p: me, hidden: false },
     ...friends.map((f) => ({ p: f as Profile, hidden: f.hidden })),
   ]
-    .filter((r) => !r.hidden)
+    .filter((r) => !r.hidden && !boardPause(r.p.username))
     .map((r) => {
       const s = byId.get(r.p.id);
       return { p: r.p, month: s?.month ?? 0, last: s?.last ?? 0, all: s?.all ?? 0 };
@@ -515,7 +516,7 @@ export function Leaderboard({
 function StreakBoard({ me, friends, streaks, onCore }: { me: Profile; friends: Friend[]; streaks: StreakRow[]; onCore(p: Profile): void }) {
   const byId = new Map(streaks.map((s) => [s.who, s]));
   const rows = [{ p: me, hidden: false }, ...friends.map((f) => ({ p: f as Profile, hidden: f.hidden }))]
-    .filter((r) => !r.hidden)
+    .filter((r) => !r.hidden && !boardPause(r.p.username))
     .map((r) => ({ p: r.p, days: byId.get(r.p.id)?.days ?? 0, best: byId.get(r.p.id)?.best ?? 0 }))
     .filter((r) => r.days > 0 || r.p.id === me.id)
     .sort((a, b) => b.days - a.days || b.best - a.best || a.p.display_name.localeCompare(b.p.display_name));
