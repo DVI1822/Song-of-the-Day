@@ -28,7 +28,7 @@ const W = 1080,
   S = 2; // stage px -> story px
 const SW = W / S,
   SH = H / S;
-export const SECONDS = 8;
+export const SECONDS = 16;
 const TURN = 45; // seconds for the globe to turn once, as in the app
 const PERSP = 1000 * (SW / 405); // the app's perspective, at this stage's size
 
@@ -136,12 +136,27 @@ function doodleWorld(w: StoryWorld) {
       draw(x: Ctx, dt: number, ms: number) {
         eng.frame(dt, ms);
         const box = root.getBoundingClientRect();
-        for (const c of root.querySelectorAll("canvas")) {
+        // every layer in the world's own order: its canvases, and the sky's
+        // tint, a colored layer multiplied over what's under it that warms
+        // the world at golden hour, darkens it at night and greys it under
+        // clouds (without it the Story looked paler than the app)
+        for (const c of root.children) {
           const st = getComputedStyle(c);
-          if (st.display === "none" || st.visibility === "hidden" || !c.width) continue;
-          const r = c.getBoundingClientRect();
-          x.globalAlpha = Number(st.opacity) || 0;
-          if (x.globalAlpha > 0) x.drawImage(c, (r.left - box.left) * S, (r.top - box.top) * S, r.width * S, r.height * S);
+          if (st.display === "none" || st.visibility === "hidden") continue;
+          if (c instanceof HTMLCanvasElement) {
+            if (!c.width) continue;
+            const r = c.getBoundingClientRect();
+            x.globalAlpha = Number(st.opacity) || 0;
+            if (x.globalAlpha > 0) x.drawImage(c, (r.left - box.left) * S, (r.top - box.top) * S, r.width * S, r.height * S);
+          } else if (c instanceof HTMLElement && st.mixBlendMode === "multiply") {
+            // where the tint is headed, not part way through its fade in
+            x.globalAlpha = Number(c.style.opacity || st.opacity) || 0;
+            if (x.globalAlpha <= 0) continue;
+            x.globalCompositeOperation = "multiply";
+            x.fillStyle = c.style.backgroundColor || st.backgroundColor;
+            x.fillRect(0, 0, W, H);
+            x.globalCompositeOperation = "source-over";
+          }
         }
         x.globalAlpha = 1;
       },
