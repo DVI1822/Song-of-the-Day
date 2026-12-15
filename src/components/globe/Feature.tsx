@@ -7,7 +7,6 @@ import { halloween } from "./halloween";
 import type { GlobeApi } from "./api";
 import { SongPlayer } from "./Preview";
 import { CoverCrown, CrownButton } from "./Ranks";
-import { standingLine, type Standing } from "./standing";
 import { CautionTape, CoverDunce, LolButton } from "./Dunce";
 import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
@@ -67,7 +66,6 @@ export function Feature({
   onPhoto,
   crown,
   lol,
-  place,
   story,
   rootRef,
   backdropRef,
@@ -115,8 +113,6 @@ export function Feature({
   // a repeat (Dunce.tsx): no crown, an lol button in its place
   lol?: { on: boolean; n: number; set(on: boolean): Promise<string | null> };
   story: StoryOf;
-  // the poster's better place on your Leaderboard, this month or all time
-  place?: Standing | null;
   rootRef: Ref<HTMLDivElement>;
   backdropRef: Ref<HTMLDivElement>;
   cardRef: Ref<HTMLDivElement>;
@@ -575,16 +571,7 @@ export function Feature({
               {!avatar && initials(mine ? me.display_name : who)}
             </span>
             <span className="flex min-w-0 flex-col">
-              <span className="flex min-w-0 items-baseline gap-2">
-                <span className="display min-w-0 truncate text-[20px] leading-tight text-card-ink">{who}</span>
-                {/* where they stand on your Leaderboard, right beside the name */}
-                {place && (
-                  <span className="flex flex-none items-center gap-2 self-center whitespace-nowrap text-xs font-semibold text-card-ink">
-                    <span aria-hidden>·</span>
-                    {standingLine(place)}
-                  </span>
-                )}
-              </span>
+              <span className="display truncate text-[20px] leading-tight text-card-ink">{who}</span>
               <span className="truncate text-xs text-muted">
                 {time}
                 {post.place && ` · ${post.place}`}

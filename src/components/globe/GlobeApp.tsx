@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { todayIn } from "@/lib/day";
-import type { Activity, AddedMe, Friend, Post, Profile, SavedSong, Score } from "@/lib/types";
+import type { Activity, AddedMe, Friend, Post, Profile, SavedSong } from "@/lib/types";
 import { serverApi, shrinkPhoto, type GlobeApi } from "./api";
 import { Ambient } from "./Ambient";
 import { WeatherSky, clockNow, seasonOverride, tempOverride, override as weatherOverride, useWeather } from "./Weather";
@@ -38,7 +38,6 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
-import { standing } from "./standing";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
@@ -455,8 +454,6 @@ function Globe({
   const [leaderIds, setLeaderIds] = useState<string[]>([]);
   // and whoever is #1 All time: they wear the gold crown
   const [allLeaderIds, setAllLeaderIds] = useState<string[]>([]);
-  // the whole board, for everyone's place beside their name on an open card
-  const [board, setBoard] = useState<Score[]>([]);
   useEffect(() => {
     if (!api.ranks) return;
     let on = true;
@@ -464,7 +461,6 @@ function Globe({
       .board()
       .then((b) => {
         if (!on) return;
-        setBoard(b);
         const top = Math.max(0, ...b.map((x) => x.month));
         setLeaderIds(top > 0 ? b.filter((x) => x.month === top).map((x) => x.who) : []);
         const allTop = Math.max(0, ...b.map((x) => x.all ?? 0));
@@ -1829,8 +1825,6 @@ function Globe({
     [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, allLeaderIds, me.id, lolMap, lolBurst],
   );
 
-  // where someone stands on your Leaderboard, beside their name on an open card
-  const placeOf = (uid: string) => standing(board, uid, new Set([me.id, ...friends.filter((f) => !f.hidden).map((f) => f.id)]));
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
   const featWho = feat === ME ? "You" : feat !== null ? friends[feat]?.display_name ?? "" : "";
   const featTz = feat === ME ? me.timezone : feat !== null ? friends[feat]?.timezone ?? "UTC" : "UTC";
@@ -2595,7 +2589,6 @@ function Globe({
               : undefined
           }
           story={storyOf}
-          place={placeOf(featPost.user_id)}
           rootRef={(el) => void (R.current.feat = el)}
           backdropRef={(el) => void (R.current.featBack = el)}
           cardRef={(el) => void (R.current.featCard = el)}
@@ -2610,7 +2603,6 @@ function Globe({
           <Feature
             key={loose.post.id}
             post={loose.post.id === myPost?.id ? myPost : loose.post}
-            place={placeOf(loose.post.user_id)}
             me={me}
             who={!loose.daily && coreWho ? coreWho.display_name : "You"}
             avatar={(loose.daily ? (myAvatar ?? me.avatar_url) : coreData?.profile.avatar_url) ?? null}
@@ -3454,7 +3446,7 @@ const TileLayer = memo(function TileLayer({
         />
         {/* the leaders: the month's #1 wears the gold border (rim above, a warm
             glow behind), the All time #1 the logo's gold crown on its top edge;
-            one person can wear both. An open card says which beside the name (Feature) */}
+            one person can wear both */}
         {gold && !wait && (
           <div
             aria-hidden
