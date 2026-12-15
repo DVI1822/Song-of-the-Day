@@ -430,6 +430,8 @@ function Globe({
   const [myPick, setMyPick] = useState<string | null>(null);
   const [rankTick, setRankTick] = useState(0);
   const [crownOn, setCrownOn] = useState(false); // the crown reminder's square is opened
+  // a crown tapped before you've posted: the "post first" square, and where it grows from
+  const [crownLocked, setCrownLocked] = useState<{ from: () => DOMRect | null } | null>(null);
   // lols on today's repeats (Dunce.tsx), fetched when the repeats change and
   // every minute; lolBurst goes up on a song when you lol it, so a face pops in
   const [lolMap, setLolMap] = useState<Record<string, LolCount>>({});
@@ -1885,6 +1887,12 @@ function Globe({
   // the crown circle beside recenter, with its "!", until you've crowned a song;
   // tapped, it opens the crown reminder's big square (CrownCall.tsx)
   const nudgeOn = crownDue && !launching && !coreOpen && feat === null;
+  // Before you've posted the crown still shows (Derek, 2026-12-15: people
+  // kept asking why they couldn't crown), with no "!", and a tap says to post
+  // your TopTrack first.
+  const crownLock = !myPost && !myPick && !!api.ranks;
+  const lockOn = crownLock && !launching && !coreOpen && feat === null;
+  const lockedCrown = (el: HTMLElement) => setCrownLocked({ from: () => (el.isConnected ? el.getBoundingClientRect() : null) });
   const [crownAsk, setCrownAsk] = useState(false); // the push asked for the picker
   useEffect(() => {
     const on = () => setCrownAsk(true);
@@ -1937,6 +1945,7 @@ function Globe({
   if (crownAsk && !launching && hourNow !== null) {
     setCrownAsk(false);
     if (crownDue) setCrownOn(true);
+    else if (crownLock) setCrownLocked({ from: () => null });
   }
   if (crownOn && !crownDue) setCrownOn(false);
   const shuffleSongs = useMemo(
@@ -2302,6 +2311,19 @@ function Globe({
           onClose={() => setCrownOn(false)}
         />
       )}
+      {/* the same square before you've posted: post your TopTrack first */}
+      {crownLocked && crownLock && (
+        <CrownCard
+          from={crownLocked.from}
+          size={Math.round(Math.min(L.w - 120, 226))}
+          onClose={() => setCrownLocked(null)}
+          onPost={() => {
+            if (feat !== null) closeFeat();
+            setLoose(null);
+            openCompose();
+          }}
+        />
+      )}
 
       {/* two more little circles along the globe's curve beside recenter: Play
           below it (spins the globe, opens a random song playing; while songs
@@ -2325,15 +2347,15 @@ function Globe({
             />
           );
         })()}
-      {nudgeOn &&
+      {(nudgeOn || lockOn) &&
         (() => {
           const [x, y] = rim(L, ARC[0]);
           return (
             <button
               ref={(el) => void (R.current.chrome[12] = el)}
               type="button"
-              onClick={() => setCrownOn(true)}
-              aria-label="Crown a track before the day is over"
+              onClick={(e) => (nudgeOn ? setCrownOn(true) : lockedCrown(e.currentTarget))}
+              aria-label={nudgeOn ? "Crown a track before the day is over" : "Crown a track. Post your song first"}
               title="Crown your TopTrack"
               className="absolute z-[6] flex h-10 w-10 items-center justify-center rounded-full"
               style={{ left: x - 20, top: y - 20, ...glass(darkOn) }}
@@ -2341,7 +2363,7 @@ function Globe({
               <span className="flex" style={{ marginTop: 2 }}>
                 <GoldCrown width={24} />
               </span>
-              <CrownBang />
+              {nudgeOn && <CrownBang />}
             </button>
           );
         })()}
@@ -2586,7 +2608,8 @@ function Globe({
           crown={!api.ranks || myPick ? null : !posted ? "post" : crownable ? "left" : null}
           onCrown={() => {
             setBoardOn(false);
-            setCrownOn(true);
+            if (crownDue) setCrownOn(true);
+            else setCrownLocked({ from: () => null });
           }}
         />
       </BoardTab>
@@ -2629,7 +2652,9 @@ function Globe({
           crown={
             feat !== ME && myPost && landed && api.ranks
               ? { on: myPick === featPost.id, set: (on: boolean) => choose(on ? featPost.id : null) }
-              : undefined
+              : feat !== ME && crownLock
+                ? { on: false, set: async () => null, locked: lockedCrown }
+                : undefined
           }
           lol={
             feat !== ME && featPost.repeat && api.lols
@@ -2685,7 +2710,9 @@ function Globe({
             crown={
               !loose.daily && coreWho && coreAdded && myPost && landed && api.ranks
                 ? { on: myPick === loose.post.id, set: (on: boolean) => choose(on ? loose.post.id : null) }
-                : undefined
+                : !loose.daily && coreWho && coreAdded && crownLock
+                  ? { on: false, set: async () => null, locked: lockedCrown }
+                  : undefined
             }
             lol={
               !loose.daily && coreWho && loose.post.repeat && api.lols

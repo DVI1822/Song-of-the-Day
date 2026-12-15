@@ -109,7 +109,9 @@ export function Feature({
   onPhoto?: (file: File | null) => Promise<string | undefined>;
   // the TopTrack crown, on a friend's song once you've posted (Ranks.tsx): a
   // fourth button in the row, and the coloured crown on top of the cover
-  crown?: { on: boolean; set(on: boolean): Promise<string | null> };
+  // `locked`: you haven't posted yet, so a tap only says to post first (it
+  // gets the button, for the message to grow out of)
+  crown?: { on: boolean; set(on: boolean): Promise<string | null>; locked?(el: HTMLElement): void };
   // a repeat (Dunce.tsx): no crown, an lol button in its place
   lol?: { on: boolean; n: number; set(on: boolean): Promise<string | null> };
   story: StoryOf;
@@ -123,8 +125,9 @@ export function Feature({
   const time = formatTime(post.created_at, timeZone);
   const [crownBurst, setCrownBurst] = useState(0);
   const [crownError, setCrownError] = useState<string | null>(null);
-  const crownTap = async () => {
+  const crownTap = async (el: HTMLElement) => {
     if (!crown) return;
+    if (crown.locked) return crown.locked(el);
     const on = !crown.on;
     setCrownError(null);
     if (on) setCrownBurst((b) => b + 1);

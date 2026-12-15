@@ -217,7 +217,21 @@ export function takeCrownAsk() {
 // tap outside it or the X. `from` gives the circle's box on screen (null: no
 // circle to grow from, e.g. opened by the 7 PM push before it's drawn).
 // Only one crown a day, so it says so.
-export function CrownCard({ from, size, onClose }: { from: () => DOMRect | null; size: number; onClose(): void }) {
+// With `onPost` it's the one you get before you've posted (Derek,
+// 2026-12-15: people kept asking why they couldn't crown): the crown shows
+// everywhere it would, and tapping it says you need to post your TopTrack
+// first, with a button to do it.
+export function CrownCard({
+  from,
+  size,
+  onClose,
+  onPost,
+}: {
+  from: () => DOMRect | null;
+  size: number;
+  onClose(): void;
+  onPost?(): void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const shut = useRef(false);
   // where the circle is, as a transform of the centred square
@@ -240,11 +254,15 @@ export function CrownCard({ from, size, onClose }: { from: () => DOMRect | null;
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const close = () => {
+  const close = (then?: () => void) => {
     const el = box.current;
     if (shut.current) return;
     shut.current = true;
-    if (!el?.animate) return onClose();
+    const done = () => {
+      onClose();
+      then?.();
+    };
+    if (!el?.animate) return done();
     const a = el.animate(
       [
         { transform: "none", borderRadius: "24px", opacity: 1 },
@@ -252,22 +270,44 @@ export function CrownCard({ from, size, onClose }: { from: () => DOMRect | null;
       ],
       { duration: 300, easing: "cubic-bezier(.5,0,.75,.4)", fill: "both" },
     );
-    a.onfinish = onClose;
+    a.onfinish = done;
   };
   return (
     <div data-motion className="fixed inset-0 z-[540] flex items-center justify-center">
       {/* tap anywhere else to close it */}
-      <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-[rgba(13,42,63,0.22)]" />
+      <button type="button" aria-label="Close" onClick={() => close()} className="absolute inset-0 bg-[rgba(13,42,63,0.22)]" />
       <div
         ref={box}
         role="dialog"
-        aria-label="Crown your TopTrack for the day"
+        aria-label={onPost ? "Post your TopTrack before you can crown" : "Crown your TopTrack for the day"}
         className="relative flex flex-col items-center justify-center overflow-hidden border-2 border-card-ink bg-white px-4"
         style={{ width: size, height: size, borderRadius: 24, boxShadow: "3px 4px 0 rgba(13,42,63,0.3)" }}
       >
-        <button type="button" onClick={close} aria-label="Close" className="absolute right-0.5 top-0.5 flex h-9 w-9 items-center justify-center">
+        <button type="button" onClick={() => close()} aria-label="Close" className="absolute right-0.5 top-0.5 flex h-9 w-9 items-center justify-center">
           <CloseIcon size={13} />
         </button>
+        {onPost ? (
+          <>
+            <GoldCrown width={38} />
+            <h2 className="display mt-2 text-center text-[15.5px] leading-[1.15]">
+              Post your TopTrack
+              <br />
+              before you can crown
+            </h2>
+            <p className="mt-1 text-center text-[11px] leading-snug text-muted">
+              Share your song for today, then give your crown to the best track on the globe.
+            </p>
+            <button
+              type="button"
+              onClick={() => close(onPost)}
+              className="mt-2.5 rounded-full bg-accent px-3.5 py-[5px] text-[12px] font-semibold text-white"
+              style={{ border: "1.5px solid #0d2a3f" }}
+            >
+              Post your song
+            </button>
+          </>
+        ) : (
+          <>
         <GoldCrown width={38} />
         <h2 className="display mt-2 text-center text-[15.5px] leading-[1.15]">
           Crown your TopTrack
@@ -280,6 +320,8 @@ export function CrownCard({ from, size, onClose }: { from: () => DOMRect | null;
         <p className="mt-2.5 rounded-full px-2.5 py-[2px] text-center text-[11px] font-semibold text-card-ink" style={{ background: "#ffc94a40", border: "1.5px solid #0d2a3f" }}>
           You only get one crown a day
         </p>
+          </>
+        )}
       </div>
     </div>
   );
