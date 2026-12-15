@@ -4,7 +4,7 @@ import { useEffect, useState, type Ref } from "react";
 import { addDays, monthKey, monthName, todayIn } from "@/lib/day";
 import type { CrownedBy, Friend, Post, Profile, Score } from "@/lib/types";
 import type { GlobeApi, StreakRow } from "./api";
-import { StreakFlame } from "./Streaks";
+import { FlamePin, LeaderCrown, STREAK_LEAD_MIN, StreakFlame } from "./Streaks";
 import { CrownedByCard } from "./CoreTabs";
 import { PullTab, useSwipeAway } from "./pull";
 import { CloseIcon, Face, glass } from "./ui";
@@ -23,6 +23,9 @@ const CORAL = "#ff5e57";
 const GOLD = "#ffc94a";
 
 // The crown, drawn in a 24 box: three points with a ball on each tip.
+// the month #1's gold ring round their picture: the tile's gold rim, an ink
+// edge and a warm glow
+const RING = { boxShadow: "0 0 0 2.5px #F2B632, 0 0 0 4px rgba(29,36,51,0.75), 0 0 12px 4px rgba(255,201,74,0.75)" };
 const CROWN = "M4.6 18.6 3.4 8.3l5 4.1L12 5.6l3.6 6.8 5-4.1-1.2 10.3Z";
 const TIPS: [number, number][] = [
   [3.4, 7.2],
@@ -173,6 +176,14 @@ export function BoardTab({
   children: React.ReactNode;
 }) {
   const swipe = useSwipeAway({ side: "right", onClose });
+  // the ? next to the title: how the Leaderboard and its emblems work
+  const [help, setHelp] = useState(false);
+  // shut again whenever the board closes
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) setHelp(false);
+  }
   return (
     <>
       <PullTab
@@ -214,13 +225,82 @@ export function BoardTab({
       >
         <div className="flex items-center gap-2 pb-1 pl-[18px] pr-1.5 pt-3">
           <h2 className="display text-lg">Leaderboard</h2>
+          <button
+            type="button"
+            onClick={() => setHelp((h) => !h)}
+            aria-expanded={help}
+            aria-label="How the Leaderboard works"
+            className="-ml-1.5 flex h-11 w-9 items-center justify-center"
+          >
+            <span
+              className="flex h-[22px] w-[22px] items-center justify-center rounded-full font-bubble text-[13px] font-bold leading-none transition-colors duration-200"
+              style={help ? { background: INK, color: "#fffdf6", border: `1.8px solid ${INK}` } : { border: `1.8px solid ${INK}`, color: INK }}
+            >
+              ?
+            </span>
+          </button>
           <button type="button" onClick={onClose} aria-label="Close" className="ml-auto flex h-11 w-11 items-center justify-center">
             <CloseIcon />
           </button>
         </div>
         {children}
+        {help && <BoardHelp onClose={() => setHelp(false)} />}
       </div>
     </>
+  );
+}
+
+// What the ? next to the Leaderboard's title opens: how crowns, points and
+// streaks work, and the three leader emblems and where each one shows up.
+function BoardHelp({ onClose }: { onClose(): void }) {
+  const emblem = (icon: React.ReactNode, name: string, text: string) => (
+    <div className="flex gap-3 py-2">
+      <span className="flex h-11 w-11 flex-none items-center justify-center">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-semibold leading-tight">{name}</span>
+        <span className="block pt-0.5 text-[12.5px] leading-snug text-muted">{text}</span>
+      </span>
+    </div>
+  );
+  return (
+    <div role="region" aria-label="How the Leaderboard works" className="absolute inset-x-0 bottom-0 top-[56px] flex flex-col bg-white">
+      <div className="flex-1 overflow-y-auto px-[18px] pb-4 pt-1">
+        <p className="text-[13px] leading-snug">
+          Once you&apos;ve posted, you get <b>one crown a day</b> to give the best song on your globe (not your own). Every crown is a point
+          for that person, and points land the next morning.
+        </p>
+        <ul className="list-disc space-y-1 pl-4 pt-2 text-[12.5px] leading-snug text-muted">
+          <li><b className="text-card-ink">This month</b>: points so far this month.</li>
+          <li><b className="text-card-ink">All time</b>: every crown ever won.</li>
+          <li><b className="text-card-ink">Streaks</b>: days in a row with a song. Every 7 days earns a saver (hold 2) that covers a missed day.</li>
+        </ul>
+        <div className="display pb-1 pt-4 text-[17px]">The emblems</div>
+        {emblem(
+          <span className="block rounded-full" style={RING}>
+            <span className="block h-8 w-8 rounded-full" style={{ background: "#e9b48f" }} />
+          </span>,
+          "Gold ring: #1 this month",
+          "A gold ring round their picture here, and a glowing gold border on their tile on the Globe.",
+        )}
+        {emblem(
+          <LeaderCrown width={34} className="-rotate-[8deg]" />,
+          "Gold crown: #1 all time",
+          "Over their picture here, and on top of their tile on the Globe.",
+        )}
+        {emblem(
+          <span className="flex -rotate-[8deg]"><FlamePin size={27} /></span>,
+          `Flame pin: longest streak`,
+          `For the longest streak on a globe, ${STREAK_LEAD_MIN} days or more. Beside their days in Streaks, and on the bottom-left corner of their tile.`,
+        )}
+        <p className="pt-2 text-[12px] leading-snug text-muted">
+          A tie means everyone tied wears it, and one person can wear all three. A repeat song (the dunce cap) wears none of them that day.
+          The sticker under a name on someone&apos;s globe shows their all-time rank, crowns and streak.
+        </p>
+        <button type="button" onClick={onClose} className="mt-4 h-10 w-full rounded-full text-[13px] font-semibold text-white" style={{ background: INK }}>
+          Got it
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -256,9 +336,9 @@ export function Leaderboard({
   // streaks on your globe (null before the streaks migration: no Streaks view)
   streaks?: StreakRow[] | null;
   onCore(p: Profile): void;
-  // today's crown, up top: still yours to give, given, or not yet (you
-  // haven't posted); onCrown opens "Crown a track" (CrownCall.tsx)
-  crown?: "left" | "given" | "post" | null;
+  // today's crown, up top: still yours to give, or not yet (you haven't
+  // posted); nothing once it's given (Derek); onCrown opens "Crown a track" (CrownCall.tsx)
+  crown?: "left" | "post" | null;
   onCrown?(): void;
 }) {
   const [scores, setScores] = useState<Score[] | null>(api.ranks ? null : []);
@@ -314,6 +394,7 @@ export function Leaderboard({
     return j + 1;
   };
   const top = rows[0] ? pts(rows[0]) : 0;
+  const lead = (i: number) => top > 0 && pts(rows[i]) === top;
   // who reposted one of their old songs today: they wear the dunce cap here all day (Dunce.tsx)
   const today = todayIn(me.timezone);
   const dunces = new Set([
@@ -364,9 +445,10 @@ export function Leaderboard({
                     onClick={() => (mine ? setMineOpen((o) => !o) : onCore(r.p))}
                     aria-expanded={mine ? mineOpen : undefined}
                     aria-label={
-                      mine
+                      (mine
                         ? `You, ${pts(r)} ${all ? "crowns all time" : "points this month"}. ${mineOpen ? "Hide" : "See"} who crowned you`
-                        : `${r.p.display_name}, ${pts(r)} ${all ? "crowns all time" : "points this month"}`
+                        : `${r.p.display_name}, ${pts(r)} ${all ? "crowns all time" : "points this month"}`) +
+                      (lead(i) ? (all ? ". The All time leader" : ". This month's leader") : "")
                     }
                     className="flex h-[54px] w-full items-center gap-2.5 rounded-[14px] px-2 text-left"
                   >
@@ -374,16 +456,17 @@ export function Leaderboard({
                       {pts(r) > 0 ? place(i) : "–"}
                     </span>
                     <span className="relative flex-none">
-                      <Face p={r.p} size={32} />
-                      {dunces.has(r.p.id) && (
+                      {/* the leaders wear their tile emblems here too: the month's #1 the
+                          gold ring, the All time #1 the gold crown (ties all of them) */}
+                      <span className="block rounded-full" style={lead(i) && !all ? RING : undefined}>
+                        <Face p={r.p} size={32} />
+                      </span>
+                      {dunces.has(r.p.id) ? (
                         <span aria-hidden className="absolute -top-[30px] left-1/2 block -translate-x-1/2 -rotate-[8deg]">
                           <DunceCap width={27} stroke={1.6} />
                         </span>
-                      )}
-                      {i === 0 && pts(r) > 0 && !dunces.has(r.p.id) && (
-                        <svg aria-hidden width="20" height="15" viewBox="2 3.4 20 16" className="absolute -top-[11px] left-1/2 -translate-x-1/2 -rotate-[8deg] overflow-visible">
-                          <path d={CROWN} fill={GOLD} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
-                        </svg>
+                      ) : (
+                        lead(i) && all && <LeaderCrown width={24} className="absolute -top-[15px] left-1/2 -ml-3 -rotate-[8deg]" />
                       )}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
@@ -441,6 +524,9 @@ function StreakBoard({ me, friends, streaks, onCore }: { me: Profile; friends: F
     return j + 1;
   };
   const col = "text-[10px] font-semibold uppercase tracking-[0.12em] text-muted";
+  // the longest streak, if it's long enough, wears the flame pin, as on their tile
+  const topDays = rows[0]?.days ?? 0;
+  const lead = (d: number) => topDays >= STREAK_LEAD_MIN && d === topDays;
   return (
     <>
       <div className="flex-none px-[18px] pb-2">
@@ -461,7 +547,7 @@ function StreakBoard({ me, friends, streaks, onCore }: { me: Profile; friends: F
               <button
                 type="button"
                 onClick={() => onCore(r.p)}
-                aria-label={`${mine ? "You" : r.p.display_name}, ${r.days}-day streak, best ${r.best}`}
+                aria-label={`${mine ? "You" : r.p.display_name}, ${r.days}-day streak, best ${r.best}${lead(r.days) ? ". The longest streak" : ""}`}
                 className="flex h-[54px] w-full items-center gap-2.5 rounded-[14px] px-2 text-left"
               >
                 <span className="w-6 flex-none text-center font-bubble text-[15px] font-semibold tabular-nums text-muted">{r.days > 0 ? place(i) : "–"}</span>
@@ -471,7 +557,13 @@ function StreakBoard({ me, friends, streaks, onCore }: { me: Profile; friends: F
                   {r.best > 0 && <span className="text-[11px] leading-tight tabular-nums text-muted">best {r.best}</span>}
                 </span>
                 <span className="flex flex-none items-center justify-end gap-1 font-bubble text-[17px] font-semibold tabular-nums">
-                  {r.days > 0 && <StreakFlame size={13} />}
+                  {lead(r.days) ? (
+                    <span className="-my-1 flex -rotate-[8deg]">
+                      <FlamePin size={20} />
+                    </span>
+                  ) : (
+                    r.days > 0 && <StreakFlame size={13} />
+                  )}
                   {r.days}
                 </span>
               </button>
@@ -520,14 +612,9 @@ function ViewSwitch({ view, month, onView, all, streak }: { view: View; month: s
 
 // The line at the top of the Leaderboard: whether today's crown is still
 // yours to give.
-function CrownLeft({ state, onCrown }: { state: "left" | "given" | "post"; onCrown?(): void }) {
+function CrownLeft({ state, onCrown }: { state: "left" | "post"; onCrown?(): void }) {
   const left = state === "left";
-  const text =
-    state === "left"
-      ? "You have 1 crown left to give today"
-      : state === "given"
-        ? "Today's crown is given. It counts tomorrow morning."
-        : "Post your song today to get a crown to give.";
+  const text = left ? "You have 1 crown left to give today" : "Post your song today to get a crown to give.";
   const body = (
     <>
       <span className="flex flex-none">

@@ -38,7 +38,7 @@ import { FriendsTab, GlobeTab } from "./Panels";
 import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
-import { StreakEmblem } from "./Streaks";
+import { LeaderCrown, STREAK_LEAD_MIN, StreakEmblem } from "./Streaks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount, StreakRow } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
@@ -93,11 +93,10 @@ export function GlobeApp(props: Props) {
 }
 
 // the streak leader's flaming border needs a streak of at least this many days
-const FLAME_MIN = 3;
-// whoever's on the longest streak (all of them on a tie), if it's FLAME_MIN days or more
+// whoever's on the longest streak (all of them on a tie), if it's STREAK_LEAD_MIN days or more
 function streakLeaders(rows: StreakRow[] | null): string[] {
   const top = Math.max(0, ...(rows ?? []).map((r) => r.days));
-  return top >= FLAME_MIN ? (rows ?? []).filter((r) => r.days === top).map((r) => r.who) : [];
+  return top >= STREAK_LEAD_MIN ? (rows ?? []).filter((r) => r.days === top).map((r) => r.who) : [];
 }
 
 // someone who hasn't posted yet: their spot is a third the size of a song
@@ -108,7 +107,7 @@ type PanelName = "friends";
 // gold: the leaderboard's #1 this month (TileLayer draws the gold border);
 // allGold: the All time #1 (the gold crown on top). Both can be true
 // dunce: a repeat song today (Dunce.tsx), with its lols; burst pops the newest
-// flame: the longest streak on this globe, at least FLAME_MIN days: the golden flame (Streaks.tsx)
+// flame: the longest streak on this globe, at least STREAK_LEAD_MIN days: the flame pin (Streaks.tsx)
 type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; allGold?: boolean; flame?: boolean; dunce?: boolean; lols?: number; burst?: number };
 type TileEls = {
   box: HTMLDivElement | null;
@@ -2584,7 +2583,7 @@ function Globe({
             setBoardOn(false);
             openCore(null, p);
           }}
-          crown={!api.ranks ? null : myPick ? "given" : !posted ? "post" : crownable ? "left" : null}
+          crown={!api.ranks || myPick ? null : !posted ? "post" : crownable ? "left" : null}
           onCrown={() => {
             setBoardOn(false);
             setCrownOn(true);
@@ -3384,7 +3383,6 @@ function drawRipples(s: Motion, cv: HTMLCanvasElement | null, sim: TileSim, { Rb
 // ---------------------------------------------------------------------------
 
 const GOLD_RIM = "#F2B632";
-const CROWN_PATH = "M4.6 18.6 3.4 8.3l5 4.1L12 5.6l3.6 6.8 5-4.1-1.2 10.3Z";
 
 const TileLayer = memo(function TileLayer({
   tiles,
@@ -3513,21 +3511,11 @@ const TileLayer = memo(function TileLayer({
           />
         )}
         {allGold && !wait && (
-          <svg
-            aria-hidden
+          <LeaderCrown
             width={W * 0.5}
-            height={W * 0.38}
-            viewBox="2 3.4 20 16"
-            className="backface-hidden pointer-events-none absolute overflow-visible"
+            className="backface-hidden pointer-events-none absolute"
             style={{ left: W * 0.25, top: -W * 0.34, transform: "translateZ(4px) rotate(-8deg)" }}
-          >
-            <path d={CROWN_PATH} fill="#ffc94a" stroke="#0d2a3f" strokeWidth={1} strokeLinejoin="round" />
-            <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
-            <path d="M5.2 16h13.6" stroke="#0d2a3f" strokeWidth={0.85} strokeLinecap="round" />
-            {[3.4, 12, 20.6].map((x, j) => (
-              <circle key={x} cx={x} cy={j === 1 ? 4.4 : 7.2} r={1.25} fill="#ff5e57" stroke="#0d2a3f" strokeWidth={0.8} />
-            ))}
-          </svg>
+          />
         )}
         {dunce && !wait && (
           <>
