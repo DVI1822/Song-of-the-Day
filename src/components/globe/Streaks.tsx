@@ -142,7 +142,7 @@ export function FlameRing({ W }: { W: number }) {
 // Other looks for the streak leader's mark, to choose from (?flame=ring,
 // stamp, campfire, sparks or tail on /demo). Not shipped yet.
 
-export type FlameLook = "ring" | "stamp" | "campfire" | "sparks" | "tail"; // campfire: the tile on fire
+export type FlameLook = "ring" | "stamp" | "campfire" | "sparks" | "tail" | "gold1" | "gold2" | "gold3" | "gold4"; // campfire: the tile on fire; gold*: golden flame emblems, bottom left
 
 // the tile on fire: flames rising from behind it, over the top edge and up
 // the sides (the bottom stays clean)
@@ -176,7 +176,66 @@ const SPARKS: [number, number, number, number][] = [
   [1.04, -0.44, 0.1, 0.3],
 ];
 
+// The golden flame, drawn like the logo's gold crown: gold body, pale gold
+// heart, ink edge.
+const GOLD_DEEP = "#f0a92a";
+const GOLD_PALE = "#fff3c4";
+function GoldFlame({ size, coral = false }: { size: number; coral?: boolean }) {
+  return (
+    <svg aria-hidden width={size} height={size * 1.22} viewBox="0.6 0.8 8.8 11" className="block overflow-visible">
+      <path d={FLAME_OUT} fill={GOLD} stroke={INK} strokeWidth={0.7} strokeLinejoin="round" />
+      <path d="M5 11.2c2.2 0 3.8-1.5 3.8-3.6 0-1.3-.6-2.3-1.2-3.3.2 1.6-.6 2.9-2 3.6.5-1.4.1-2.8-.8-3.8-.3 1.5-1.2 2.4-2.1 3.2-.3-.4-.5-.9-.6-1.4C1.5 6.6 1.2 7.1 1.2 7.6c0 2.1 1.6 3.6 3.8 3.6Z" fill={GOLD_DEEP} opacity={0.55} />
+      <path d={FLAME_IN} fill={coral ? "#ff5e57" : GOLD_PALE} stroke={INK} strokeWidth={0.45} strokeLinejoin="round" />
+      <path d="M3.4 6.6c.2-.9.6-1.6 1.1-2.2" stroke="#fffdf6" strokeWidth={0.45} strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+function Emblem({ W, look }: { W: number; look: "gold1" | "gold2" | "gold3" | "gold4" }) {
+  const box = (size: number, child: React.ReactNode, style: React.CSSProperties = {}) => (
+    <div
+      aria-hidden
+      className="backface-hidden pointer-events-none absolute flex items-center justify-center"
+      style={{ width: W * size, height: W * size, left: -W * 0.1, bottom: -W * 0.1, transform: "translateZ(5px) rotate(-8deg)", ...style }}
+    >
+      {child}
+    </div>
+  );
+  const edge = Math.max(1.5, W * 0.024);
+  // 1: the golden flame alone, standing on the corner like the crown on top
+  if (look === "gold1")
+    return box(0.44, <span style={{ filter: `drop-shadow(${W * 0.02}px ${W * 0.026}px 0 rgba(13,42,63,0.35))` }}><GoldFlame size={W * 0.34} /></span>, { left: -W * 0.12, bottom: -W * 0.06 });
+  // 2: on a round navy medallion with a gold rim
+  if (look === "gold2")
+    return box(
+      0.46,
+      <GoldFlame size={W * 0.24} />,
+      { borderRadius: "50%", background: INK, border: `${edge}px solid ${GOLD}`, boxShadow: `0 0 0 ${edge * 0.8}px ${INK}, ${W * 0.02}px ${W * 0.026}px 0 ${edge * 0.8}px rgba(13,42,63,0.35)` },
+    );
+  // 3: on a gold coin with an ink ring, flame in navy-edged gold, coral heart
+  if (look === "gold3")
+    return box(
+      0.46,
+      <GoldFlame size={W * 0.23} coral />,
+      { borderRadius: "50%", background: `radial-gradient(circle at 35% 30%, ${GOLD_PALE}, ${GOLD} 55%, ${GOLD_DEEP})`, border: `${edge}px solid ${INK}`, boxShadow: `${W * 0.02}px ${W * 0.026}px 0 ${INK}` },
+    );
+  // 4: a little shield, gold on paper, like a medal
+  return box(
+    0.46,
+    <svg viewBox="0 0 20 23" width="100%" height="100%" className="block overflow-visible">
+      <path d="M10 1.5 18 4.5v6.3c0 5-3.4 8.7-8 10.7-4.6-2-8-5.7-8-10.7V4.5Z" fill="#fffdf6" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
+      <path d="M10 3.4 16.2 5.7v5.1c0 3.9-2.6 6.9-6.2 8.6-3.6-1.7-6.2-4.7-6.2-8.6V5.7Z" fill="none" stroke={GOLD} strokeWidth={1.1} />
+      <g transform="translate(5.3 4.6) scale(1.02)">
+        <path d={FLAME_OUT} fill={GOLD} stroke={INK} strokeWidth={0.75} strokeLinejoin="round" />
+        <path d={FLAME_IN} fill={GOLD_PALE} stroke={INK} strokeWidth={0.5} strokeLinejoin="round" />
+      </g>
+    </svg>,
+    { filter: `drop-shadow(${W * 0.02}px ${W * 0.026}px 0 ${INK})` },
+  );
+}
+
 export function StreakMark({ W, look }: { W: number; look: FlameLook }) {
+  if (look === "gold1" || look === "gold2" || look === "gold3" || look === "gold4") return <Emblem W={W} look={look} />;
   if (look === "ring") return <FlameRing W={W} />;
   if (look === "stamp")
     return (
