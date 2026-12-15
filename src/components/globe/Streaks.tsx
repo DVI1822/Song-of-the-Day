@@ -53,50 +53,82 @@ const SWAY_TIMES = "0;.3;.5;.75;1";
 const STRETCH = "1 1;1 1.06;1 .97;1 1.05;1 1";
 const EASE4 = Array(4).fill(".45 0 .55 1").join(";");
 
-export function StreakEmblem({ W }: { W: number }) {
+// whoever's on the longest streak, if it's this many days or more, wears the
+// flame pin (all of them on a tie): on their tile and in Leaderboard > Streaks
+export const STREAK_LEAD_MIN = 3;
+const f2 = (n: number) => n.toFixed(2);
+
+// the flame pin itself, `size` wide
+export function FlamePin({ size }: { size: number }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  return (
+    <svg
+      viewBox="-6 -6 112 136"
+      width={size}
+      height={size * (136 / 112)}
+      className="block overflow-visible"
+      style={{ filter: `drop-shadow(${f2(size * 0.05)}px ${f2(size * 0.062)}px 0 rgba(13,42,63,0.35))` }}
+    >
+      <defs>
+        <clipPath id={`${id}o`}>
+          <path d={PIN} />
+        </clipPath>
+        <clipPath id={`${id}i`}>
+          <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" />
+        </clipPath>
+      </defs>
+      <path d={PIN} fill={GOLD_DEEP} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
+      <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" fill={PIN_RED} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
+      {/* the inner flame: a small gold copy of the pin, swaying from its base */}
+      <g clipPath={`url(#${id}i)`}>
+        <g transform="translate(50 108)">
+          <g>
+            <animateTransform attributeName="transform" type="skewX" dur={`${LOOP}s`} repeatCount="indefinite" values={SWAY} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
+            <g>
+              <animateTransform attributeName="transform" type="scale" dur={`${LOOP * 0.75}s`} repeatCount="indefinite" values={STRETCH} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
+              <path d={PIN} transform="scale(.5) translate(-50 -124)" fill={GOLD} stroke={INK} strokeWidth={8} strokeLinejoin="round" />
+            </g>
+          </g>
+        </g>
+      </g>
+      <g clipPath={`url(#${id}o)`}>
+        <path d="M0 -10L16 -10L-34 140L-50 140Z" fill="#fff" opacity={0.5}>
+          <animateTransform attributeName="transform" type="translate" dur={`${LOOP}s`} repeatCount="indefinite" values="-60 0;170 0;170 0" keyTimes="0;.45;1" />
+        </path>
+      </g>
+    </svg>
+  );
+}
+
+// the pin on a Globe tile: on its bottom-left corner, a little proud of the tile
+export function StreakEmblem({ W }: { W: number }) {
   return (
     <div
       aria-hidden
       className="backface-hidden pointer-events-none absolute"
-      style={{ width: W * 0.42, height: W * 0.42 * (136 / 112), left: -W * 0.14, bottom: -W * 0.08, transform: "translateZ(5px) rotate(-8deg)" }}
+      style={{ left: -W * 0.14, bottom: -W * 0.08, transform: "translateZ(5px) rotate(-8deg)" }}
     >
-      <svg
-        viewBox="-6 -6 112 136"
-        width="100%"
-        height="100%"
-        className="block overflow-visible"
-        style={{ filter: `drop-shadow(${W * 0.02}px ${W * 0.026}px 0 rgba(13,42,63,0.35))` }}
-      >
-        <defs>
-          <clipPath id={`${id}o`}>
-            <path d={PIN} />
-          </clipPath>
-          <clipPath id={`${id}i`}>
-            <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" />
-          </clipPath>
-        </defs>
-        <path d={PIN} fill={GOLD_DEEP} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
-        <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" fill={PIN_RED} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
-        {/* the inner flame: a small gold copy of the pin, swaying from its base */}
-        <g clipPath={`url(#${id}i)`}>
-          <g transform="translate(50 108)">
-            <g>
-              <animateTransform attributeName="transform" type="skewX" dur={`${LOOP}s`} repeatCount="indefinite" values={SWAY} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
-              <g>
-                <animateTransform attributeName="transform" type="scale" dur={`${LOOP * 0.75}s`} repeatCount="indefinite" values={STRETCH} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
-                <path d={PIN} transform="scale(.5) translate(-50 -124)" fill={GOLD} stroke={INK} strokeWidth={8} strokeLinejoin="round" />
-              </g>
-            </g>
-          </g>
-        </g>
-        <g clipPath={`url(#${id}o)`}>
-          <path d="M0 -10L16 -10L-34 140L-50 140Z" fill="#fff" opacity={0.5}>
-            <animateTransform attributeName="transform" type="translate" dur={`${LOOP}s`} repeatCount="indefinite" values="-60 0;170 0;170 0" keyTimes="0;.45;1" />
-          </path>
-        </g>
-      </svg>
+      <FlamePin size={W * 0.42} />
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The All time #1's crown: the logo's gold crown, as on top of their tile and
+// over their picture on the Leaderboard. 5:4.
+
+const CROWN_PATH = "M4.6 18.6 3.4 8.3l5 4.1L12 5.6l3.6 6.8 5-4.1-1.2 10.3Z";
+
+export function LeaderCrown({ width, className = "", style }: { width: number; className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg aria-hidden width={width} height={width * 0.76} viewBox="2 3.4 20 16" className={`overflow-visible ${className}`} style={style}>
+      <path d={CROWN_PATH} fill={GOLD} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+      <path d="M6.4 9.6 7 15M12 8.2v6.6M17.6 9.6 17 15" stroke="#fff3c4" strokeWidth={0.7} strokeLinecap="round" />
+      <path d="M5.2 16h13.6" stroke={INK} strokeWidth={0.85} strokeLinecap="round" />
+      {[3.4, 12, 20.6].map((x, j) => (
+        <circle key={x} cx={x} cy={j === 1 ? 4.4 : 7.2} r={1.25} fill="#ff5e57" stroke={INK} strokeWidth={0.8} />
+      ))}
+    </svg>
   );
 }
 
