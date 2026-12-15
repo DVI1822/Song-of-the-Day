@@ -62,13 +62,6 @@ export type StoryInput = {
 // your globe, every crown you've won and your place on the All time board
 export type StoryStats = { friends: number; crowns: number; rank: number | null };
 
-const rng = (seed: number) => () => {
-  seed |= 0;
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 const canvas = (w: number, h: number) => {
   const c = document.createElement("canvas");
   c.width = w;
@@ -89,6 +82,15 @@ function loadImage(url: string, size: number): Promise<HTMLImageElement> {
       img.src = src;
     });
   return load(url, true).catch(() => load(`/_next/image?url=${encodeURIComponent(url)}&w=${size}&q=85`, false));
+}
+
+// a fresh random order each time (Fisher-Yates)
+function shuffle<T>(a: T[]) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 // Square covers at tile size, so each frame only scales them a little.
@@ -621,13 +623,26 @@ export async function prepare(input: StoryInput) {
   const photo = post.photo_url ? await loadImage(post.photo_url, 640).catch(() => null) : null;
   // the tilted card: your photo and caption, else your numbers
   const note = hero && (photo || post.caption?.trim() || input.stats) ? paintNote(input, photo, fonts) : null;
-  const urls = [...new Set(input.songs.filter((s) => s.id !== post.id && s.artwork_url).map((s) => s.artwork_url!))].slice(0, 60);
-  const covers = (await Promise.all(urls.map((u) => loadImage(u, 256).then(tileImage, () => null)))).filter((c) => c !== null);
+  // one tile per song, never the same song twice: each distinct track (by
+  // title and artist, so a song posted on many days counts once, and so does
+  // the one you're sharing), picked at random from all of them
+  const key = (s: Post) => `${s.title}\u0000${s.artist}`.toLowerCase().replace(/\s+/g, " ").trim();
+  const seen = new Set([key(post)]);
+  const pool = shuffle(
+    input.songs.filter((s) => {
+      if (!s.artwork_url || seen.has(key(s))) return false;
+      seen.add(key(s));
+      return true;
+    }),
+  );
+  // a few spares in case some covers don't load
+  const loaded = await Promise.all(pool.slice(0, TILES + 15).map((s) => loadImage(s.artwork_url!, 256).then(tileImage, () => null)));
+  const covers = loaded.filter((c) => c !== null).slice(0, hero ? TILES - 1 : TILES);
   if (hero) covers.unshift(tileImage(hero));
-  // every spot gets a cover, so the globe is packed front and back; with
-  // only a few songs they come round more than once, never side by side
-  const r = rng(urls.length + 7);
-  const art = covers.length ? Array.from({ length: TILES }, (_, i) => covers[(i * 7 + Math.floor(r() * 3)) % covers.length]) : [];
+  // every spot gets a cover, so the globe is packed front and back; only
+  // with fewer songs than spots do they come round again, in the same order,
+  // so a repeat is never next to itself
+  const art = covers.length ? Array.from({ length: TILES }, (_, i) => covers[i % covers.length]) : [];
 
   const sun = sunLight(new Date(), input.world.geo);
   return {
