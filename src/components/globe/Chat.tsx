@@ -229,7 +229,7 @@ export function Chat({
             <button
               type="button"
               onClick={() => onCore(view.with)}
-              aria-label={`Open ${view.with.display_name}'s core`}
+              aria-label={`Open ${view.with.display_name}'s globe`}
               className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
             >
               <Avatar p={view.with} />

@@ -44,7 +44,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
       <Card className="rise-in flex flex-col gap-6">
         <div className="flex items-start justify-between">
           <div className="pt-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-accent-deep">
-            {mine ? "Your core" : `${profile.display_name}'s core`}
+            {mine ? "Your globe" : `${profile.display_name}'s globe`}
           </div>
           {mine ? (
             <Link href="/settings" className="text-xs font-semibold text-accent-deep">

@@ -2168,7 +2168,7 @@ function Globe({
             ref={(el) => void (R.current.core = el)}
             type="button"
             onClick={() => !m.current.moved && openCore(null)}
-            aria-label="Your core. Open profile"
+            aria-label="My Globe. Open profile"
             className="absolute -left-[60px] -top-[60px] h-[120px] w-[120px]"
           >
           </button>

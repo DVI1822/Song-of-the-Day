@@ -128,11 +128,11 @@ export const NoteIcon = ({ on, ring }: { on?: boolean; ring: number }) => (
   </svg>
 );
 
-// Your core: a little drawing of the Globe's own core, its rings in plain
+// Save to Globe: a little drawing of the Globe's emblem, its rings in plain
 // ink like the buttons beside it and standing still, with a plus tucked at
-// its bottom right. Once the song is in your core it comes alive as the real
-// thing: the same ink rings with their coral and green, boiling and turning,
-// and the plus turns to a tick.
+// its bottom right. Once the song is saved to your Globe it comes alive as
+// the real thing: the same ink rings with their coral and green, boiling and
+// turning, and the plus turns to a tick.
 export const CoreIcon = ({ on }: { on?: boolean }) => (
   <span className="relative block" style={{ width: ICON, height: ICON }}>
     {on ? (
@@ -147,8 +147,9 @@ export const CoreIcon = ({ on }: { on?: boolean }) => (
   </span>
 );
 
-// The buttons beside a song's title: save it to your core (not on your own
-// song), like it, and notes, each count beside its button.
+// The buttons beside a song's title: save it to your Globe, like it, and
+// notes, each count beside its button. On your own song the save button is
+// ownSave instead: how many saved it, and who (LiveCrowns.tsx).
 export function ReactionButtons({
   r,
   mine,
@@ -159,6 +160,7 @@ export function ReactionButtons({
   onSave,
   saveRef,
   crown,
+  ownSave,
 }: {
   r: Reactions | null;
   mine: boolean;
@@ -169,6 +171,7 @@ export function ReactionButtons({
   onSave(): void;
   saveRef?: Ref<HTMLButtonElement>;
   crown?: React.ReactNode; // a fourth button: crown it your TopTrack (Ranks.tsx)
+  ownSave?: React.ReactNode; // on your own song, in the save button's place
 }) {
   const liked = Boolean(r?.feels.some((f) => f.user.id === meId));
   const saved = Boolean(r?.saved);
@@ -183,7 +186,8 @@ export function ReactionButtons({
   const btn = "relative flex h-14 w-14 items-center justify-center rounded-full text-card-ink";
   const badge = `pointer-events-none absolute left-[52px] top-1/2 -translate-y-1/2 ${count}`;
   return (
-    <div data-motion className={`grid ${COLS[(mine ? 2 : 3) + (crown ? 1 : 0)]} justify-items-center`}>
+    <div data-motion className={`grid ${COLS[(mine && !ownSave ? 2 : 3) + (crown ? 1 : 0)]} justify-items-center`}>
+      {mine && ownSave}
       {!mine && (
         <button
           ref={saveRef}
@@ -192,7 +196,7 @@ export function ReactionButtons({
             if (!saved) setSavePop((b) => b + 1);
             onSave();
           }}
-          aria-label={saved ? "Saved to your core. Tap to take it out" : "Save to your core"}
+          aria-label={saved ? "Saved to your Globe. Tap to take it out" : "Save to your Globe"}
           aria-pressed={saved}
           className={btn}
         >

@@ -342,10 +342,18 @@ const demoApi: GlobeApi = {
       at: new Date(Date.now() - (k * 47 + 12) * 60_000).toISOString(),
     }));
   },
+  async postSaves(postId) {
+    await new Promise((r) => setTimeout(r, 150));
+    const n = 2 + (postId.length % 2);
+    return Array.from({ length: n }, (_, k) => ({
+      by: FRIENDS[(postId.length * 5 + k * 3 + 1) % FRIENDS.length],
+      at: new Date(Date.now() - (k * 63 + 25) * 60_000).toISOString(),
+    }));
+  },
   async postStats(postId) {
     await new Promise((r) => setTimeout(r, 150));
     const r = reactionsOf(postId);
-    return { saves: 2 + (postId.length % 4), feels: r.feels.length, notes: r.notes.length };
+    return { saves: 2 + (postId.length % 2), feels: r.feels.length, notes: r.notes.length };
   },
   async crownedBy() {
     await new Promise((r) => setTimeout(r, 200));

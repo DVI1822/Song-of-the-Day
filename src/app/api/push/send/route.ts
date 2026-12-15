@@ -103,6 +103,7 @@ function pushKind(s: Sub): string {
   if (tag.startsWith("crowned-")) return "crowned";
   if (tag.startsWith("lol-")) return "lol";
   if (tag.startsWith("added-")) return "friend";
+  if (tag.startsWith("saved-")) return "saved";
   if (tag.startsWith("posted-")) return "post";
   return "reaction";
 }

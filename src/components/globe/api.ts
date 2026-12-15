@@ -72,7 +72,7 @@ export type GlobeApi = {
   hideSongs(profileId: string, hide: boolean): Promise<{ error?: string }>;
   reactions(postId: string): Promise<Reactions | null>;
   feel(postId: string, on: boolean): Promise<{ error?: string }>;
-  // save someone's song to your core, and the ones you've saved
+  // save someone's song to your Globe, and the ones you've saved
   save(postId: string, on: boolean): Promise<{ error?: string }>;
   saved(): Promise<SavedSong[]>;
   // the songs you've crowned, newest day first (your own picks are only yours to see)
@@ -82,6 +82,9 @@ export type GlobeApi = {
   // who has crowned one of your own songs so far, live, today included
   // (only the poster gets an answer; points still land the next morning)
   postCrowns?(postId: string): Promise<CrownOn[]>;
+  // who saved one of your own songs to their Globe, newest first (only the
+  // poster gets an answer: post_saves())
+  postSaves?(postId: string): Promise<CrownOn[]>;
   // on your own song: how many saved, liked and left a note on it (saves are
   // only countable by the poster: own_post_stats(); null until that SQL is run)
   postStats?(postId: string): Promise<PostStats>;
@@ -347,6 +350,16 @@ export const serverApi: GlobeApi = {
     const { data: ps } = await supabase.from("profiles").select(PERSON).in("id", rows.map((r) => r.voter_id));
     const people = new Map(((ps ?? []) as Profile[]).map((p) => [p.id, p]));
     return rows.flatMap((r) => (people.has(r.voter_id) ? [{ by: people.get(r.voter_id)!, at: r.created_at }] : []));
+  },
+  async postSaves(postId) {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc("post_saves", { p_post: postId });
+    if (error) return [];
+    const rows = (data ?? []) as { saver_id: string; created_at: string }[];
+    if (!rows.length) return [];
+    const { data: ps } = await supabase.from("profiles").select(PERSON).in("id", rows.map((r) => r.saver_id));
+    const people = new Map(((ps ?? []) as Profile[]).map((p) => [p.id, p]));
+    return rows.flatMap((r) => (people.has(r.saver_id) ? [{ by: people.get(r.saver_id)!, at: r.created_at }] : []));
   },
   async postStats(postId) {
     const { data, error } = await createClient().rpc("own_post_stats", { p_post: postId });
