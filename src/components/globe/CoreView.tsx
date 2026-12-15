@@ -286,8 +286,9 @@ export function CoreView({
             </div>
             <div className="flex min-w-0 flex-col">
               {/* the name gets the whole width (Derek, 2026-12-15: never squeezed by the
-                  sticker); the sticker has its own line under the @username */}
+                  sticker); the sticker lies flat on its own line right under it */}
               <FitName text={profile?.display_name ?? ""} color={ink} beside={false} />
+              {sticker && <div className="-ml-2.5 flex">{sticker}</div>}
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-snug" style={{ color: muted }}>
                 <span className="min-w-0 truncate">@{profile?.username}</span>
                 {count > 0 && (
@@ -296,7 +297,6 @@ export function CoreView({
                   </span>
                 )}
               </div>
-              {sticker && <div className="-ml-2.5 flex">{sticker}</div>}
             </div>
           </div>
           <span aria-hidden className={`flex-1 basis-0 ${mine ? "min-w-[22px]" : "min-w-0"}`} />

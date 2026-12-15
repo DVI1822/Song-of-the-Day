@@ -71,7 +71,7 @@ export function CrownCount({
         onClick={toggle}
         aria-expanded={!!at}
         aria-label={`${rank ? `Number ${rank} all time, ` : ""}${n} ${n === 1 ? "crown" : "crowns"} won${streak ? `, ${streak}-day streak` : ""}. What these mean`}
-        className="pointer-events-auto my-[5px] ml-2.5 mr-1 flex flex-none rotate-[7deg] items-center gap-1 rounded-[10px] pb-[3px] pl-[6px] pr-[8px] pt-[4px]"
+        className="pointer-events-auto mb-[6px] ml-2.5 mr-1 mt-[3px] flex flex-none items-center gap-1 rounded-[10px] pb-[3px] pl-[6px] pr-[8px] pt-[4px]"
         style={{ background: PAPER, border: `2px solid ${INK}`, boxShadow: `2px 2.5px 0 ${INK}` }}
       >
         {parts.map((p, i) => (
