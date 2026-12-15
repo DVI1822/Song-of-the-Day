@@ -1,0 +1,269 @@
+"use client";
+
+import { SAVER_EVERY, SAVER_MAX, STREAK_BADGES, type StreakInfo } from "@/lib/day";
+
+// Streaks, drawn in the app's ink: the flame, the flaming border the streak
+// leader's tile wears on the Globe, the streak badges and the Streak card in
+// Taste. How a streak counts (savers included) is streakInfo() in lib/day.ts.
+
+const INK = "#0d2a3f";
+const RED = "#ef5a3c";
+const GOLD = "#ffc94a";
+const PAPER = "#fffdf6";
+
+const FLAME_OUT =
+  "M5 11.2c2.2 0 3.8-1.5 3.8-3.6 0-2.4-2-3.6-2.4-6.1C5 2.6 4.4 4 4.6 5.3 3.8 4.9 3.4 4.1 3.3 3.3 1.9 4.5 1.2 6 1.2 7.6c0 2.1 1.6 3.6 3.8 3.6Z";
+const FLAME_IN = "M5 10.3c1.1 0 1.9-.8 1.9-1.8 0-1.2-1-1.8-1.3-3-.8.7-1.2 1.4-1.2 2.1-.4-.2-.7-.6-.8-1C3.2 7.1 3.1 7.7 3.1 8.5c0 1 .8 1.8 1.9 1.8Z";
+
+// The flame: red with a gold heart and an ink edge, like the gold crown.
+export function StreakFlame({ size, shadow = true, dim = false }: { size: number; shadow?: boolean; dim?: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      width={size}
+      height={size * 1.22}
+      viewBox="0.6 0.8 8.8 11"
+      className={`block flex-none overflow-visible ${shadow ? "drop-shadow-[1.5px_2px_0_rgba(13,42,63,0.3)]" : ""}`}
+    >
+      <path d={FLAME_OUT} fill={dim ? PAPER : RED} stroke={INK} strokeWidth={0.75} strokeLinejoin="round" />
+      {!dim && <path d={FLAME_IN} fill={GOLD} stroke={INK} strokeWidth={0.5} strokeLinejoin="round" />}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The flaming border: the streak leader's tile on the Globe. One flame
+// outline all the way round (tall on top, low along the bottom, leaning up),
+// gold inside red, drawn behind the tile so only the flames show past its edge.
+
+type Pt = [number, number];
+
+// a point on a rounded square (side 1, corner r) and its outward normal, t in [0, 1)
+function onRoundSquare(t: number, r: number): { p: Pt; n: Pt } {
+  const s = 1 - 2 * r,
+    arc = (Math.PI / 2) * r,
+    per = 4 * s + 4 * arc;
+  let d = (((t % 1) + 1) % 1) * per;
+  // top edge, left to right, then clockwise
+  const sides: [Pt, Pt, Pt][] = [
+    [[r, 0], [1, 0], [0, -1]],
+    [[1, r], [0, 1], [1, 0]],
+    [[1 - r, 1], [-1, 0], [0, 1]],
+    [[0, 1 - r], [0, -1], [-1, 0]],
+  ];
+  const corners: Pt[] = [
+    [1 - r, r],
+    [1 - r, 1 - r],
+    [r, 1 - r],
+    [r, r],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const [[x, y], [dx, dy], n] = sides[i];
+    if (d <= s) return { p: [x + dx * d, y + dy * d], n };
+    d -= s;
+    if (d <= arc) {
+      const a0 = -Math.PI / 2 + (i * Math.PI) / 2,
+        a = a0 + d / r;
+      const [cx, cy] = corners[i];
+      return { p: [cx + Math.cos(a) * r, cy + Math.sin(a) * r], n: [Math.cos(a), Math.sin(a)] };
+    }
+    d -= arc;
+  }
+  return { p: [r, 0], n: [0, -1] };
+}
+
+// a closed curve through the points (Catmull-Rom as cubic Béziers)
+function smooth(pts: Pt[], k = 1): string {
+  const n = pts.length;
+  const f = (v: number) => (v * k).toFixed(2);
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n],
+      p1 = pts[i],
+      p2 = pts[(i + 1) % n],
+      p3 = pts[(i + 2) % n];
+    const c1: Pt = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2: Pt = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return d + "Z";
+}
+
+function flameOutline(scale: number, tongues: number, seed: number): string {
+  const pts: Pt[] = [];
+  const rnd = (i: number) => {
+    const x = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  for (let i = 0; i < tongues; i++) {
+    const t = i / tongues;
+    const v = onRoundSquare(t, 0.26);
+    pts.push([v.p[0] + v.n[0] * 0.03 * scale, v.p[1] + v.n[1] * 0.03 * scale]); // a dip between flames
+    const tip = onRoundSquare(t + 0.5 / tongues, 0.26);
+    // tall on top, low along the bottom, every flame leaning up
+    const up = (1 - tip.n[1]) / 2;
+    const len = (0.07 + 0.3 * up * up + 0.07 * rnd(i)) * scale;
+    const dx = tip.n[0] * 0.8,
+      dy = tip.n[1] - 0.9;
+    const m = Math.hypot(dx, dy) || 1;
+    pts.push([tip.p[0] + tip.n[0] * 0.03 * scale + (dx / m) * len, tip.p[1] + tip.n[1] * 0.03 * scale + (dy / m) * len]);
+  }
+  return smooth(pts);
+}
+
+// the tile itself, cut out of the flames so they only ring it
+const HOLE = (() => {
+  const i = 0.04,
+    r = 0.24,
+    a = i,
+    b = 1 - i;
+  return `M${a + r} ${a}H${b - r}A${r} ${r} 0 0 1 ${b} ${a + r}V${b - r}A${r} ${r} 0 0 1 ${b - r} ${b}H${a + r}A${r} ${r} 0 0 1 ${a} ${b - r}V${a + r}A${r} ${r} 0 0 1 ${a + r} ${a}Z`;
+})();
+const RING_OUT = flameOutline(1, 14, 3) + HOLE;
+const RING_IN = flameOutline(0.42, 14, 3) + HOLE;
+
+export function FlameRing({ W }: { W: number }) {
+  const pad = 0.4;
+  return (
+    <div
+      aria-hidden
+      className="backface-hidden pointer-events-none absolute"
+      style={{ left: -W * pad, top: -W * pad, width: W * (1 + 2 * pad), height: W * (1 + 2 * pad), transform: `translateZ(${(-W * 0.04).toFixed(1)}px)` }}
+    >
+      <svg width="100%" height="100%" viewBox={`${-pad} ${-pad} ${1 + 2 * pad} ${1 + 2 * pad}`} className="block overflow-visible">
+        <path d={RING_OUT} fill={RED} fillRule="evenodd" stroke={INK} strokeWidth={0.024} strokeLinejoin="round" />
+        <path d={RING_IN} fill={GOLD} fillRule="evenodd" stroke={INK} strokeWidth={0.014} strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// A streak badge: a paper stamp with the flame and its number, earned once
+// someone's best streak reaches it.
+
+const BADGE_FILL: Record<number, string> = { 7: "#ffe1d6", 30: "#fff1c4", 100: "#d6e8ff", 365: GOLD };
+export const BADGE_NAME: Record<number, string> = { 7: "a week", 30: "a month", 100: "100 days", 365: "a year" };
+
+export function StreakBadge({ n, got, size = 48 }: { n: number; got: boolean; size?: number }) {
+  return (
+    <div className="flex flex-col items-center gap-1" style={{ opacity: got ? 1 : 0.5 }}>
+      <div
+        className="relative flex items-center justify-center rounded-full"
+        style={{
+          width: size,
+          height: size,
+          background: got ? BADGE_FILL[n] : PAPER,
+          border: `2.4px ${got ? "solid" : "dashed"} ${INK}`,
+          boxShadow: got ? `2.5px 3px 0 ${INK}` : undefined,
+          transform: got ? "rotate(-6deg)" : undefined,
+        }}
+      >
+        {got ? (
+          <StreakFlame size={size * 0.4} />
+        ) : (
+          <span className="display font-bold" style={{ fontSize: size * 0.36, color: INK }}>
+            ?
+          </span>
+        )}
+        <span
+          className="display absolute rounded-[9px] px-[5px] text-[13px] font-bold leading-[17px]"
+          style={{ bottom: -7, right: -9, background: PAPER, border: `2px solid ${INK}`, color: INK }}
+        >
+          {n}
+        </span>
+      </div>
+      <span className="pt-0.5 text-[10.5px] font-semibold" style={{ color: INK }}>
+        {BADGE_NAME[n]}
+      </span>
+    </div>
+  );
+}
+
+// a saver: a little shield with the flame on it (dashed when it's a free slot)
+function Saver({ on }: { on: boolean }) {
+  return (
+    <svg aria-hidden width={22} height={25} viewBox="0 0 20 23" className="block overflow-visible">
+      <path
+        d="M10 1.5 18 4.5v6.3c0 5-3.4 8.7-8 10.7-4.6-2-8-5.7-8-10.7V4.5Z"
+        fill={on ? "#b9e4c9" : PAPER}
+        stroke={INK}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+        strokeDasharray={on ? undefined : "2.5 2"}
+      />
+      {on && (
+        <g transform="translate(5.6 5) scale(.95)">
+          <path d={FLAME_OUT} fill={RED} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The Streak card in Taste: the streak now, the way to the next badge, the
+// four badges and the savers.
+
+export function StreakCard({ info, mine, first }: { info: StreakInfo | null; mine: boolean; first: string }) {
+  const s = info ?? { days: 0, best: 0, savers: 0 };
+  const next = STREAK_BADGES.find((n) => n > s.days);
+  const prev = [...STREAK_BADGES].reverse().find((n) => n <= s.days) ?? 0;
+  const toGo = next ? next - s.days : 0;
+  const share = next ? (s.days - prev) / (next - prev) : 1;
+  const who = mine ? "you" : first || "they";
+  return (
+    <section
+      aria-label="Streak"
+      className="rounded-[22px] px-4 pb-4 pt-3.5"
+      style={{ background: PAPER, border: `2.6px solid ${INK}`, boxShadow: `3px 3.5px 0 ${INK}`, color: INK }}
+    >
+      <div className="flex items-center justify-between">
+        <h3 className="display text-[19px]">Streak</h3>
+        <span className="text-[11px] text-muted">best ever {info ? s.best : "–"}</span>
+      </div>
+      <div className="mt-2 flex items-center gap-2.5">
+        <StreakFlame size={30} dim={!s.days} />
+        <div>
+          <div className="display text-[30px] leading-none">
+            {info ? s.days : "–"} {s.days === 1 ? "day" : "days"}
+          </div>
+          <div className="mt-1 text-[12px] text-muted">
+            {!info
+              ? "Counting…"
+              : !s.days
+                ? mine
+                  ? "Post today to start a streak"
+                  : `${first || "They"} isn't on a streak right now`
+                : next
+                  ? `${toGo} more to ${mine ? "your" : "the"} ${BADGE_NAME[next]} badge`
+                  : "Every badge earned"}
+          </div>
+        </div>
+      </div>
+      <div className="mb-4 mt-3 h-2 overflow-hidden rounded-full" style={{ border: `2px solid ${INK}` }}>
+        <div className="h-full" style={{ width: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%`, background: RED }} />
+      </div>
+      <div className="flex justify-between px-1">
+        {STREAK_BADGES.map((n) => (
+          <StreakBadge key={n} n={n} got={s.best >= n} />
+        ))}
+      </div>
+      <div className="mt-4 flex items-center gap-2.5 border-t border-dashed pt-3" style={{ borderColor: "rgba(13,42,63,0.25)" }}>
+        <div className="flex flex-none gap-1">
+          {Array.from({ length: SAVER_MAX }, (_, i) => (
+            <Saver key={i} on={i < s.savers} />
+          ))}
+        </div>
+        <p className="text-[12.5px] leading-snug">
+          <b>
+            {s.savers} streak saver{s.savers === 1 ? "" : "s"}.
+          </b>{" "}
+          {mine
+            ? `Miss a day and a saver keeps your streak alive. You earn one every ${SAVER_EVERY} days in a row, and hold up to ${SAVER_MAX}.`
+            : `If ${who} miss${mine ? "" : "es"} a day, a saver keeps the streak alive.`}
+        </p>
+      </div>
+    </section>
+  );
+}

@@ -39,7 +39,7 @@ import { InviteButton } from "./Invite";
 import { ShareSheet, type StoryOf } from "./ShareStory";
 import { BoardTab, GoldCrown, Leaderboard } from "./Ranks";
 import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
-import type { LolCount } from "./api";
+import type { LolCount, StreakRow } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
 import { PanelSwipe, PullTab } from "./pull";
@@ -91,6 +91,9 @@ export function GlobeApp(props: Props) {
   return <Globe {...props} />;
 }
 
+// the streak leader's flaming border needs a streak of at least this many days
+const FLAME_MIN = 3;
+
 // someone who hasn't posted yet: their spot is a third the size of a song
 const WAIT_SIZE = 1 / 3;
 // longest the opening paper waits on the backdrop being built, ms
@@ -99,7 +102,8 @@ type PanelName = "friends";
 // gold: the leaderboard's #1 this month (TileLayer draws the gold border);
 // allGold: the All time #1 (the gold crown on top). Both can be true
 // dunce: a repeat song today (Dunce.tsx), with its lols; burst pops the newest
-type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; allGold?: boolean; dunce?: boolean; lols?: number; burst?: number };
+// flame: the longest streak on your globe, at least FLAME_MIN days (not drawn yet: its border is still being designed; FlameRing in Streaks.tsx is the first try)
+type TileInfo = { k: number; wait: boolean; art: string; label: string; gold?: boolean; allGold?: boolean; flame?: boolean; dunce?: boolean; lols?: number; burst?: number };
 type TileEls = {
   box: HTMLDivElement | null;
   face: HTMLButtonElement | null; // the cover's facets, hidden round the far side
@@ -471,6 +475,27 @@ function Globe({
       on = false;
     };
   }, [api, rankTick]);
+  // streaks for you and everyone on your globe (Leaderboard > Streaks), and
+  // whoever's on the longest one: their tile wears the flaming border
+  const [streakRows, setStreakRows] = useState<StreakRow[] | null>(null);
+  const streakIds = useMemo(() => [me.id, ...friends.filter((f) => !f.hidden).map((f) => f.id)], [me.id, friends]);
+  const streakKey = `${streakIds.join(",")}|${myPost?.id ?? ""}`;
+  useEffect(() => {
+    if (!api.ranks?.streaks) return;
+    let on = true;
+    api.ranks
+      .streaks(streakIds)
+      .then((r) => on && setStreakRows(r))
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, rankTick, streakKey]);
+  const flameIds = useMemo(() => {
+    const top = Math.max(0, ...(streakRows ?? []).map((r) => r.days));
+    return top >= FLAME_MIN ? (streakRows ?? []).filter((r) => r.days === top).map((r) => r.who) : [];
+  }, [streakRows]);
   const welcomeSeen = useWelcomeSeen(me.id);
   // the Key sheet, open on its Welcome or Key tab; it opens on Welcome by
   // itself the first time someone signs in here
@@ -1789,18 +1814,21 @@ function Globe({
           const p = k === ME ? (coreWho ?? meNow) : coreWho ? theirPeople?.list[k] : friends[k];
           if (!p) return { k, wait: true, art: "", label: "" };
           const gold = leaderIds.includes(p.id),
-            allGold = allLeaderIds.includes(p.id);
-          return { k, wait: false, gold, allGold, art: faceArt(p.avatar_url ?? null, p.display_name, p.id), label: `${p.display_name}${leadSay(gold, allGold)}. Open their globe` };
+            allGold = allLeaderIds.includes(p.id),
+            flame = flameIds.includes(p.id);
+          return { k, wait: false, gold, allGold, flame, art: faceArt(p.avatar_url ?? null, p.display_name, p.id), label: `${p.display_name}${leadSay(gold, allGold)}. Open their globe` };
         }
         if (k === ME) {
           const wait = !landed || !myPost;
           const gold = !wait && !myPost?.repeat && leaderIds.includes(me.id);
           const allGold = !wait && !myPost?.repeat && allLeaderIds.includes(me.id);
+          const flame = !wait && !myPost?.repeat && flameIds.includes(me.id);
           return {
             k,
             wait,
             gold,
             allGold,
+            flame,
             dunce: !wait && !!myPost?.repeat,
             lols: myPost ? (lolMap[myPost.id]?.n ?? 0) : 0,
             art: myPost ? coverBackground(myPost.artwork_url, myPost.title) : "",
@@ -1810,11 +1838,13 @@ function Globe({
         const f = friends[k];
         const gold = !!f.post && !f.post.repeat && leaderIds.includes(f.id);
         const allGold = !!f.post && !f.post.repeat && allLeaderIds.includes(f.id);
+        const flame = !!f.post && !f.post.repeat && flameIds.includes(f.id);
         return {
           k,
           wait: !f.post,
           gold,
           allGold,
+          flame,
           dunce: !!f.post?.repeat,
           lols: f.post ? (lolMap[f.post.id]?.n ?? 0) : 0,
           burst: f.post ? (lolBurst[f.post.id] ?? 0) : 0,
@@ -1822,7 +1852,7 @@ function Globe({
           label: f.post ? `${f.display_name}, ${f.post.title}${f.post.repeat ? ", a repeat" : ""}. Open${leadSay(gold, allGold)}` : `${f.display_name} hasn't posted yet`,
         };
       }),
-    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, allLeaderIds, me.id, lolMap, lolBurst],
+    [keys, friends, myPost, landed, coreOpen, coreWho, theirPeople, meNow, leaderIds, allLeaderIds, flameIds, me.id, lolMap, lolBurst],
   );
 
   const featPost = feat === null ? null : feat === ME ? myPost : friends[feat]?.post ?? null;
@@ -2531,6 +2561,7 @@ function Globe({
           mySongs={mySongs}
           open={boardOn}
           tick={rankTick}
+          streaks={streakRows}
           onCore={(p) => {
             setBoardOn(false);
             openCore(null, p);
