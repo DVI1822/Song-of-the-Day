@@ -49,14 +49,15 @@ export function CrownIcon({ on, size = 46, stroke = 1.4 }: { on: boolean; size?:
 }
 
 // The fourth button in the row. A tap crowns the song, or takes it back.
-export function CrownButton({ on, onTap }: { on: boolean; onTap(): void }) {
+// `el` is the button, for whatever grows out of it.
+export function CrownButton({ on, onTap }: { on: boolean; onTap(el: HTMLElement): void }) {
   const [pop, setPop] = useState(0);
   return (
     <button
       type="button"
-      onClick={() => {
+      onClick={(e) => {
         if (!on) setPop((n) => n + 1);
-        onTap();
+        onTap(e.currentTarget);
       }}
       aria-pressed={on}
       aria-label={on ? "Your TopTrack today. Tap to take it back" : "Crown this as your TopTrack today"}
@@ -613,24 +614,31 @@ function ViewSwitch({ view, month, onView, all, streak }: { view: View; month: s
 // The line at the top of the Leaderboard: whether today's crown is still
 // yours to give.
 function CrownLeft({ state, onCrown }: { state: "left" | "post"; onCrown?(): void }) {
-  const left = state === "left";
-  const text = left ? "You have 1 crown left to give today" : "Post your song today to get a crown to give.";
+  // Before you've posted it looks just the same (Derek, 2026-12-15): Give it
+  // then says you need to post your TopTrack first.
   const body = (
     <>
       <span className="flex flex-none">
-        <CrownIcon on={left} size={26} stroke={1.6} />
+        <CrownIcon on size={26} stroke={1.6} />
       </span>
-      <span className="min-w-0 flex-1 text-left text-[13px] font-semibold leading-snug">{text}</span>
-      {left && onCrown && <span className="flex-none rounded-full bg-card-ink px-2.5 py-1 text-[12px] font-semibold text-white">Give it</span>}
+      <span className="min-w-0 flex-1 text-left text-[13px] font-semibold leading-snug">You have 1 crown left to give today</span>
+      {onCrown && <span className="flex-none rounded-full bg-card-ink px-2.5 py-1 text-[12px] font-semibold text-white">Give it</span>}
     </>
   );
   const cls = "mx-2.5 mb-3 flex flex-none items-center gap-2.5 rounded-[16px] px-3 py-2.5";
-  return left && onCrown ? (
-    <button type="button" onClick={onCrown} className={cls} style={{ background: "rgba(255,201,74,0.35)", border: `1.5px solid ${GOLD}` }}>
+  const style = { background: "rgba(255,201,74,0.35)", border: `1.5px solid ${GOLD}` };
+  return onCrown ? (
+    <button
+      type="button"
+      onClick={onCrown}
+      aria-label={state === "post" ? "You have 1 crown left to give today. Post your song first" : undefined}
+      className={cls}
+      style={style}
+    >
       {body}
     </button>
   ) : (
-    <div role="status" className={`${cls} text-muted`} style={{ background: "rgba(13,42,63,0.05)" }}>
+    <div role="status" className={cls} style={style}>
       {body}
     </div>
   );
