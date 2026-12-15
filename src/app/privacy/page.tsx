@@ -71,7 +71,7 @@ export default function PrivacyPage() {
 
       <h2>Taste overview</h2>
       <p>
-        Your core can show a short overview of your taste. To write it, the titles, artists and dates of your picks
+        My Globe can show a short overview of your taste. To write it, the titles, artists and dates of your picks
         (never your name or anything else about you) are sent to Anthropic&apos;s Claude.
       </p>
 
@@ -87,7 +87,7 @@ export default function PrivacyPage() {
       <h2>Deleting your data</h2>
       <p>
         You can delete a post on the day you share it. To delete your whole account and everything in it (songs,
-        photos, likes, notes, messages, follows and blocks), open your core, tap the gear, then{" "}
+        photos, likes, notes, messages, follows and blocks), open My Globe, open My profile, then{" "}
         <strong>Delete my account</strong>. It&apos;s
         erased right away and can&apos;t be undone. This works the same in the app.
       </p>

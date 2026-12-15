@@ -9,6 +9,7 @@ const ROWS: [PushKind, string, string][] = [
   ["post", "Friends post their song", "When someone on your globe posts today's song."],
   ["friend", "Friend adds", "When someone adds you to their globe."],
   ["reaction", "Likes and notes", "When someone likes your song or leaves a note on it."],
+  ["saved", "Saves", "When someone saves your song to their Globe."],
   ["crowned", "Crowns", "When someone crowns your song (they stay anonymous)."],
   ["lol", "Laughs at your repeats", "When people laugh at a song you posted before."],
   ["nudge", "Reminders to post", "At noon and 9 PM, only if you haven't posted yet."],

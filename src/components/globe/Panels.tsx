@@ -12,7 +12,7 @@ import { InviteButton } from "./Invite";
 import { SignalCore } from "./SignalCore";
 import { SongPlayer, usePreview } from "./Preview";
 import { LevelsIcon } from "./Reactions";
-import { CrownsSheet, useLiveCrowns } from "./LiveCrowns";
+import { CrownsSheet, SavesSheet, useLiveCrowns, useLiveSaves } from "./LiveCrowns";
 import { NoteMini } from "./OwnStats";
 import { GoldCrown } from "./Ranks";
 import { Cover, Face, FindBox, FoldHead, SearchIcon, coverRadius, matches, useFold } from "./ui";
@@ -322,6 +322,9 @@ function MyTrack({
   // who's crowned it so far, live (LiveCrowns.tsx)
   const crowns = useLiveCrowns(api, mine && !mine.repeat ? mine.id : null);
   const [crownsOpen, setCrownsOpen] = useState(false);
+  // and who saved it to their Globe
+  const saves = useLiveSaves(api, mine ? mine.id : null);
+  const [savesOpen, setSavesOpen] = useState(false);
   return (
     <div className="mb-1 border-b border-card-ink/10 pb-2">
       <div className="px-2 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -393,12 +396,15 @@ function MyTrack({
         <OnYourSong
           activity={activity}
           crowns={mine.repeat ? null : crowns}
+          saves={saves}
           seenBefore={seenBefore}
           onMine={onOpen}
           onCrowns={() => setCrownsOpen(true)}
+          onSaves={() => setSavesOpen(true)}
         />
       )}
       {crownsOpen && mine && <CrownsSheet list={crowns} title={mine.title} onClose={() => setCrownsOpen(false)} />}
+      {savesOpen && mine && <SavesSheet list={saves} title={mine.title} onClose={() => setSavesOpen(false)} />}
     </div>
   );
 }
@@ -406,32 +412,36 @@ function MyTrack({
 // ---------------------------------------------------------------------------
 // On your song: right under your TopTrack today, everything people did with
 // it, newest first: who liked it, who left a note (and what it says), who
-// crowned it. Anything since you last opened this tab gets the red dot. (Who
-// saved it stays private; the count is on your today tile.) The first five
-// show; the rest are a tap away. Folds up under its header like the rest.
+// saved it to their Globe, who crowned it. Anything since you last opened
+// this tab gets the red dot. The first five show; the rest are a tap away. Folds up under its header like the rest.
 // ---------------------------------------------------------------------------
 
-type Happened = { id: string; kind: "feel" | "note" | "crown"; at: string; user: Profile; body?: string };
+type Happened = { id: string; kind: "feel" | "note" | "crown" | "save"; at: string; user: Profile; body?: string };
 const FIRST = 5;
 
 function OnYourSong({
   activity,
   crowns,
+  saves,
   seenBefore,
   onMine,
   onCrowns,
+  onSaves,
 }: {
   activity: Activity[];
   crowns: CrownOn[] | null;
+  saves: CrownOn[] | null;
   seenBefore: number;
   onMine(): void;
   onCrowns(): void;
+  onSaves(): void;
 }) {
   const [open, toggle] = useFold("toptracks-onsong");
   const [all, setAll] = useState(false);
   const list: Happened[] = [
     ...activity.map((a) => ({ id: a.id, kind: a.kind, at: a.at, user: a.user, body: a.body })),
     ...(crowns ?? []).map((c) => ({ id: `c-${c.by.id}`, kind: "crown" as const, at: c.at, user: c.by })),
+    ...(saves ?? []).map((c) => ({ id: `s-${c.by.id}`, kind: "save" as const, at: c.at, user: c.by })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const fresh = list.filter((a) => Date.parse(a.at) > seenBefore).length;
   const shown = all ? list : list.slice(0, FIRST);
@@ -449,19 +459,33 @@ function OnYourSong({
               <button
                 key={a.id}
                 type="button"
-                onClick={a.kind === "crown" ? onCrowns : onMine}
+                onClick={a.kind === "crown" ? onCrowns : a.kind === "save" ? onSaves : onMine}
                 className="flex min-h-[48px] w-full items-center gap-3 rounded-[14px] px-2 py-1.5 text-left"
               >
                 <span className="relative flex-none">
                   <Avatar p={a.user} />
                   <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white text-accent shadow-[0_1px_3px_rgba(13,42,63,0.25)]">
-                    {a.kind === "feel" ? <LevelsIcon on size={11} /> : a.kind === "crown" ? <GoldCrown width={13} /> : <NoteMini size={11} />}
+                    {a.kind === "feel" ? (
+                      <LevelsIcon on size={11} />
+                    ) : a.kind === "crown" ? (
+                      <GoldCrown width={13} />
+                    ) : a.kind === "save" ? (
+                      <SignalCore still className="h-[13px] w-[13px]" />
+                    ) : (
+                      <NoteMini size={11} />
+                    )}
                   </span>
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-px">
                   <div className="truncate text-sm">
                     <span className="font-semibold">{a.user.display_name}</span>
-                    {a.kind === "feel" ? " liked it" : a.kind === "crown" ? " crowned it" : " left a note"}
+                    {a.kind === "feel"
+                      ? " liked it"
+                      : a.kind === "crown"
+                        ? " crowned it"
+                        : a.kind === "save"
+                          ? " saved it"
+                          : " left a note"}
                   </div>
                   {a.body && <div className="line-clamp-2 text-[12px] leading-snug text-muted">“{a.body}”</div>}
                 </div>
@@ -477,7 +501,7 @@ function OnYourSong({
           </>
         ) : (
           <div className="px-2 pb-1 text-[12px] leading-snug text-muted">
-            Likes, notes and crowns on your song show up here as they come in.
+            Likes, notes, saves and crowns on your song show up here as they come in.
           </div>
         ))}
     </div>
@@ -547,7 +571,7 @@ function MyGlobers({
                 <button
                   type="button"
                   onClick={() => onCore(f)}
-                  aria-label={`Open ${f.display_name}'s core`}
+                  aria-label={`Open ${f.display_name}'s globe`}
                   className={`flex min-w-0 flex-1 items-center gap-2.5 self-stretch text-left ${off ? "opacity-45" : ""}`}
                 >
                   <Face p={f} size={30} />
@@ -563,7 +587,7 @@ function MyGlobers({
                 >
                   <ChatIcon size={15} />
                 </RowIcon>
-                <RowIcon label={`Go to ${first}'s core`} disabled={false} onClick={() => onCore(f)}>
+                <RowIcon label={`Go to ${first}'s globe`} disabled={false} onClick={() => onCore(f)}>
                   <SignalCore className="h-[15px] w-[15px]" />
                 </RowIcon>
                 {f.post && !off ? (
@@ -960,7 +984,7 @@ const PersonButton = ({ p, onCore, children }: { p: Profile; onCore(p: Profile):
   <button
     type="button"
     onClick={() => onCore(p)}
-    aria-label={`Open ${p.display_name}'s core`}
+    aria-label={`Open ${p.display_name}'s globe`}
     className="flex min-w-0 flex-1 items-center gap-3 self-stretch text-left"
   >
     {children}
@@ -971,7 +995,7 @@ const CoreButton = ({ name, onClick }: { name: string; onClick(): void }) => (
   <button
     type="button"
     onClick={onClick}
-    aria-label={`Open ${name}'s core`}
+    aria-label={`Open ${name}'s globe`}
     className="flex h-11 w-11 flex-none items-center justify-center rounded-full"
   >
     <SignalCore className="h-[20px] w-[20px]" />
@@ -1047,7 +1071,7 @@ function PersonRow({
         <button
           type="button"
           onClick={() => onCore(p)}
-          aria-label={`Open ${p.display_name}'s core`}
+          aria-label={`Open ${p.display_name}'s globe`}
           className="relative flex-none"
         >
           <Avatar p={p} />
@@ -1060,7 +1084,7 @@ function PersonRow({
           type="button"
           onClick={() => (has ? setOpen(!open) : onCore(p))}
           aria-expanded={has ? open : undefined}
-          aria-label={has ? `${p.display_name}, ${mutualText(mutuals.length)}. Show who` : `Open ${p.display_name}'s core`}
+          aria-label={has ? `${p.display_name}, ${mutualText(mutuals.length)}. Show who` : `Open ${p.display_name}'s globe`}
           className="flex min-w-0 flex-1 flex-col gap-px self-stretch justify-center pl-1 text-left"
         >
           <span className="flex items-center gap-1.5">
@@ -1094,7 +1118,7 @@ function PersonRow({
                 key={m.id}
                 type="button"
                 onClick={() => onCore(m)}
-                aria-label={`Open ${m.display_name}'s core`}
+                aria-label={`Open ${m.display_name}'s globe`}
                 className="flex h-8 items-center gap-1.5 rounded-full border border-card-ink/10 bg-card-ink/[0.03] pl-1 pr-3 text-xs font-medium"
               >
                 <Face p={m} size={24} />
@@ -1108,7 +1132,7 @@ function PersonRow({
             className="mt-2.5 flex h-9 items-center gap-2 rounded-full pr-2 text-xs font-semibold text-accent"
           >
             <SignalCore className="h-4 w-4" />
-            See {p.display_name.split(" ")[0]}&apos;s core
+            See {p.display_name.split(" ")[0]}&apos;s globe
           </button>
         </div>
       )}

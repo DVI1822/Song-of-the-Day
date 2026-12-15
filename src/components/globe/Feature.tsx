@@ -12,7 +12,7 @@ import { todayIn } from "@/lib/day";
 import { ShareIcon, ShareSheet, type StoryOf } from "./ShareStory";
 import { LikesSheet, NotesSheet, ReactionButtons, useReactions } from "./Reactions";
 import { NoteBlurbs } from "./NoteBlurbs";
-import { CrownsSheet, OwnCrownButton, useLiveCrowns } from "./LiveCrowns";
+import { CrownsSheet, OwnCrownButton, OwnSaveButton, SavesSheet, useLiveCrowns, useLiveSaves } from "./LiveCrowns";
 import { MoreIcon, Safety } from "./Safety";
 import { Cover, CloseIcon } from "./ui";
 import { RedoButton, Singularity } from "./Redo";
@@ -154,6 +154,9 @@ export function Feature({
   // your own song: who's crowned it so far, live (LiveCrowns.tsx)
   const liveCrowns = useLiveCrowns(api, mine && !post.repeat ? post.id : null);
   const [crownsOpen, setCrownsOpen] = useState(false);
+  // on your own song: who saved it to their Globe
+  const liveSaves = useLiveSaves(api, mine ? post.id : null);
+  const [savesOpen, setSavesOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false); // the full list (NotesSheet)
   // the notes as blurbs on the cover (NoteBlurbs): where the note button is,
   // from the cover's top left, while they're up
@@ -184,7 +187,7 @@ export function Feature({
     const res = await api.feel(post.id, on);
     if (res.error) setR(before);
   };
-  // save it to your core, or take it back out, the same way
+  // save it to your Globe, or take it back out, the same way
   const save = async () => {
     if (!r || mine) return;
     const on = !r.saved;
@@ -229,7 +232,7 @@ export function Feature({
     return () => ro.disconnect();
   }, [top, cover]);
 
-  // a quick "Added to core" when you save it (the count restarts the pill)
+  // a quick "Saved to Globe" when you save it (the count restarts the pill)
   const [toast, setToast] = useState(0);
   useEffect(() => {
     if (!toast) return;
@@ -727,7 +730,7 @@ export function Feature({
             <PhotoButton has={!!post.photo_url} flipped={flipped} onPhoto={onPhoto} onAdded={tapCover} />
           )}
         </div>
-        {/* "Added to core", a moment over the bottom of the cover */}
+        {/* "Saved to Globe", a moment over the bottom of the cover */}
         {toast > 0 && (
           <div className="pointer-events-none absolute inset-x-0 z-10 flex justify-center" style={{ top: FEATURE_HEAD + cover - 54 }}>
             <div
@@ -736,7 +739,7 @@ export function Feature({
               className="whitespace-nowrap rounded-full border border-coral/70 bg-white/90 px-4 py-2 text-[14px] font-semibold text-card-ink shadow-[0_10px_26px_-12px_rgba(13,42,63,0.5)] backdrop-blur-none"
               style={{ animation: "toast-blip 1.6s cubic-bezier(.2,.75,.25,1) both" }}
             >
-              Added to core
+              Saved to Globe
             </div>
           </div>
         )}
@@ -764,6 +767,7 @@ export function Feature({
               onLikes={() => setLikesOpen(true)}
               onNotes={toggleBlurbs}
               onSave={save}
+              ownSave={mine && api.postSaves ? <OwnSaveButton list={liveSaves} onOpen={() => setSavesOpen(true)} /> : undefined}
               crown={
                 post.repeat
                   ? lol && <LolButton on={lol.on} n={lol.n} onTap={lolTap} />
@@ -796,6 +800,7 @@ export function Feature({
         />
       )}
       {crownsOpen && <CrownsSheet list={liveCrowns} title={post.title} onClose={() => setCrownsOpen(false)} />}
+      {savesOpen && <SavesSheet list={liveSaves} title={post.title} onClose={() => setSavesOpen(false)} />}
       {likesOpen && <LikesSheet r={r} meId={me.id} title={post.title} onClose={() => setLikesOpen(false)} />}
       {sharing && (
         <ShareSheet post={post} today={post.day === todayIn(me.timezone)} me={{ name: me.display_name, username: me.username, avatar: me.avatar_url ?? null }} of={story} onClose={() => setSharing(false)} />
