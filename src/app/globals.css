@@ -500,16 +500,10 @@ html[data-launched] #tt-launch {
 }
 @keyframes landing-draw { to { stroke-dashoffset: 0; } }
 
-/* the streak leader's golden flame: sways and stretches a little from its
-   base, its heart flickers (both carry data-motion, so they move with Reduce Motion on too) */
-@keyframes streak-flicker {
-  0% { transform: rotate(-4deg) scale(1, 0.95); }
-  50% { transform: rotate(2deg) scale(0.97, 1.05); }
-  100% { transform: rotate(4deg) scale(1.02, 0.98); }
-}
+/* the streak leader's golden flame: its tips lick about (SMIL in Streaks.tsx)
+   and its pale heart breathes a little */
 @keyframes streak-heart {
-  0% { transform: scale(0.85); }
-  100% { transform: scale(1.08, 1.15); }
+  0% { transform: scale(0.95); }
+  100% { transform: scale(1.03, 1.06); }
 }
-.streak-flicker { transform-origin: 50% 95%; animation: streak-flicker 1.3s ease-in-out infinite alternate; }
-.streak-heart { transform-box: fill-box; transform-origin: 50% 90%; animation: streak-heart 0.7s ease-in-out infinite alternate; }
+.streak-heart { transform-box: fill-box; transform-origin: 50% 90%; animation: streak-heart 0.9s ease-in-out infinite alternate; }
