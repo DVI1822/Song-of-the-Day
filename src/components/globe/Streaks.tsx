@@ -35,36 +35,23 @@ export function StreakFlame({ size, shadow = true, dim = false }: { size: number
 // ---------------------------------------------------------------------------
 // The streak leader's mark (Derek, 2026-12-15): a gold enamel pin shaped like
 // a flame, sitting on the tile's bottom-left corner, with a red face and a
-// little bonfire inside. The bonfire's tongues lick about and a shine sweeps
-// across the pin. It's SMIL, so it plays in Safari and keeps moving with Reduce
+// small gold copy of the flame inside that sways like a flame (Derek); a shine
+// sweeps across the pin. It's SMIL, so it plays in Safari and keeps moving with Reduce
 // Motion on (Derek wants it moving).
 
 const GOLD_DEEP = "#f0a92a";
-const GOLD_PALE = "#fff3c4";
 const PIN_RED = "#c8442c";
-const PIN_SIDE = "#e07a2c";
 
 // the pin's outline, in a 100 x 124 box
 const PIN =
   "M50 0C60 20 78 26 80 46C84 38 84 30 82 24C96 40 100 60 96 82C91 108 72 124 50 124C28 124 9 108 4 82C1 64 8 48 20 38C20 46 23 52 28 56C27 34 36 16 50 0Z";
 
-const f1 = (n: number) => n.toFixed(1);
-// one tongue of the bonfire: base centre x, base y, half width w, height h, tip lean
-function tongue(x: number, by: number, w: number, h: number, lean: number) {
-  const tx = x + lean, ty = by - h;
-  return `M${f1(x - w)} ${by}C${f1(x - w * 1.1)} ${f1(by - h * 0.45)} ${f1(tx - w * 0.5)} ${f1(ty + h * 0.35)} ${f1(tx)} ${f1(ty)}C${f1(tx + w * 0.25)} ${f1(ty + h * 0.3)} ${f1(x + w * 1.1)} ${f1(by - h * 0.45)} ${f1(x + w)} ${by}C${f1(x + w * 0.6)} ${f1(by + w * 0.55)} ${f1(x - w * 0.6)} ${f1(by + w * 0.55)} ${f1(x - w)} ${by}Z`;
-}
-// each tongue over one 3 s loop (whole waves only, so the loop is seamless)
-const LOOP = 3;
-const wave = (k: number, t: number, ph = 0) => Math.sin((2 * Math.PI * k * t) / LOOP + ph);
-const TONGUES: { fill: string; sw: number; at: (t: number) => string }[] = [
-  { fill: PIN_SIDE, sw: 4, at: (t) => tongue(32, 110, 20, 62 + 8 * wave(2, t, 1), -8 + 6 * wave(3, t)) },
-  { fill: PIN_SIDE, sw: 4, at: (t) => tongue(70, 110, 20, 66 + 8 * wave(3, t, 2), 8 + 6 * wave(2, t, 1)) },
-  { fill: GOLD, sw: 4, at: (t) => tongue(50, 112, 27, 100 + 10 * wave(2, t), 4 * wave(3, t, 3) + 3 * wave(1, t)) },
-  { fill: GOLD_PALE, sw: 3.4, at: (t) => tongue(50, 108, 12, 46 + 6 * wave(4, t), 3 * wave(3, t, 1)) },
-];
-const STEPS = 36;
-const TONGUE_VALUES = TONGUES.map(({ at }) => Array.from({ length: STEPS + 1 }, (_, i) => at((i / STEPS) * LOOP)).join(";"));
+const LOOP = 2.4;
+// the sway: the flame leans from its base, tips moving most, and stretches a little
+const SWAY = "-9;7;-4;9;-9";
+const SWAY_TIMES = "0;.3;.5;.75;1";
+const STRETCH = "1 1;1 1.06;1 .97;1 1.05;1 1";
+const EASE4 = Array(4).fill(".45 0 .55 1").join(";");
 
 export function StreakEmblem({ W }: { W: number }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -91,13 +78,16 @@ export function StreakEmblem({ W }: { W: number }) {
         </defs>
         <path d={PIN} fill={GOLD_DEEP} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
         <path d={PIN} transform="translate(50 64) scale(.82) translate(-50 -64)" fill={PIN_RED} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
+        {/* the inner flame: a small gold copy of the pin, swaying from its base */}
         <g clipPath={`url(#${id}i)`}>
-          <g transform="translate(50 74) scale(.7) translate(-51 -66)">
-            {TONGUES.map(({ fill, sw, at }, i) => (
-              <path key={i} d={at(0)} fill={fill} stroke={INK} strokeWidth={sw} strokeLinejoin="round">
-                <animate attributeName="d" dur={`${LOOP}s`} repeatCount="indefinite" values={TONGUE_VALUES[i]} />
-              </path>
-            ))}
+          <g transform="translate(50 108)">
+            <g>
+              <animateTransform attributeName="transform" type="skewX" dur={`${LOOP}s`} repeatCount="indefinite" values={SWAY} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
+              <g>
+                <animateTransform attributeName="transform" type="scale" dur={`${LOOP * 0.75}s`} repeatCount="indefinite" values={STRETCH} keyTimes={SWAY_TIMES} calcMode="spline" keySplines={EASE4} />
+                <path d={PIN} transform="scale(.5) translate(-50 -124)" fill={GOLD} stroke={INK} strokeWidth={8} strokeLinejoin="round" />
+              </g>
+            </g>
           </g>
         </g>
         <g clipPath={`url(#${id}o)`}>
