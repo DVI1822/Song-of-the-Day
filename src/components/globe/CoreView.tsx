@@ -4,7 +4,6 @@ import { CrownCount } from "./CrownCount";
 import { StreakCard } from "./Streaks";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { initials, streakInfo, todayIn } from "@/lib/day";
-import { boardPause } from "@/lib/boardPause";
 import type { CoreExtras, CrownedBy, Post, Profile, SavedSong, Taste } from "@/lib/types";
 import { BIO_MAX, type GlobeApi } from "./api";
 import { ChatIcon } from "./Chat";
@@ -183,22 +182,11 @@ export function CoreView({
   const days = list.map((p) => p.day);
   // every crown they've won: the Leaderboard's all-time count when they're on
   // it (so the sticker and the board always agree), else from their songs
-  // (on a board pause, lib/boardPause.ts: crowns on songs since it began don't count)
-  const pause = boardPause(profile?.username);
-  const counted = pause ? new Set(list.filter((p) => p.day >= pause.since).map((p) => p.id)) : null;
-  const crowns = rank?.all
-    ? rank.total
-    : Object.entries(extras?.picks ?? {}).reduce((a, [post, n]) => (counted?.has(post) ? a : a + n), 0);
+  // (on a board pause, lib/boardPause.ts, they're off the board, so there's
+  // no rank and the total comes from their songs: all their real numbers)
+  const crowns = rank?.all ? rank.total : Object.values(extras?.picks ?? {}).reduce((a, n) => a + n, 0);
   // their streak, savers included (lib/day.ts): on the sticker and the Streak card in Taste
-  // (a paused streak counts only from its new start, but keeps its best)
-  const st = !posts
-    ? null
-    : pause
-      ? (() => {
-          const now = streakInfo(days.filter((d) => d >= pause.streakFrom), today);
-          return { ...now, best: Math.max(now.best, streakInfo(days.filter((d) => d < pause.streakFrom), today).best) };
-        })()
-      : streakInfo(days, today);
+  const st = posts ? streakInfo(days, today) : null;
   const shelf: ShelfItem[] = [
     {
       n: extras ? String(crowns) : "–",
