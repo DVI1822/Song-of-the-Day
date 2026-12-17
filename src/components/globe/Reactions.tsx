@@ -240,6 +240,7 @@ export function ReactionButtons({
           // a beat to see it jingle before the notes shoot out of it
           setTimeout(() => onNotes(b), 180);
         }}
+        data-note-button
         aria-label={notes ? `${notes} ${notes === 1 ? "note" : "notes"}` : "Leave a note"}
         className={btn}
       >
