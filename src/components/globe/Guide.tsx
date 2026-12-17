@@ -284,7 +284,7 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          The countdown under the Globe runs to midnight. Then everyone picks a new song, and yours is kept on My Globe
+          Each day ends at midnight. Then everyone picks a new song, and yours is kept on My Globe
           under <b>TopTracks</b>, with the songs you crowned and saved.
         </p>
       </>

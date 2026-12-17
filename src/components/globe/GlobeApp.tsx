@@ -2093,7 +2093,7 @@ function Globe({
           )}
         </h1>
         <Clock color={muted} />
-        {posted && !launching && <Countdown color={muted} timeZone={me.timezone} />}
+        {shuffleSongs.length > 0 && <SongCount n={shuffleSongs.length} color={muted} />}
       </div>
 
       {/* the stage */}
@@ -3668,35 +3668,12 @@ function CrownBang() {
   );
 }
 
-// Time left until midnight where you live, when the next song opens up: a
-// small line under the clock.
-function Countdown({ color, timeZone }: { color: string; timeZone: string }) {
-  const now = useNow();
-  if (!now) return null;
-  let left: number;
-  try {
-    const parts = Object.fromEntries(
-      new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" })
-        .formatToParts(now)
-        .map((p) => [p.type, Number(p.value)]),
-    );
-    left = 86400 - (parts.hour * 3600 + parts.minute * 60 + parts.second);
-  } catch {
-    const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    left = Math.floor((mid.getTime() - now.getTime()) / 1000);
-  }
-  const hh = Math.floor(left / 3600),
-    mm = Math.floor((left % 3600) / 60),
-    ss = left % 60;
-  const two = (x: number) => String(x).padStart(2, "0");
+// How many songs are on the Globe today, yours included: a small line under
+// the clock.
+function SongCount({ n, color }: { n: number; color: string }) {
   return (
-    <div
-      role="timer"
-      aria-label={`${hh} hours ${mm} minutes until the next song`}
-      className="h-5 text-[13px] tracking-[0.04em] tabular-nums opacity-75 transition-colors duration-500"
-      style={{ color }}
-    >
-      next song in {two(hh)}:{two(mm)}:{two(ss)}
+    <div className="h-5 text-[13px] tracking-[0.04em] tabular-nums opacity-75 transition-colors duration-500" style={{ color }}>
+      {n} {n === 1 ? "song" : "songs"} today
     </div>
   );
 }
