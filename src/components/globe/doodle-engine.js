@@ -75,6 +75,7 @@ function tower(p,w,h,depth){const x=-w/2,y=-h,col=pick(p.walls);base(rectPoly(x,
   if(top==='dome'){const r=w*.42;wash([[-r,y],[r,y],[r*.7,y-r*.7],[0,y-r],[-r*.7,y-r*.7]],pick(p.roofs),.6);ctx.beginPath();ctx.arc(rnd(-1,1),y,r,Math.PI,0);ctx.strokeStyle=INK;ctx.lineWidth=LW;ctx.stroke();seg(0,y-r,0,y-r-rnd(25,55),LW*.9)}
   if(top==='spire'){wash([[-w*.3,y],[w*.3,y],[0,y-rnd(40,90)]],INK,.85);inkLine([[-w*.3,y],[0,y-70],[w*.3,y]])}
   if(top==='step'){const w2=w*.6,h2=rnd(20,50);base(rectPoly(-w2/2,y-h2,w2,h2));wash(rectPoly(-w2/2,y-h2,w2,h2),col,.6);inkRect(-w2/2,y-h2,w2,h2);seg(0,y-h2,0,y-h2-rnd(15,40))}
+  if(XM&&!depth)xmR(xseed(15),()=>{if(R()<.6){xmasString(x+2,y+3,-x-2,y+3,4,9);if(R()<.4){xmasString(x+3,y+4,x+3,y+Math.min(h*.6,160),0,11);xmasString(-x-3,y+4,-x-3,y+Math.min(h*.6,160),0,11)}}});
 }
 function rowhouse(p,w,h,depth){const x=-w/2,y=-h,col=pick(p.walls),roof=pick(p.roofs),rh=rnd(18,34);base(rectPoly(x,y,w,h));
   wash(rectPoly(x,y,w,h),col,depth?.45:.75);inkRect(x,y,w,h);
@@ -82,7 +83,7 @@ function rowhouse(p,w,h,depth){const x=-w/2,y=-h,col=pick(p.walls),roof=pick(p.r
   const rows=Math.max(1,Math.floor((h-30)/26)),cols=Math.max(2,Math.floor(w/20));
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const ww=9,hh=12,xx=x+(c+.5)*w/cols-ww/2,yy=y+10+r*26;ctx.fillStyle='rgba(40,40,50,.55)';ctx.fillRect(xx+1.5,yy+1.5,ww-3,hh-3);inkRect(xx,yy,ww,hh,LW*.7);lit(xx+1,yy+1,ww-2,hh-2)}
   if(chance(.7)){const dx=rnd(-w/4,w/4);ctx.beginPath();ctx.moveTo(dx-5,0);ctx.lineTo(dx-5,-12);ctx.arc(dx,-12,5,Math.PI,0);ctx.lineTo(dx+5,0);ctx.fillStyle=p.door;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=LW*.8;ctx.stroke();if(!depth)xmasDoor(dx,-9,3.8,7,.6)}
-  if(!depth)xmasEave(x,w/2,y,8,.45);
+  if(!depth)xmasEave(x,w/2,y,8,.75);
 }
 function church(p,w,h){const x=-w/2,y=-h;base(rectPoly(x,y,w,h));wash(rectPoly(x,y,w,h),pick(p.walls),.75);inkRect(x,y,w,h);const sh=rnd(50,90);const sp=[[x-3,y],[-x+3,y],[0,y-sh]];base(sp);wash(sp,pick(p.roofs),.85);inkLine([...sp,sp[0]]);seg(0,y-sh,0,y-sh-14,LW*.8);
   for(let r=0;r<3;r++){const yy=y+14+r*28;if(yy>-20)break;inkRect(-4,yy,8,14,LW*.7)}}
@@ -185,10 +186,11 @@ function bush(){const w=rnd(40,95),h=rnd(26,50),n=noise1(),pts=[];for(let i=0;i<
   base(pts);wash(pts,pick(['#8fae7a','#a3b77f','#7d9c6c','#b5b56d']),.95,.5);inkLine(pts,LW*.9);for(let i=0;i<5;i++){const x=rnd(-w/3,w/3),y=rnd(-h*.8,-6);seg(x,y,x+rnd(-4,4),y+5,LW*.6)}
   if(chance(.4))for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(rnd(-w/3,w/3),rnd(-h*.8,-8),2.4,0,7);ctx.fillStyle=pick(['#c8553d','#e9b949','#f0b7a4']);ctx.fill()}}
 function lamp(){const h=rnd(130,160);seg(0,0,0,-h,LW*1.1);seg(0,-h,8,-h-6,LW*.9);const lp=[[2,-h-4],[16,-h-4],[14,-h+12],[4,-h+12]];wash(lp,'#f3d27a',.9,.3);inkLine([...lp,lp[0]],LW*.8);
-  if(LCTX){const m=ctx.getTransform();LCTX.setTransform(m);const g=LCTX.createRadialGradient(9,-h+6,2,9,-h+6,44);g.addColorStop(0,'rgba(255,214,120,.85)');g.addColorStop(1,'rgba(255,190,90,0)');LCTX.fillStyle=g;LCTX.fillRect(-40,-h-40,100,100);LCTX.fillStyle='#fff0b8';LCTX.fillRect(4,-h-2,10,12)}}
+  if(LCTX){const m=ctx.getTransform();LCTX.setTransform(m);const g=LCTX.createRadialGradient(9,-h+6,2,9,-h+6,44);g.addColorStop(0,'rgba(255,214,120,.85)');g.addColorStop(1,'rgba(255,190,90,0)');LCTX.fillStyle=g;LCTX.fillRect(-40,-h-40,100,100);LCTX.fillStyle='#fff0b8';LCTX.fillRect(4,-h-2,10,12)}
+  if(XM)xmR(xseed(18),()=>{for(let y=-8;y>-h+22;y-=14)xmasString(-4,y,4,y-7,0,4,LW*.35,5);xmasWreath(0,-h*.55,5)})}
 function bench(){const w=rnd(44,60);wash(rectPoly(-w/2,-16,w,5),'#b5835a',.9,.3);inkRect(-w/2,-16,w,5,LW*.8);seg(-w/2+5,-11,-w/2+5,0,LW*.8);seg(w/2-5,-11,w/2-5,0,LW*.8);
   seg(-w/2+2,-26,w/2-2,-26,LW*.8);seg(-w/2+2,-32,w/2-2,-32,LW*.8);seg(-w/2+6,-34,-w/2+6,-16,LW*.7);seg(w/2-6,-34,w/2-6,-16,LW*.7);}
-function fence(){const w=rnd(60,130);for(let x=-w/2;x<=w/2;x+=9){inkLine([[x,0],[x,-28],[x+2.5,-32],[x+5,-28],[x+5,0]],LW*.7)}seg(-w/2,-10,w/2+5,-10,LW*.8);seg(-w/2,-22,w/2+5,-22,LW*.8)}
+function fence(){const w=rnd(60,130);for(let x=-w/2;x<=w/2;x+=9){inkLine([[x,0],[x,-28],[x+2.5,-32],[x+5,-28],[x+5,0]],LW*.7)}seg(-w/2,-10,w/2+5,-10,LW*.8);seg(-w/2,-22,w/2+5,-22,LW*.8);if(XM)xmR(xseed(20),()=>{if(R()<.7)xmasString(-w/2,-28,w/2+5,-28,4,8,LW*.4,6)})}
 function planter(){const w=rnd(30,46);base(rectPoly(-w/2,-16,w,16));wash(rectPoly(-w/2,-16,w,16),'#c9744a',.9,.4);inkRect(-w/2,-16,w,16,LW*.8);for(let i=0;i<6;i++){const x=rnd(-w/2+4,w/2-4),h=rnd(8,20);seg(x,-16,x+rnd(-2,2),-16-h,LW*.6);ctx.beginPath();ctx.arc(x,-16-h,3.2,0,7);ctx.fillStyle=pick(['#c8553d','#e9b949','#f0b7a4','#8e8fd6','#fbf8f1']);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.8;ctx.stroke()}}
 function hydrant(){const p=[[-6,0],[6,0],[6,-18],[3,-24],[-3,-24],[-6,-18]];base(p);wash(p,'#c8553d',.95,.3);inkLine([...p,p[0]],LW*.8);seg(-9,-14,9,-14,LW*.8)}
 function mailbox(){seg(0,0,0,-30,LW);const b=rectPoly(-9,-48,18,18);base(b);wash(b,'#5f8fd8',.9,.3);inkRect(-9,-48,18,18,LW*.8)}
@@ -203,7 +205,7 @@ function buildFront(seed){
   const tot=FKINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of FKINDS){if((r-=w)<0)return k}return'bush'};
   const items=[];let x=rnd(0,40),lastLamp=-999;
   while(x<Lf){let k=pickK();if(x-lastLamp>320)k='lamp';if(k==='lamp')lastLamp=x;items.push({x,k,s:Math.floor(R()*1e9)});x+=rnd(40,120)}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');(FFN[it.k]||XFN[it.k])();LCTX=null;ctx.restore()};
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(FFN[it.k]||XFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
   for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
@@ -355,7 +357,7 @@ function frame(dt,t){
   if(playing&&!drag)off=(off+speed*dt)%L;if(!drag&&Math.abs(fling)>1){off+=fling*dt;fling*=Math.pow(.05,dt)}
   off=(off%L+L)%L;const offF=(off*1.35)%Lf,offB=(off*.5)%Lb;const cx=CW/2,cy=GYc+Rg;
   GLm.clear();GLm.draw(backTex,{Rg:Rg+10,off:offB,L:Lb,G:Gb,TH:THb,A:.75});GLm.draw(city.tex,{Rg,off,L,G,TH});GLf.clear();GLf.draw(front.tex,{Rg:Rg-FRONT,off:offF,L:Lf,G:Gf,TH:THf});
-  const la=LIGHTS[M.phase]*(overcast(M.kind)&&M.phase==='day'?.3:1);if(la>0||litOn){GLl.clear();litOn=la>0}if(la>0){GLl.draw(city.ltex,{Rg,off,L,G,TH,A:la});GLl.erase(front.mask,{Rg:Rg-FRONT,off:offF,L:Lf,G:Gf,TH:THf});GLl.draw(front.ltex,{Rg:Rg-FRONT,off:offF,L:Lf,G:Gf,TH:THf,A:la})}
+  const la=LIGHTS[M.phase]*(overcast(M.kind)&&M.phase==='day'?.3:1);if(la>0||litOn){GLl.clear();litOn=la>0}if(la>0){if(city.bl){GLl.draw(city.bl,{Rg:Rg+10,off:offB,L:Lb,G:Gb,TH:THb,A:la});GLl.erase(city.mask,{Rg,off,L,G,TH})}GLl.draw(city.ltex,{Rg,off,L,G,TH,A:la});GLl.erase(front.mask,{Rg:Rg-FRONT,off:offF,L:Lf,G:Gf,TH:THf});GLl.draw(front.ltex,{Rg:Rg-FRONT,off:offF,L:Lf,G:Gf,TH:THf,A:la})}
   const cc=cloudC.getContext('2d');cc.setTransform(1,0,0,1,0,0);cc.clearRect(0,0,cloudC.width,cloudC.height);cc.setTransform(dpr*kc,0,0,dpr*kc,0,0);
   for(const c of clouds){if(playing)c.x+=c.v*dt*(severe(M.kind)?2.5:1);if(c.x>CW+200)c.x=-340;cc.drawImage(c.s.img,c.x,c.y,340*c.sc,170*c.sc)}
   let f=fxC.getContext('2d');f.setTransform(1,0,0,1,0,0);f.clearRect(0,0,fxC.width,fxC.height);f.setTransform(dpr*kc,0,0,dpr*kc,0,0);
@@ -506,7 +508,7 @@ function cabin(primary,big){const w=big?rnd(110,150):rnd(54,84),h=big?rnd(58,76)
   base(rectPoly(chx-5,ytop,10,y-ytop+2));wash(rectPoly(chx-5,ytop,10,y-ytop+2),MP.stone,.9,.3);inkRect(chx-5,ytop,10,y-ytop+2,LW*.7);
   if(primary){const m=ctx.getTransform();SMOKE.push({x:m.e+chx*m.a,top:G-(m.f+ytop*m.d),ph:Math.random()})}
   base(rectPoly(x,y,w,h));wash(rectPoly(x,y,w,h),col,.85,.5);inkRect(x,y,w,h);for(let yy=y+7;yy<-3;yy+=7)seg(x+2,yy,x+w-2,yy,LW*.4);
-  const rp=[[x-6,y],[-x+6,y],[0,y-rh]];base(rp);wash(rp,roof,.88,.4);inkLine([...rp,rp[0]]);xmasEave(x-4,-x+4,y,3,.75);
+  const rp=[[x-6,y],[-x+6,y],[0,y-rh]];base(rp);wash(rp,roof,.88,.4);inkLine([...rp,rp[0]]);xmasEave(x-4,-x+4,y,3,.95);
   const rows=big?2:1,cols=big?4:2;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const wx=x+(c+.5)*w/cols-5,wy=y+9+r*24;if(!big&&c===0&&chance(.5))continue;
     ctx.fillStyle='rgba(40,40,50,.55)';ctx.fillRect(wx+1,wy+1,8,8);inkRect(wx,wy,10,10,LW*.6);seg(wx+5,wy,wx+5,wy+10,LW*.4);lit(wx+1,wy+1,8,8)}
   const dx=rnd(-w/4,w/4);base(rectPoly(dx-5,-15,10,15));ctx.fillStyle=pick(['#8a3d3d','#3b3f6e','#c8553d']);ctx.fillRect(dx-5,-15,10,15);inkRect(dx-5,-15,10,15,LW*.7);xmasDoor(dx,-9,3.8,4)}
@@ -617,7 +619,7 @@ function makeTrucks(seed){const out=[];for(let i=0;i<6;i++){const s=newCanvas(13
 function boulder(){rocks()}
 function flowers(){for(let i=0;i<9;i++){const x=rnd(-22,22),h=rnd(8,24);seg(x,0,x+rnd(-3,3),-h,LW*.5);ctx.beginPath();ctx.arc(x,-h,3,0,7);ctx.fillStyle=pick(['#c8553d','#e9b949','#f0b7a4','#8e8fd6','#fbf8f1']);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.7;ctx.stroke()}}
 function stump(){const p=rectPoly(-10,-16,20,16);base(p);wash(p,'#a8714a',.9,.3);inkRect(-10,-16,20,16,LW*.8);ctx.beginPath();ctx.ellipse(0,-16,10,3.5,0,0,7);ctx.fillStyle='#e6c79c';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=LW*.7;ctx.stroke()}
-function railFence(){const w=rnd(80,140);for(let x=-w/2;x<=w/2;x+=w/3){seg(x,0,x,-30,LW*.9)}inkLine([[-w/2,-24],[w/2,-20]],LW*.8);inkLine([[-w/2,-12],[w/2,-10]],LW*.8)}
+function railFence(){const w=rnd(80,140);for(let x=-w/2;x<=w/2;x+=w/3){seg(x,0,x,-30,LW*.9)}inkLine([[-w/2,-24],[w/2,-20]],LW*.8);inkLine([[-w/2,-12],[w/2,-10]],LW*.8);if(XM)xmR(xseed(21),()=>{if(R()<.6)for(let x=-w/2;x<w/2-1;x+=w/3)xmasString(x,-30,x+w/3,-30,6,8,LW*.4,6)})}
 function trailSign(){seg(-10,0,-10,-44,LW);seg(10,0,10,-44,LW);const b=rectPoly(-22,-56,44,18);base(b);wash(b,'#b5835a',.9,.3);inkRect(-22,-56,44,18,LW*.8);ctx.fillStyle=INK;ctx.font='700 11px '+HANDF;ctx.textAlign='center';ctx.fillText('TRAIL',0,-43)}
 function campfire(){for(let i=0;i<5;i++){const x=-14+i*7;ctx.beginPath();ctx.arc(x,-2,3,0,7);ctx.fillStyle=MP.stone;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.8;ctx.stroke()}
   seg(-12,-2,10,-8,LW*.9);seg(12,-2,-10,-8,LW*.9);{const m=ctx.getTransform();const fx=((Math.round(m.e)%Lf)+Lf)%Lf;if(!CAMPS.some(c=>Math.abs(c.x-fx)<4))CAMPS.push({x:fx,ph:Math.random()*6})}
@@ -637,7 +639,7 @@ function buildMountainFront(seed){CAMPS=[];
   const c=newCanvas(Lf+B,THf),lc=newCanvas(Lf+B,THf);ctx=c.getContext('2d');W=c.width;H=c.height;
   const tot=MFKINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of MFKINDS){if((r-=w)<0)return k}return'bush'};
   const items=[];let x=rnd(0,40);const campX=rnd(.2,.7)*Lf;let didCamp=false;while(x<Lf){let k=pickK();if(!didCamp&&x>campX){k='campsite';didCamp=true}items.push({x:x+(k==='campsite'?50:0),k,s:Math.floor(R()*1e9)});x+=rnd(45,130)+(k==='campsite'?110:0)}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');(MFFN[it.k]||XFN[it.k])();LCTX=null;ctx.restore()};
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(MFFN[it.k]||XFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
   for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
@@ -763,9 +765,10 @@ function makeVehicles(seed,kinds,lanes,n=6){const out=[];for(let i=0;i<n;i++){co
 // ---------- shared drawings
 const LEAF={summer:['#8fae7a','#7d9c6c','#a3b77f','#6b8f73'],spring:['#a3c27f','#b5c98a','#8fb07a','#f0b7a4'],fall:['#e39a3b','#c9744a','#e9b949','#c8553d','#b5835a','#a3b77f'],winter:null};
 function roundTree(h,cols){cols=cols===undefined?LEAF[season()]:cols;seg(0,0,rnd(-2,2),-h*.55,LW*1.1);
-  if(!cols){ctx.save();ctx.translate(0,-h*.4);tree(h*.3,rnd(-.1,.1),5);ctx.restore();return}
+  if(!cols){ctx.save();ctx.translate(0,-h*.4);tree(h*.3,rnd(-.1,.1),5);ctx.restore();if(XM)xmR(xseed(16),()=>{if(R()<.55)for(let i=0;i<3;i++){const y=-h*(.5+i*.13),ww=h*(.2-i*.04);xmasString(-ww,y+ww*.15,ww,y-ww*.15,2.5,8,LW*.35,6)}});return}
   const r=h*rnd(.26,.34),cy=-h+r;inkPoly(blobPts(0,cy,r,r*rnd(.85,1),20,.14),pick(cols),.92,LW*.85,.5);
-  for(let i=0;i<5;i++){const x=rnd(-r*.6,r*.6),y=cy+rnd(-r*.6,r*.5);seg(x,y,x+rnd(-3,3),y+5,LW*.5)}}
+  for(let i=0;i<5;i++){const x=rnd(-r*.6,r*.6),y=cy+rnd(-r*.6,r*.5);seg(x,y,x+rnd(-3,3),y+5,LW*.5)}
+  if(XM)xmR(xseed(17),()=>{if(R()<.5)for(let i=-1;i<=1;i++){const y=cy+i*r*.45,ww=r*Math.sqrt(1-(i*.45)**2)*.85;xmasString(-ww,y-ww*.2,ww,y+ww*.2,3,8,LW*.35,6)}})}
 function birch(h){const w=rnd(5,7),lean=rnd(-6,6),tr=[[-w/2,0],[w/2,0],[w/2+lean,-h],[-w/2+lean,-h]];inkPoly(tr,'#f3efe6',.9,LW*.7,.2);
   for(let y=-8;y>-h+6;y-=rnd(8,16)){const xx=lean*(-y/h);seg(xx-w/2,y,xx-w/2+rnd(2,4),y,LW*.8)}
   const s=season(),cols=s==='fall'?['#e9b949','#e8c86a','#e39a3b']:s==='winter'?null:['#a3c27f','#b5c98a','#8fae7a'];
@@ -779,7 +782,7 @@ function house(primary,o={}){const two=o.two!==undefined?o.two:chance(.45),w=o.w
   const roofY=cx=>style==='gable'?y-rh*(1-Math.abs(cx)/(w/2+6)):style==='hip'?y-rh*.8:y-rh*.5;
   const chx=rnd(-w*.3,w*.3),cht=roofY(chx)-rnd(10,16);if(o.chimney!==false&&chance(.7)){inkPoly(rectPoly(chx-5,cht,10,y-cht+4),'#b4532f',.9,LW*.8,.3);if(primary&&chance(o.smoke||.5))smokeAt(chx,cht)}
   inkPoly(rectPoly(x,y,w,h),col,al,LW);
-  let rp;if(style==='gable')rp=[[x-6,y],[-x+6,y],[0,y-rh]];else if(style==='hip')rp=[[x-6,y],[-x+6,y],[-x-w*.18,y-rh*.8],[x+w*.18,y-rh*.8]];else rp=[[x-6,y],[-x+6,y],[w*.18,y-rh],[x-2,y-rh*.32]];inkPoly(rp,roof,.85,LW);xmasEave(x-3,-x+3,y,1);
+  let rp;if(style==='gable')rp=[[x-6,y],[-x+6,y],[0,y-rh]];else if(style==='hip')rp=[[x-6,y],[-x+6,y],[-x-w*.18,y-rh*.8],[x+w*.18,y-rh*.8]];else rp=[[x-6,y],[-x+6,y],[w*.18,y-rh],[x-2,y-rh*.32]];inkPoly(rp,roof,.85,LW);xmasEave(x-3,-x+3,y,1,.95);
   const rows=two?2:1,cols=Math.max(2,Math.floor(w/26)),dc=Math.floor(R()*cols);
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const xx=x+(c+.5)*w/cols;if(r===rows-1&&c===dc){const dp=rectPoly(xx-6,-20,12,20);inkPoly(dp,pick(HOUSEC.doors),.95,LW*.8,.2);xmasDoor(xx,-12,4.4,2);continue}
     const yy=y+10+r*30,ww=12,hh=14;ctx.fillStyle='rgba(40,40,50,.45)';ctx.fillRect(xx-ww/2+1.5,yy+1.5,ww-3,hh-3);inkRect(xx-ww/2,yy,ww,hh,LW*.7);seg(xx,yy+1,xx,yy+hh-1,LW*.4);lit(xx-ww/2+1,yy+1,ww-2,hh-2)}
@@ -798,7 +801,7 @@ function genericFront(seed,salt,KINDS,FN,ground,forced=[],walker=person,tufts=1)
   const tot=KINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of KINDS){if((r-=w)<0)return k}return KINDS[0][0]};
   const fx=forced.map(f=>({k:f[0],x:f[1]*Lf,w:f[2]||0,done:false}));const items=[];let x=rnd(0,40);
   while(x<Lf){let k=pickK(),w=0;const f=fx.find(q=>!q.done&&x>q.x);if(f){k=f.k;w=f.w;f.done=true}items.push({x:x+w/2,k,s:Math.floor(R()*1e9)});x+=rnd(45,130)+w}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');(FN[it.k]||XFN[it.k])();LCTX=null;ctx.restore()};
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(FN[it.k]||XFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
   for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
@@ -827,7 +830,7 @@ function stiltCottage(primary){const w=rnd(62,90),h=rnd(36,48),st=rnd(16,24),col
   for(const sx of[-w/2+6,-w/6,w/6,w/2-6])seg(sx,0,sx,-st,LW*.9);seg(-w/2+6,-st*.5,w/2-6,-st*.15,LW*.5);
   const y=-st-h;if(chance(.4)){const cx=rnd(-w*.25,w*.25);inkPoly(rectPoly(cx-5,y-34,10,30),'#b4532f',.9,LW*.8,.3);if(primary&&chance(.5))smokeAt(cx,y-34)}
   inkPoly(rectPoly(-w/2,y,w,h),col,.8,LW);ctx.save();ctx.globalAlpha=.45;for(let yy=y+7;yy<-st-3;yy+=7)seg(-w/2+3,yy,w/2-3,yy,LW*.3);ctx.restore();
-  const rh=rnd(22,30),rp=[[-w/2-6,y],[w/2+6,y],[0,y-rh]];inkPoly(rp,roof,.85,LW);xmasEave(-w/2-3,w/2+3,y,9);inkCircle(0,y-rh*.42,4.5,'rgba(255,255,255,.6)',LW*.6);
+  const rh=rnd(22,30),rp=[[-w/2-6,y],[w/2+6,y],[0,y-rh]];inkPoly(rp,roof,.85,LW);xmasEave(-w/2-3,w/2+3,y,9,.95);inkCircle(0,y-rh*.42,4.5,'rgba(255,255,255,.6)',LW*.6);
   const n=Math.max(2,Math.floor(w/26));for(let c=0;c<n;c++){const xx=-w/2+(c+.5)*w/n;if(c===n-1){inkPoly(rectPoly(xx-5,-st-20,10,20),pick(HOUSEC.doors),.95,LW*.7,.2);xmasDoor(xx,-st-12,3.8,10);continue}ctx.fillStyle='rgba(40,40,50,.45)';ctx.fillRect(xx-5,y+10,10,12);inkRect(xx-6,y+9,12,14,LW*.7);lit(xx-5,y+10,10,12)}
   seg(-w/2-10,-st,w/2+4,-st,LW*.9);inkLine([[w/2+4,-st],[w/2+22,0]],LW*.8);for(let k=1;k<4;k++){const t=k/4;seg(w/2+4+18*t-4,-st+st*t,w/2+4+18*t+3,-st+st*t,LW*.5)}}
 function beachHuts(){const n=Math.round(rnd(3,5));for(let i=0;i<n;i++){const x=-n*13+i*26,h=rnd(28,34);const col=pick(['#c8553d','#7fb0e6','#e9b949','#9fb38a','#f0b7a4','#f3efe6']);
@@ -996,7 +999,8 @@ function cornerStore(){const w=rnd(90,110),h=rnd(50,58),col=pick(['#e8c86a','#f0
   ctx.fillStyle='rgba(40,40,50,.35)';ctx.fillRect(-w/2+8,-30,w*.5,24);inkRect(-w/2+8,-30,w*.5,24,LW*.7);lit(-w/2+9,-29,w*.5-2,22);lit(-w/2+9,-29,w*.5-2,22);glowAt(-w/2+8+w*.25,-18,40,'255,214,120',.5);inkRect(w/2-26,-28,16,28,LW*.7)}
 function swingSet(){inkLine([[-30,0],[-22,-50],[-14,0]],LW*.8);inkLine([[30,0],[22,-50],[14,0]],LW*.8);seg(-22,-50,22,-50,LW*.9);for(const x of[-10,8]){seg(x-3,-50,x-3,-16,LW*.4);seg(x+3,-50,x+3,-16,LW*.4);inkPoly(rectPoly(x-5,-17,10,3),'#c8553d',.95,LW*.4,.1)}}
 function hoop(){seg(0,0,0,-74,LW*1.1);inkPoly(rectPoly(-2,-92,26,20),'#fbf8f1',.9,LW*.7,.2);inkRect(6,-86,10,8,LW*.4);ctx.beginPath();ctx.ellipse(11,-75,7,2.4,0,0,7);ctx.strokeStyle='#c8553d';ctx.lineWidth=LW*.8;ctx.stroke();for(let i=-2;i<=2;i++)seg(11+i*3,-75,11+i*2,-66,LW*.3)}
-function picketWhite(){const w=rnd(70,130);seg(-w/2,-10,w/2,-10,LW*.7);seg(-w/2,-22,w/2,-22,LW*.7);for(let x=-w/2;x<=w/2;x+=9){const p=[[x,0],[x+6,0],[x+6,-28],[x+3,-33],[x,-28]];inkPoly(p,'#fbf8f1',.95,LW*.55,.1)}}
+function picketWhite(){const w=rnd(70,130);seg(-w/2,-10,w/2,-10,LW*.7);seg(-w/2,-22,w/2,-22,LW*.7);for(let x=-w/2;x<=w/2;x+=9){const p=[[x,0],[x+6,0],[x+6,-28],[x+3,-33],[x,-28]];inkPoly(p,'#fbf8f1',.95,LW*.55,.1)}
+  if(XM)xmR(xseed(19),()=>{if(R()<.6)xmasString(-w/2,-27,w/2+6,-27,4,8,LW*.4,6)})}
 function bins(){for(const[x,col]of[[-9,'#7f9468'],[9,'#5f8fd8']]){inkPoly([[x-8,0],[x+8,0],[x+9,-26],[x-9,-26]],col,.92,LW*.7,.2);inkPoly(rectPoly(x-10,-30,20,4),col,.95,LW*.6,.1);inkCircle(x-6,-1,2.4,'#3b3a40',.5)}}
 function gnome(){inkPoly([[-7,0],[7,0],[5,-14],[-5,-14]],'#5f8fd8',.95,LW*.6,.1);inkCircle(0,-17,4,'#f3dcc6',LW*.5);inkPoly([[-5,-18],[5,-18],[0,-34]],'#c8553d',.95,LW*.6,.1);inkPoly([[-4,-16],[4,-16],[0,-8]],'#fbf8f1',.95,LW*.4,.1)}
 function kidWagon(){inkPoly(rectPoly(-16,-16,32,10),'#c8553d',.95,LW*.7);inkCircle(-10,-5,5,'#3b3a40',.6);inkCircle(10,-5,5,'#3b3a40',.6);inkLine([[16,-12],[30,-26]],LW*.6)}
@@ -1082,7 +1086,7 @@ function pricklyPear(){const pads=[[0,-14,12,15],[-12,-34,9,12],[12,-36,10,12],[
   if(chance(.7))for(let k=0;k<3;k++)inkCircle(rnd(-8,14),-28-k*12,2.6,'#e59a8f',.4)}
 function barrel(){const r=rnd(10,15);inkPoly(blobPts(0,-r,r,r*1.05,16,.04),'#8fae7a',.92,LW*.7,.2);for(let i=-2;i<=2;i++)inkLine([[i*r*.35,-1],[i*r*.42,-r],[i*r*.3,-r*1.9]],LW*.35);for(let k=0;k<4;k++)inkCircle(-6+k*4,-r*2+1,2.2,pick(['#e9b949','#c8553d']),.4)}
 function skull(){const p=[[-10,-2],[10,-2],[12,-10],[6,-16],[-6,-16],[-12,-10]];inkPoly(p,'#fbf8f1',.95,LW*.7,.1);inkCircle(-4,-10,2,'#3b3a40',.4);inkCircle(4,-10,2,'#3b3a40',.4);inkLine([[-10,-14],[-22,-18],[-26,-26]],LW*.9);inkLine([[10,-14],[22,-18],[26,-26]],LW*.9)}
-function wireFence(){const w=rnd(90,140);for(let x=-w/2;x<=w/2;x+=w/3)seg(x,0,x+rnd(-2,2),-34,LW*.9);for(const y of[-12,-22,-31]){seg(-w/2,y,w/2,y+rnd(-2,2),LW*.35);for(let x=-w/2+8;x<w/2;x+=14){seg(x-2,y-2,x+2,y+2,LW*.3);seg(x-2,y+2,x+2,y-2,LW*.3)}}}
+function wireFence(){const w=rnd(90,140);for(let x=-w/2;x<=w/2;x+=w/3)seg(x,0,x+rnd(-2,2),-34,LW*.9);for(const y of[-12,-22,-31]){seg(-w/2,y,w/2,y+rnd(-2,2),LW*.35);for(let x=-w/2+8;x<w/2;x+=14){seg(x-2,y-2,x+2,y+2,LW*.3);seg(x-2,y+2,x+2,y-2,LW*.3)}}if(XM)xmR(xseed(22),()=>{if(R()<.6)for(let x=-w/2;x<w/2-1;x+=w/3)xmasString(x,-34,x+w/3,-34,6,8,LW*.4,6)})}
 function tumbleStatic(){ctx.save();ctx.translate(0,-14);for(let i=0;i<18;i++){const a=rnd(0,6.28),b=a+rnd(1,2.6),r=rnd(6,14);ctx.beginPath();ctx.arc(rnd(-2,2),rnd(-2,2),r,a,b);ctx.strokeStyle=i%3?'#8a6a4c':INK;ctx.lineWidth=LW*.45;ctx.stroke()}ctx.restore()}
 function agave(){for(let i=0;i<9;i++){const a=-Math.PI/2+(i-4)*.32,h=rnd(18,30);inkPoly([[-3+i*.4-2,0],[Math.cos(a)*h,Math.sin(a)*h],[3+i*.4-2,0]],pick(['#9fb3a8','#8fae9a','#a9bfa4']),.92,LW*.5,.1)}}
 function routeSign(){seg(0,0,0,-58,LW);inkPoly([[-14,-84],[14,-84],[14,-66],[0,-58],[-14,-66]],'#fbf8f1',.95,LW*.8,.1);inkText(pick(['66','89','93','191']),0,-68,12)}
@@ -1415,7 +1419,8 @@ let XMAS_Q=(()=>{try{return new URLSearchParams(location.search).get('holiday')}
 function xmasOn(){if(XMAS_Q==='off')return false;if(XMAS_Q==='xmas'||XMAS_Q==='christmas')return true;const d=INPUT.date||new Date();const m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
 // a decoration's own random stream, seeded by where it sits on the strip
 // (so the seam copy of a house gets the same lights as the original)
-function xseed(salt){const m=ctx.getTransform();return Math.floor((((m.e%LPER)+LPER)%LPER)*31+m.f*7)+salt*7919}
+let XSEED=null;
+function xseed(salt){if(XSEED!=null)return XSEED*13+salt*7919;const m=ctx.getTransform();return Math.floor((((m.e%LPER)+LPER)%LPER)*31+m.f*7)+salt*7919}
 function xmR(seed,fn){const kR=R,kn=nz;R=mulberry(seed);nz=noise1();try{fn()}finally{R=kR;nz=kn}}
 const XB=['#d8402f','#e9b949','#4f9a5a','#5f8fd8','#f3efe6'];
 const XBG={'#d8402f':'255,96,72','#e9b949':'255,214,120','#4f9a5a':'150,235,150','#5f8fd8':'140,185,255','#f3efe6':'255,246,220'};
@@ -1435,6 +1440,17 @@ function xmasEave(x0,x1,y,salt,p=.7){if(!XM)return;xmR(xseed(salt),()=>{if(R()<p
 function xmasDoor(x,y,r,salt,p=.75){if(!XM)return;xmR(xseed(salt),()=>{if(R()<p)xmasWreath(x,y,r)})}
 // farolitos: paper bags with a candle inside, lined along a flat adobe roof
 function farolitos(x0,x1,y){for(let x=x0;x<=x1;x+=9){const b=[[x-2.6,y],[x+2.6,y],[x+2.2,y-6.5],[x-2.2,y-6.5]];base(b);wash(b,'#ecd3a0',.95,.15);inkLine([...b,b[0]],LW*.35);glowAt(x,y-3.5,10,'255,200,110',.9)}}
+// far off: little strings and lit windows along the distant skyline (drawn on their own layer, night only)
+function xmasBackLights(bk,seed){const w=bk.width,h=bk.height,a=bk.getContext('2d').getImageData(0,0,w,h).data,c=newCanvas(w,h),x=c.getContext('2d'),r=mulberry(seed+777),gY=Math.round(Gb*BS)-1;
+  const top=px=>{for(let y=0;y<gY;y++)if(a[(y*w+px)*4+3]>200)return y;return gY};
+  const dot=(px,py,col,rad)=>{const g=x.createRadialGradient(px,py,0,px,py,rad);g.addColorStop(0,`rgba(${col},1)`);g.addColorStop(.35,`rgba(${col},.75)`);g.addColorStop(1,`rgba(${col},0)`);x.fillStyle=g;x.fillRect(px-rad,py-rad,rad*2,rad*2)};
+  const cols=Object.values(XBG),n=Math.round(w/7);
+  const city=SCENE==='city',band=Math.round(gY*.72);
+  for(let i=0;i<n;i++){const px=Math.floor(r()*w),t=top(px);if(t>=gY-1)continue;const y0=city?t+3:Math.max(t+3,band);if(y0>=gY-1)continue;const py=y0+r()*(gY-1-y0);
+    if(city){dot(px,py,r()<.5?'255,214,140':cols[Math.floor(r()*5)],1);continue}
+    if(r()<.55){const len=4+r()*6,k=Math.round(len/1.4),o=Math.floor(r()*5);for(let j=0;j<k;j++){const f=j/(k-1||1);dot(px+f*len,py+Math.sin(Math.PI*((f*2)%1))*.7,cols[(j+o)%5],1.2)}}
+    else dot(px,py,'255,214,140',1.1)}
+  return c}
 // ---- foreground pieces (drawn at the foreground's scale, y=0 is the ground)
 function xmasTree(){const h=rnd(100,124),w=h*.62,col=pick(['#5f8a5a','#4f7f4f','#6b8f5f']);
   const tr=rectPoly(-5,-12,10,12);inkPoly(tr,'#8a5a3c',.92,LW*.7,.2);
@@ -1553,7 +1569,8 @@ function makeBirds(){const out=[];for(let i=0;i<5;i++){const fr=[];for(let f=0;f
 let SCENE=null;
 function buildAll(){XM=xmasOn();TOWER=null;SMOKE=[];EVS=[];CAMPS=[];ANIMS=[];LAKES=[];GONDOLA=null;SKI=null;const[bm,bf,bb]=BUILDERS[SCENE];const c=bm(citySeed),fr=bf(citySeed),bk=bb(citySeed);
   if(city){GLm.free(city.tex);GLl.free(city.ltex);GLf.free(front.tex);GLl.free(front.ltex);GLl.free(front.mask);GLm.free(backTex)}
-  city={tex:GLm.tex(c.strip),ltex:GLl.tex(c.lights),cars:c.cars};front={tex:GLf.tex(fr.strip),ltex:GLl.tex(fr.lights),mask:GLl.tex(fr.strip),walkers:[]};backTex=GLm.tex(bk);fillEv()}
+  if(city&&city.bl){GLl.free(city.bl);GLl.free(city.mask)}
+  city={tex:GLm.tex(c.strip),ltex:GLl.tex(c.lights),cars:c.cars};if(XM){city.bl=GLl.tex(xmasBackLights(bk,citySeed));city.mask=GLl.tex(c.strip)}front={tex:GLf.tex(fr.strip),ltex:GLl.tex(fr.lights),mask:GLl.tex(fr.strip),walkers:[]};backTex=GLm.tex(bk);fillEv()}
 let built=null,ready=false;
 // the scene drifts ~20 px a second, so it's drawn 30 times a second, not 60 (perf, Nov 2026)
 const STEP=1/30-.004;let acc=0;
