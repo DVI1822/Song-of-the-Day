@@ -1942,6 +1942,59 @@ function Globe({
       void openCore(null);
     });
   }, [friendsAsk, launching, openCore]);
+  // a note push ("… left a note on …"): opens that song with its notes up
+  // on the cover. Opened from the push the app loads /?song=<id>&notes=1; a
+  // browser tab that's already open gets the service worker's message. Only
+  // today's songs on the daily Globe can open; anything else just shows it.
+  const [songAsk, setSongAsk] = useState<string | null>(null);
+  const [notesFor, setNotesFor] = useState<string | null>(null);
+  useEffect(() => {
+    const idOf = (url: string) => {
+      const q = new URLSearchParams(url.split("?")[1] ?? "");
+      return q.get("notes") === "1" ? q.get("song") : null;
+    };
+    const q = new URLSearchParams(window.location.search);
+    const first = idOf(window.location.search);
+    if (q.has("song")) {
+      q.delete("song");
+      q.delete("notes");
+      const rest = q.toString();
+      window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+    }
+    if (first) queueMicrotask(() => setSongAsk(first));
+    const fromSw = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      const id = d?.type === "tt-open" && d.url ? idOf(d.url) : null;
+      if (id) setSongAsk(id);
+    };
+    navigator.serviceWorker?.addEventListener("message", fromSw);
+    return () => navigator.serviceWorker?.removeEventListener("message", fromSw);
+  }, []);
+  const openSong = useRef<(id: string) => boolean>(() => false);
+  useEffect(() => {
+    openSong.current = (id) => {
+      const s = m.current;
+      if (s.featOn || s.coreOn || loose) return false;
+      if (myPost?.id === id) {
+        if (!landed) return false;
+        openMine();
+        return true;
+      }
+      const k = friends.findIndex((f, i) => f.post?.id === id && !f.hidden && onDaily.has(i));
+      if (k < 0) return false;
+      pick(k, false);
+      return true;
+    };
+  });
+  useEffect(() => {
+    if (!songAsk || launching) return;
+    // a moment for the Globe to settle after opening
+    const t = setTimeout(() => {
+      setSongAsk(null);
+      if (openSong.current(songAsk)) setNotesFor(songAsk);
+    }, 600);
+    return () => clearTimeout(t);
+  }, [songAsk, launching]);
   if (crownAsk && !launching && hourNow !== null) {
     setCrownAsk(false);
     if (crownDue) setCrownOn(true);
@@ -2628,6 +2681,8 @@ function Globe({
         <Feature
           key={featPost.id}
           post={featPost}
+          openNotes={notesFor === featPost.id}
+          onNotesOpened={() => setNotesFor(null)}
           me={me}
           who={featWho}
           avatar={(feat === ME ? me.avatar_url : feat !== null ? friends[feat]?.avatar_url : null) ?? null}
@@ -2676,6 +2731,8 @@ function Globe({
           <Feature
             key={loose.post.id}
             post={loose.post.id === myPost?.id ? myPost : loose.post}
+            openNotes={notesFor === loose.post.id}
+            onNotesOpened={() => setNotesFor(null)}
             me={me}
             who={!loose.daily && coreWho ? coreWho.display_name : "You"}
             avatar={(loose.daily ? (myAvatar ?? me.avatar_url) : coreData?.profile.avatar_url) ?? null}

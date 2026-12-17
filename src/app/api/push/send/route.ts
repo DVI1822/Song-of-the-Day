@@ -6,7 +6,8 @@ import { apnsReady, sendApns, type ApnsMessage } from "@/lib/apns";
 // The database calls this every hour with the people to nudge (post at noon
 // and 9 PM, crown a song at 7 PM: that one opens "Who gets your crown?",
 // CrownCall.tsx), and whenever
-// someone likes a song or leaves a note on it, adds you to their globe
+// someone likes a song or leaves a note on it (or on one you've left a note
+// on; opens that song with its notes up), adds you to their globe
 // (opens My Globe > Friends > Add), and when someone posts their
 // song for the friends who have them on their globe (see the push migrations). It's
 // signed with PUSH_SECRET, so nobody else can send anything. Browsers get web
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
   webpush.setVapidDetails("https://mysong.day", pub, priv);
   const message = (s: Sub): ApnsMessage =>
     s.kind === "reaction" || s.kind === "post"
-      ? { title: s.title, body: s.body, tag: s.tag, url: s.tag.startsWith("added-") ? "/?friends=add" : "/" }
+      ? { title: s.title, body: s.body, tag: s.tag, url: reactionUrl(s.tag) }
       : { ...(s.kind === "night" && (s.streak ?? 0) >= 7 ? nightNudge(s.streak!, s.savers ?? 0) : (NUDGE[s.kind] ?? NUDGE.noon)), tag: s.kind === "crown" || s.kind === "crownpost" ? "crown-nudge" : "song-nudge", url: s.kind === "crown" ? "/?crown=1" : "/" };
 
   const apple = subs.filter((s) => s.endpoint.startsWith("apns:"));
@@ -91,6 +92,15 @@ export async function POST(req: Request) {
     apple: apple.length,
     apnsReady: apnsReady(),
   });
+}
+
+// Where tapping a like, note, save… push takes you: someone added you opens
+// My Globe > Friends > Add; a note opens that song with its notes up
+// (GlobeApp: ?song=…&notes=1).
+function reactionUrl(tag: string) {
+  if (tag.startsWith("added-")) return "/?friends=add";
+  if (tag.startsWith("notes-")) return `/?song=${encodeURIComponent(tag.slice(6))}&notes=1`;
+  return "/";
 }
 
 // Which switch in Settings > Notifications a push belongs to

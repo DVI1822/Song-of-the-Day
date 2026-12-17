@@ -71,6 +71,8 @@ export function Feature({
   backdropRef,
   cardRef,
   from,
+  openNotes,
+  onNotesOpened,
 }: {
   post: Post;
   me: Profile;
@@ -121,6 +123,9 @@ export function Feature({
   // opened from a tile off the Globe (today's song under someone's globe):
   // where that tile is. The card grows out of it by itself, with no camera.
   from?: DOMRect;
+  // opened from a note push: put the notes up on the cover once it's in
+  openNotes?: boolean;
+  onNotesOpened?: () => void;
 }) {
   const time = formatTime(post.created_at, timeZone);
   const [crownBurst, setCrownBurst] = useState(0);
@@ -175,6 +180,17 @@ export function Feature({
     setBlurbs({ x: b.left + b.width / 2 - c.left, y: b.top + b.height / 2 - c.top });
   };
   const [likesOpen, setLikesOpen] = useState(false);
+  // opened from a note push: once the card has come in, the note button
+  // jingles and the notes shoot out onto the cover, as if you'd tapped it
+  useEffect(() => {
+    if (!openNotes) return;
+    const t = setTimeout(() => {
+      onNotesOpened?.();
+      document.querySelector<HTMLElement>("[data-note-button]")?.click();
+    }, 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNotes]);
   // the sky the Story starts on: the one outside when you tap share
   const [sharing, setSharing] = useState(false);
 
