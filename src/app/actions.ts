@@ -441,6 +441,18 @@ export async function mayKnow(): Promise<MayKnow[]> {
     .sort((a, b) => b.mutuals.length - a.mutuals.length || a.display_name.localeCompare(b.display_name));
 }
 
+// Take someone off your globe: you stop following them. Tapping the add
+// button again on their globe follows them again (the "added you" push only
+// ever goes out once per pair, so they aren't pinged twice).
+export async function unfollow(profileId: string): Promise<{ error?: string }> {
+  const { supabase, userId } = await getSession();
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("follows").delete().eq("follower_id", userId).eq("following_id", profileId);
+  if (error) return { error: "Couldn't take them off. Try again." };
+  revalidatePath("/", "layout");
+  return {};
+}
+
 // Follow someone and hand back their tile for the Globe.
 export async function follow(profileId: string): Promise<{ friend?: Friend; error?: string }> {
   const { supabase, userId } = await getSession();
@@ -623,13 +635,6 @@ export async function loadCore(userId: string): Promise<Core | null> {
   const { userId: me } = await getSession();
   if (!me) return null;
   return getCore(userId);
-}
-
-export async function unfollow(profileId: string) {
-  const { supabase, userId } = await getSession();
-  if (!userId) redirect("/login");
-  await supabase.from("follows").delete().eq("follower_id", userId).eq("following_id", profileId);
-  revalidatePath("/", "layout");
 }
 
 

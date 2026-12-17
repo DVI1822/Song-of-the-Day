@@ -818,6 +818,53 @@ function Globe({
     [closePanel],
   );
 
+  // People taken off your globe while you're on theirs: they stay in the list
+  // (so every tile keeps its place) until the globe swipes away, then go.
+  const [dropping, setDropping] = useState<ReadonlySet<string>>(() => new Set());
+  const dropNow = useRef<ReadonlySet<string>>(dropping);
+  const setDrop = (id: string, on: boolean) => {
+    const next = new Set(dropNow.current);
+    if (on) next.add(id);
+    else next.delete(id);
+    dropNow.current = next;
+    setDropping(next);
+  };
+  // Once the globe they were taken off is out of sight, they leave the list.
+  // Everyone after them moves down one place, and so does all the motion kept
+  // by place, so each tile comes back in the same spot.
+  const flushDrops = useCallback(() => {
+    const ids = dropNow.current;
+    if (!ids.size) return;
+    const list = live.current.friends;
+    const gone = list.flatMap((f, i) => (ids.has(f.id) ? [i] : []));
+    dropNow.current = new Set();
+    setDropping(new Set());
+    if (!gone.length) return;
+    const to = (k: number) => (k === ME ? ME : gone.includes(k) ? null : k - gone.filter((g) => g < k).length);
+    const remap = <V,>(map: Map<number, V>) => {
+      const next = new Map<number, V>();
+      for (const [k, v] of map) {
+        const j = to(k);
+        if (j !== null) next.set(j, v);
+      }
+      return next;
+    };
+    const reset = (set: Set<number>) => new Set([...set].flatMap((k) => (to(k) === null ? [] : [to(k)!])));
+    const s = m.current,
+      ts = sim.current;
+    ts.bodies = remap(ts.bodies);
+    ts.ripples = ts.ripples.flatMap((r) => (to(r.k) === null ? [] : [{ ...r, k: to(r.k)! }]));
+    s.born = remap(s.born);
+    s.size = remap(s.size);
+    s.drops = remap(s.drops);
+    s.dropPlaced = reset(s.dropPlaced);
+    s.dropSlot = reset(s.dropSlot);
+    if (s.lens !== null) s.lens = to(s.lens);
+    setFocus((k) => (k === null ? k : to(k)));
+    setFeat((k) => (k === null ? k : to(k)));
+    setFriends((fs) => fs.filter((f) => !ids.has(f.id)));
+  }, []);
+
   // Swap the daily Globe for someone's globe: the same globe, its tiles
   // turned into the pictures of the people on it. Anyone's: yours (null), a
   // friend's tile, or anyone else's.
@@ -849,6 +896,7 @@ function Globe({
       if (s.swapMid) return;
       s.mineTo = who === null;
       swap(s, 1, true, () => {
+        flushDrops();
         s.coreOn = true;
         s.faces = true;
         s.globeOf = who?.id ?? null;
@@ -857,7 +905,7 @@ function Globe({
         setCoreFor({ who, k: k === ME ? null : k });
       });
     },
-    [closePanel, friends, me.id, api, onDaily],
+    [closePanel, friends, me.id, api, onDaily, flushDrops],
   );
 
   // and back: your globe swipes off to the left, the daily Globe in from the right
@@ -866,6 +914,7 @@ function Globe({
     if (!s.faces || s.swapMid) return;
     s.mineTo = true;
     swap(s, -1, false, () => {
+      flushDrops();
       s.coreOn = false;
       s.pendingCore = false;
       s.faces = false;
@@ -875,7 +924,7 @@ function Globe({
       setTheirPeople(null);
       setFriendsFirst(false);
     });
-  }, []);
+  }, [flushDrops]);
 
   const closeFeat = useCallback(() => {
     m.current.featOpen = false;
@@ -1007,7 +1056,7 @@ function Globe({
         ? friendCore
         : { profile: coreWho, posts: null }
       : { profile: meNow, posts: mySongs };
-  const coreAdded = !coreWho || friends.some((f) => f.id === coreWho.id);
+  const coreAdded = !coreWho || (friends.some((f) => f.id === coreWho.id) && !dropping.has(coreWho.id));
 
   // Today's song on whoever's globe is open, on a tile under the globe (null
   // while we don't know yet). Tapped, its card grows out of the tile; swiped
@@ -1090,13 +1139,27 @@ function Globe({
   }, [ownCore, api]);
 
   // Add someone from inside their core; their tile joins the globe behind.
+  // Tapped again, it takes them back off.
   const addFromCore = async () => {
     if (!coreWho) return null;
-    const r = await api.follow(coreWho.id);
+    const who = coreWho;
+    if (coreAdded && api.unfollow) {
+      const r = await api.unfollow(who.id);
+      if (r.error) return r.error;
+      setDrop(who.id, true);
+      return null;
+    }
+    const r = await api.follow(who.id);
     if (!r.friend) return r.error ?? "Couldn't add them. Try again.";
+    // taken off a moment ago and still here: they just stay, same spot
+    if (dropNow.current.has(who.id)) {
+      setDrop(who.id, false);
+      setFriends((list) => list.map((f) => (f.id === who.id ? r.friend! : f)));
+      return null;
+    }
     m.current.born.set(friends.length, m.current.t);
     setFriends((list) => [...list, r.friend!]);
-    setAddedMe((list) => list.filter((x) => x.id !== coreWho.id));
+    setAddedMe((list) => list.filter((x) => x.id !== who.id));
     // their today tile flies to their song on the daily Globe, if it's there
     const onIt = dailyKeys([...friends, r.friend]).includes(friends.length);
     setCoreFor((c) => c && { ...c, k: onIt ? friends.length : null });
@@ -2276,6 +2339,7 @@ function Globe({
             key={coreWho.id}
             name={coreWho.display_name.split(" ")[0]}
             added={coreAdded}
+            canRemove={Boolean(api.unfollow)}
             onAdd={addFromCore}
             dark={darkOn}
             left={L.cx + L.R * 0.8 - 22}
@@ -2821,7 +2885,7 @@ function Globe({
           onClose={closeCore}
           onOpenToday={!coreWho ? () => fly(ME) : coreFor?.k != null ? () => fly(coreFor.k!) : undefined}
           onMessage={
-            coreWho && friends.some((f) => f.id === coreWho.id && f.follows_me)
+            coreWho && !dropping.has(coreWho.id) && friends.some((f) => f.id === coreWho.id && f.follows_me)
               ? () => {
                   closeCore();
                   closePanel();

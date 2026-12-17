@@ -273,9 +273,15 @@ const demoApi: GlobeApi = {
     );
   },
   async follow(id) {
+    // one of your friends, taken off and added back
+    const back = FRIENDS.find((f) => f.id === id);
+    if (back) return { friend: { ...back, followed_at: new Date().toISOString() } };
     const j = Number(id.slice(1)) - 100;
     const p = profile(100 + j, POOL[j]);
     return { friend: { ...p, followed_at: new Date().toISOString(), followed_back_at: null, follows_me: true, hidden: false, post: song(200 + j, p.id, TODAY, 2) } };
+  },
+  async unfollow() {
+    return {};
   },
   async mayKnow() {
     await new Promise((r) => setTimeout(r, 300));

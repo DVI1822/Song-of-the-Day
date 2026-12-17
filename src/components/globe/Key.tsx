@@ -86,7 +86,7 @@ const PAGES: Page[] = [
       {
         icon: <Round><GlobePlusIcon size={20} /></Round>,
         name: "Add to my globe",
-        text: "The globe with a plus at the top right of someone's globe, across from Recenter. Puts their songs on your globe; it turns into a tick once they're on it. When they add you back, you're mutual friends.",
+        text: "The globe with a plus at the top right of someone's globe, across from Recenter. Puts their songs on your globe; it turns into a tick once they're on it. Tap the tick to take them back off your globe (tap the plus again to put them back). When they add you back, you're mutual friends.",
       },
       { icon: <span className="flex h-10 w-10 items-center justify-center text-card-ink"><CrownIcon on size={34} stroke={1.4} /></span>, name: "Your TopTrack", text: "Once you've posted, tap the crown, the fourth button under a friend's song, to crown it your TopTrack today. Before you've posted, the crown is there too, and a tap says to post your TopTrack first, with a button to do it. The crown lands on their cover with confetti. One crown a day, never your own, and you can move it until midnight. Each crown is a point for them. Only they can see who crowned their songs, on My Globe." },
       { icon: <span className="flex h-10 w-10 items-center justify-center"><GoldCrown width={30} /></span>, name: "Crowns on your song", text: "On your own song, the crown in its button row shows how many friends have crowned it so far today, live, with the count beside it. The same count sits on your TopTrack today tile, under your globe and at the bottom of the daily Globe. Tap it to see who crowned you and when. Only you see it; the points land on the Leaderboard and your globe the next morning." },
