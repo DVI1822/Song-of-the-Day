@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type Ref, type RefObject } from "react";
+import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
 import type { Post } from "@/lib/types";
 import { Cover, GlobePlusIcon, glass } from "./ui";
 import { CautionTape, DunceCap } from "./Dunce";
@@ -107,10 +107,12 @@ export function TodayTile({
 }
 
 // On someone else's globe, top right across from recenter: put them on your
-// globe. Once they're on it, the plus turns into a tick.
+// globe. Once they're on it, the plus turns into a tick; tap the tick and
+// they come back off (tap the plus again to put them back).
 export function AddToGlobe({
   name,
   added,
+  canRemove,
   onAdd,
   dark,
   left,
@@ -119,42 +121,51 @@ export function AddToGlobe({
 }: {
   name: string;
   added: boolean;
-  onAdd(): Promise<string | null>;
+  canRemove: boolean;
+  onAdd(): Promise<string | null>; // adds them, or takes them off if added
   dark: boolean;
   left: number;
   top: number;
   buttonRef: Ref<HTMLDivElement>;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const add = async () => {
-    if (added || busy) return;
+  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const say = (text: string, error: boolean) => {
+    if (timer.current) clearTimeout(timer.current);
+    setNote({ text, error });
+    timer.current = setTimeout(() => setNote(null), error ? 3200 : 2600);
+  };
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const toggle = async () => {
+    if (busy || (added && !canRemove)) return;
+    const removing = added;
     setBusy(true);
-    setError(null);
     const e = await onAdd();
     setBusy(false);
-    if (e) {
-      setError(e);
-      setTimeout(() => setError(null), 3200);
-    }
+    if (e) say(e, true);
+    else if (removing) say(`Took ${name} off your globe`, false);
   };
   return (
     <div ref={buttonRef} className="absolute z-[6] flex flex-col items-end" style={{ left, top, width: 44, opacity: 0, pointerEvents: "none" }}>
       <button
         type="button"
-        onClick={add}
+        onClick={toggle}
         disabled={busy}
-        aria-label={added ? `${name} is on your globe` : `Add ${name} to your globe`}
+        aria-label={added ? (canRemove ? `Take ${name} off your globe` : `${name} is on your globe`) : `Add ${name} to your globe`}
         aria-pressed={added}
-        title={added ? "On your globe" : `Add ${name} to your globe`}
+        title={added ? (canRemove ? "On your globe. Tap to take them off" : "On your globe") : `Add ${name} to your globe`}
         className="flex h-11 w-11 flex-none items-center justify-center rounded-full active:scale-95 disabled:opacity-60"
         style={glass(dark)}
       >
         <GlobePlusIcon added={added} />
       </button>
-      {error && (
-        <div role="status" className="mt-1.5 w-[170px] rounded-xl bg-white px-2.5 py-1.5 text-right text-[12px] leading-snug text-accent-deep shadow">
-          {error}
+      {note && (
+        <div
+          role="status"
+          className={`mt-1.5 w-[170px] rounded-xl bg-white px-2.5 py-1.5 text-right text-[12px] leading-snug shadow ${note.error ? "text-accent-deep" : "text-card-ink"}`}
+        >
+          {note.text}
         </div>
       )}
     </div>

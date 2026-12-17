@@ -6,6 +6,7 @@ import {
   deleteTodayPost,
   setPostPhoto,
   follow,
+  unfollow,
   hideSongs,
   loadCore,
   loadNews,
@@ -56,6 +57,8 @@ export type GlobeApi = {
   setPostPhoto?(postId: string, photoUrl: string | null): Promise<{ error?: string }>;
   searchPeople(q: string): Promise<(Profile & { following: boolean })[]>;
   follow(profileId: string): Promise<{ friend?: Friend; error?: string }>;
+  // take them off your globe again (stop following)
+  unfollow?(profileId: string): Promise<{ error?: string }>;
   // which of your contacts are here, from fingerprints only (lib/contactKey.ts)
   matchContacts(emailHashes: string[], phoneHashes: string[]): Promise<{ matches?: ContactMatch[]; error?: string }>;
   // the number friends can find you by, and whether you can be found
@@ -326,6 +329,7 @@ export const serverApi: GlobeApi = {
   setPostPhoto,
   searchPeople,
   follow,
+  unfollow,
   matchContacts,
   findMe: loadFindMe,
   saveFindMe,
