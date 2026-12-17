@@ -81,7 +81,8 @@ function rowhouse(p,w,h,depth){const x=-w/2,y=-h,col=pick(p.walls),roof=pick(p.r
   const peak=chance(.6);const rp=peak?[[x-4,y],[w/2+4,y],[0,y-rh-8]]:[[x-3,y],[w/2+3,y],[w/2-6,y-rh],[x+6,y-rh]];base(rp);wash(rp,roof,.8);inkLine([...rp,rp[0]]);
   const rows=Math.max(1,Math.floor((h-30)/26)),cols=Math.max(2,Math.floor(w/20));
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const ww=9,hh=12,xx=x+(c+.5)*w/cols-ww/2,yy=y+10+r*26;ctx.fillStyle='rgba(40,40,50,.55)';ctx.fillRect(xx+1.5,yy+1.5,ww-3,hh-3);inkRect(xx,yy,ww,hh,LW*.7);lit(xx+1,yy+1,ww-2,hh-2)}
-  if(chance(.7)){const dx=rnd(-w/4,w/4);ctx.beginPath();ctx.moveTo(dx-5,0);ctx.lineTo(dx-5,-12);ctx.arc(dx,-12,5,Math.PI,0);ctx.lineTo(dx+5,0);ctx.fillStyle=p.door;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=LW*.8;ctx.stroke()}
+  if(chance(.7)){const dx=rnd(-w/4,w/4);ctx.beginPath();ctx.moveTo(dx-5,0);ctx.lineTo(dx-5,-12);ctx.arc(dx,-12,5,Math.PI,0);ctx.lineTo(dx+5,0);ctx.fillStyle=p.door;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=LW*.8;ctx.stroke();if(!depth)xmasDoor(dx,-9,3.8,7,.6)}
+  if(!depth)xmasEave(x,w/2,y,8,.45);
 }
 function church(p,w,h){const x=-w/2,y=-h;base(rectPoly(x,y,w,h));wash(rectPoly(x,y,w,h),pick(p.walls),.75);inkRect(x,y,w,h);const sh=rnd(50,90);const sp=[[x-3,y],[-x+3,y],[0,y-sh]];base(sp);wash(sp,pick(p.roofs),.85);inkLine([...sp,sp[0]]);seg(0,y-sh,0,y-sh-14,LW*.8);
   for(let r=0;r<3;r++){const yy=y+14+r*28;if(yy>-20)break;inkRect(-4,yy,8,14,LW*.7)}}
@@ -202,8 +203,8 @@ function buildFront(seed){
   const tot=FKINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of FKINDS){if((r-=w)<0)return k}return'bush'};
   const items=[];let x=rnd(0,40),lastLamp=-999;
   while(x<Lf){let k=pickK();if(x-lastLamp>320)k='lamp';if(k==='lamp')lastLamp=x;items.push({x,k,s:Math.floor(R()*1e9)});x+=rnd(40,120)}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');FFN[it.k]();LCTX=null;ctx.restore()};
-  for(const it of items){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');(FFN[it.k]||XFN[it.k])();LCTX=null;ctx.restore()};
+  for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
   const t=[],b=[];for(let x=-20;x<=Lf+B+20;x+=12){t.push([x,Gf+per(x,Lf,k1)*.5]);b.push([x,Gf+84+per(x,Lf,k2)])}
@@ -505,17 +506,17 @@ function cabin(primary,big){const w=big?rnd(110,150):rnd(54,84),h=big?rnd(58,76)
   base(rectPoly(chx-5,ytop,10,y-ytop+2));wash(rectPoly(chx-5,ytop,10,y-ytop+2),MP.stone,.9,.3);inkRect(chx-5,ytop,10,y-ytop+2,LW*.7);
   if(primary){const m=ctx.getTransform();SMOKE.push({x:m.e+chx*m.a,top:G-(m.f+ytop*m.d),ph:Math.random()})}
   base(rectPoly(x,y,w,h));wash(rectPoly(x,y,w,h),col,.85,.5);inkRect(x,y,w,h);for(let yy=y+7;yy<-3;yy+=7)seg(x+2,yy,x+w-2,yy,LW*.4);
-  const rp=[[x-6,y],[-x+6,y],[0,y-rh]];base(rp);wash(rp,roof,.88,.4);inkLine([...rp,rp[0]]);
+  const rp=[[x-6,y],[-x+6,y],[0,y-rh]];base(rp);wash(rp,roof,.88,.4);inkLine([...rp,rp[0]]);xmasEave(x-4,-x+4,y,3,.75);
   const rows=big?2:1,cols=big?4:2;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const wx=x+(c+.5)*w/cols-5,wy=y+9+r*24;if(!big&&c===0&&chance(.5))continue;
     ctx.fillStyle='rgba(40,40,50,.55)';ctx.fillRect(wx+1,wy+1,8,8);inkRect(wx,wy,10,10,LW*.6);seg(wx+5,wy,wx+5,wy+10,LW*.4);lit(wx+1,wy+1,8,8)}
-  const dx=rnd(-w/4,w/4);base(rectPoly(dx-5,-15,10,15));ctx.fillStyle=pick(['#8a3d3d','#3b3f6e','#c8553d']);ctx.fillRect(dx-5,-15,10,15);inkRect(dx-5,-15,10,15,LW*.7)}
+  const dx=rnd(-w/4,w/4);base(rectPoly(dx-5,-15,10,15));ctx.fillStyle=pick(['#8a3d3d','#3b3f6e','#c8553d']);ctx.fillRect(dx-5,-15,10,15);inkRect(dx-5,-15,10,15,LW*.7);xmasDoor(dx,-9,3.8,4)}
 function aframe(primary){const w=rnd(62,84),h=w*rnd(1.0,1.2),roof=pick(['#6e5a4a','#8a3d3d','#5f6b5a','#7a6a8a']),wood=pick(MP.wood);
   const deck=rectPoly(-w/2-8,-8,w+16,8);base(deck);wash(deck,'#a8714a',.9,.3);inkRect(-w/2-8,-8,w+16,8,LW*.7);for(const x of[-w/2-4,w/2+4])seg(x,0,x,-8,LW*.6);
   const tri=[[-w/2,-8],[w/2,-8],[0,-8-h]];base(tri);wash(tri,roof,.9,.5);inkLine([...tri,tri[0]],LW);
   const gi=[[-w/2+9,-8],[w/2-9,-8],[0,-8-h+14]];wash(gi,wood,.92,.3);inkLine([...gi,gi[0]],LW*.8);
   const gl=[[-w/4,-8-h*.18],[w/4,-8-h*.18],[0,-8-h*.62]];ctx.save();polyPath(gl);ctx.fillStyle='rgba(40,40,50,.6)';ctx.fill();ctx.restore();inkLine([...gl,gl[0]],LW*.7);seg(0,-8-h*.18,0,-8-h*.62,LW*.5);seg(-w/8,-8-h*.40,w/8,-8-h*.40,LW*.5);
   if(LCTX){const m=ctx.getTransform();LCTX.save();LCTX.setTransform(m);LCTX.beginPath();gl.forEach((q,i)=>i?LCTX.lineTo(q[0],q[1]):LCTX.moveTo(q[0],q[1]));LCTX.closePath();LCTX.fillStyle='#ffc65e';LCTX.fill();LCTX.restore()}
-  const d=rectPoly(-6,-24,12,16);base(d);ctx.fillStyle='#3b3f6e';ctx.fillRect(-6,-24,12,16);inkRect(-6,-24,12,16,LW*.6);
+  const d=rectPoly(-6,-24,12,16);base(d);ctx.fillStyle='#3b3f6e';ctx.fillRect(-6,-24,12,16);inkRect(-6,-24,12,16,LW*.6);if(XM)xmR(xseed(5),()=>{if(R()<.75){xmasString(-w/2+2,-9,0,-8-h+3,2.5,9);xmasString(0,-8-h+3,w/2-2,-9,2.5,9)}});xmasDoor(0,-17,3.6,6);
   const px=w*.18,pt=-8-h*.64-16;seg(px,-8-h*.64+4,px,pt,LW*1.2);if(primary){const m=ctx.getTransform();SMOKE.push({x:m.e+px*m.a,top:G-(m.f+pt*m.d),ph:Math.random()})}}
 // a smaller snowy ski hill: runs between strips of trees, a gondola to the top, run lights at night
 let GONDOLA=null,SKI=null;
@@ -636,8 +637,8 @@ function buildMountainFront(seed){CAMPS=[];
   const c=newCanvas(Lf+B,THf),lc=newCanvas(Lf+B,THf);ctx=c.getContext('2d');W=c.width;H=c.height;
   const tot=MFKINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of MFKINDS){if((r-=w)<0)return k}return'bush'};
   const items=[];let x=rnd(0,40);const campX=rnd(.2,.7)*Lf;let didCamp=false;while(x<Lf){let k=pickK();if(!didCamp&&x>campX){k='campsite';didCamp=true}items.push({x:x+(k==='campsite'?50:0),k,s:Math.floor(R()*1e9)});x+=rnd(45,130)+(k==='campsite'?110:0)}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');MFFN[it.k]();LCTX=null;ctx.restore()};
-  for(const it of items){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');(MFFN[it.k]||XFN[it.k])();LCTX=null;ctx.restore()};
+  for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
   const t=[],b=[];for(let x=-20;x<=Lf+B+20;x+=12){t.push([x,Gf+per(x,Lf,k1)*.5]);b.push([x,Gf+84+per(x,Lf,k2)])}
@@ -778,9 +779,9 @@ function house(primary,o={}){const two=o.two!==undefined?o.two:chance(.45),w=o.w
   const roofY=cx=>style==='gable'?y-rh*(1-Math.abs(cx)/(w/2+6)):style==='hip'?y-rh*.8:y-rh*.5;
   const chx=rnd(-w*.3,w*.3),cht=roofY(chx)-rnd(10,16);if(o.chimney!==false&&chance(.7)){inkPoly(rectPoly(chx-5,cht,10,y-cht+4),'#b4532f',.9,LW*.8,.3);if(primary&&chance(o.smoke||.5))smokeAt(chx,cht)}
   inkPoly(rectPoly(x,y,w,h),col,al,LW);
-  let rp;if(style==='gable')rp=[[x-6,y],[-x+6,y],[0,y-rh]];else if(style==='hip')rp=[[x-6,y],[-x+6,y],[-x-w*.18,y-rh*.8],[x+w*.18,y-rh*.8]];else rp=[[x-6,y],[-x+6,y],[w*.18,y-rh],[x-2,y-rh*.32]];inkPoly(rp,roof,.85,LW);
+  let rp;if(style==='gable')rp=[[x-6,y],[-x+6,y],[0,y-rh]];else if(style==='hip')rp=[[x-6,y],[-x+6,y],[-x-w*.18,y-rh*.8],[x+w*.18,y-rh*.8]];else rp=[[x-6,y],[-x+6,y],[w*.18,y-rh],[x-2,y-rh*.32]];inkPoly(rp,roof,.85,LW);xmasEave(x-3,-x+3,y,1);
   const rows=two?2:1,cols=Math.max(2,Math.floor(w/26)),dc=Math.floor(R()*cols);
-  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const xx=x+(c+.5)*w/cols;if(r===rows-1&&c===dc){const dp=rectPoly(xx-6,-20,12,20);inkPoly(dp,pick(HOUSEC.doors),.95,LW*.8,.2);continue}
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const xx=x+(c+.5)*w/cols;if(r===rows-1&&c===dc){const dp=rectPoly(xx-6,-20,12,20);inkPoly(dp,pick(HOUSEC.doors),.95,LW*.8,.2);xmasDoor(xx,-12,4.4,2);continue}
     const yy=y+10+r*30,ww=12,hh=14;ctx.fillStyle='rgba(40,40,50,.45)';ctx.fillRect(xx-ww/2+1.5,yy+1.5,ww-3,hh-3);inkRect(xx-ww/2,yy,ww,hh,LW*.7);seg(xx,yy+1,xx,yy+hh-1,LW*.4);lit(xx-ww/2+1,yy+1,ww-2,hh-2)}
   if(chance(.35)){seg(x+4,-24,-x-4,-24,LW*.8);seg(x+6,-24,x+6,0,LW*.6);seg(-x-6,-24,-x-6,0,LW*.6)}}
 function inkCircle(x,y,r,col,lw=LW*.7){ctx.beginPath();ctx.arc(x,y,r,0,7);if(col){ctx.fillStyle=col;ctx.fill()}ctx.strokeStyle=INK;ctx.lineWidth=lw;ctx.stroke()}
@@ -797,8 +798,8 @@ function genericFront(seed,salt,KINDS,FN,ground,forced=[],walker=person,tufts=1)
   const tot=KINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of KINDS){if((r-=w)<0)return k}return KINDS[0][0]};
   const fx=forced.map(f=>({k:f[0],x:f[1]*Lf,w:f[2]||0,done:false}));const items=[];let x=rnd(0,40);
   while(x<Lf){let k=pickK(),w=0;const f=fx.find(q=>!q.done&&x>q.x);if(f){k=f.k;w=f.w;f.done=true}items.push({x:x+w/2,k,s:Math.floor(R()*1e9)});x+=rnd(45,130)+w}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');FN[it.k]();LCTX=null;ctx.restore()};
-  for(const it of items){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');(FN[it.k]||XFN[it.k])();LCTX=null;ctx.restore()};
+  for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
   const t=[],b=[];for(let x=-20;x<=Lf+B+20;x+=12){t.push([x,Gf+per(x,Lf,k1)*.5]);b.push([x,Gf+84+per(x,Lf,k2)])}
@@ -826,8 +827,8 @@ function stiltCottage(primary){const w=rnd(62,90),h=rnd(36,48),st=rnd(16,24),col
   for(const sx of[-w/2+6,-w/6,w/6,w/2-6])seg(sx,0,sx,-st,LW*.9);seg(-w/2+6,-st*.5,w/2-6,-st*.15,LW*.5);
   const y=-st-h;if(chance(.4)){const cx=rnd(-w*.25,w*.25);inkPoly(rectPoly(cx-5,y-34,10,30),'#b4532f',.9,LW*.8,.3);if(primary&&chance(.5))smokeAt(cx,y-34)}
   inkPoly(rectPoly(-w/2,y,w,h),col,.8,LW);ctx.save();ctx.globalAlpha=.45;for(let yy=y+7;yy<-st-3;yy+=7)seg(-w/2+3,yy,w/2-3,yy,LW*.3);ctx.restore();
-  const rh=rnd(22,30),rp=[[-w/2-6,y],[w/2+6,y],[0,y-rh]];inkPoly(rp,roof,.85,LW);inkCircle(0,y-rh*.42,4.5,'rgba(255,255,255,.6)',LW*.6);
-  const n=Math.max(2,Math.floor(w/26));for(let c=0;c<n;c++){const xx=-w/2+(c+.5)*w/n;if(c===n-1){inkPoly(rectPoly(xx-5,-st-20,10,20),pick(HOUSEC.doors),.95,LW*.7,.2);continue}ctx.fillStyle='rgba(40,40,50,.45)';ctx.fillRect(xx-5,y+10,10,12);inkRect(xx-6,y+9,12,14,LW*.7);lit(xx-5,y+10,10,12)}
+  const rh=rnd(22,30),rp=[[-w/2-6,y],[w/2+6,y],[0,y-rh]];inkPoly(rp,roof,.85,LW);xmasEave(-w/2-3,w/2+3,y,9);inkCircle(0,y-rh*.42,4.5,'rgba(255,255,255,.6)',LW*.6);
+  const n=Math.max(2,Math.floor(w/26));for(let c=0;c<n;c++){const xx=-w/2+(c+.5)*w/n;if(c===n-1){inkPoly(rectPoly(xx-5,-st-20,10,20),pick(HOUSEC.doors),.95,LW*.7,.2);xmasDoor(xx,-st-12,3.8,10);continue}ctx.fillStyle='rgba(40,40,50,.45)';ctx.fillRect(xx-5,y+10,10,12);inkRect(xx-6,y+9,12,14,LW*.7);lit(xx-5,y+10,10,12)}
   seg(-w/2-10,-st,w/2+4,-st,LW*.9);inkLine([[w/2+4,-st],[w/2+22,0]],LW*.8);for(let k=1;k<4;k++){const t=k/4;seg(w/2+4+18*t-4,-st+st*t,w/2+4+18*t+3,-st+st*t,LW*.5)}}
 function beachHuts(){const n=Math.round(rnd(3,5));for(let i=0;i<n;i++){const x=-n*13+i*26,h=rnd(28,34);const col=pick(['#c8553d','#7fb0e6','#e9b949','#9fb38a','#f0b7a4','#f3efe6']);
   inkPoly([[x-11,0],[x+11,0],[x+11,-h],[x,-h-12],[x-11,-h]],col,.92,LW*.8);inkRect(x-5,-18,10,18,LW*.6);ctx.save();ctx.globalAlpha=.4;for(let xx=x-9;xx<x+10;xx+=4)seg(xx,-h+2,xx,-2,LW*.3);ctx.restore()}}
@@ -909,7 +910,7 @@ function barn(primary){const w=rnd(92,122),h=rnd(46,58),col=pick(['#c8553d','#b0
   const p=[[x,0],[x,-h],[x+w*.14,-h-24],[0,-h-40],[-x-w*.14,-h-24],[-x,-h],[-x,0]];inkPoly(p,col,.85,LW);
   ctx.save();ctx.globalAlpha=.9;inkLine([[x-4,-h+2],[x+w*.14,-h-24],[0,-h-40],[-x-w*.14,-h-24],[-x+4,-h+2]],LW*2.2,'#f3efe6');ctx.restore();inkLine([[x-4,-h+2],[x+w*.14,-h-24],[0,-h-40],[-x-w*.14,-h-24],[-x+4,-h+2]],LW*.6);
   const dw=w*.42,dh=h*.72;inkPoly(rectPoly(-dw/2,-dh,dw,dh),col,.6,LW*.8);inkLine([[-dw/2,-dh],[dw/2,0]],LW*1.4,'#f3efe6');inkLine([[dw/2,-dh],[-dw/2,0]],LW*1.4,'#f3efe6');inkRect(-dw/2,-dh,dw,dh,LW*.8);seg(0,-dh,0,0,LW*.7);
-  inkPoly(rectPoly(-9,-h-20,18,16),'#f3efe6',.9,LW*.7,.2);lit(-7,-h-18,14,12);seg(0,-h-40,0,-h-60,LW*.7);inkLine([[-8,-h-55],[8,-h-55],[4,-h-58]],LW*.6);
+  inkPoly(rectPoly(-9,-h-20,18,16),'#f3efe6',.9,LW*.7,.2);lit(-7,-h-18,14,12);xmasDoor(0,-h+9,7,11,.9);if(XM)xmR(xseed(12),()=>{if(R()<.7)xmasString(x+w*.14,-h-24,0,-h-40,2,9),xmasString(0,-h-40,-x-w*.14,-h-24,2,9)});seg(0,-h-40,0,-h-60,LW*.7);inkLine([[-8,-h-55],[8,-h-55],[4,-h-58]],LW*.6);
   if(chance(.7)){ctx.save();ctx.translate(-x+22,0);silo();ctx.restore()}}
 function silo(){const w=rnd(26,34),h=rnd(118,160),col=pick(['#d9d3c8','#a9b7c8','#c8553d','#cfc7b8']);inkPoly(rectPoly(-w/2,-h,w,h),col,.85,LW);for(let y=-18;y>-h;y-=18)seg(-w/2,y,w/2,y,LW*.4);
   ctx.beginPath();ctx.arc(0,-h,w/2+1,Math.PI,0);ctx.closePath();base([[-w/2,-h],[w/2,-h],[0,-h-w/2]]);ctx.fillStyle='#8f8c86';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=LW*.9;ctx.stroke();seg(w/2-4,0,w/2-4,-h,LW*.4);seg(w/2-9,0,w/2-9,-h,LW*.4)}
@@ -1038,7 +1039,8 @@ function saguaro(h){h=h||rnd(60,110);const w=Math.max(5,h*.11),col=pick(['#7f946
   if(chance(.85))arm(-1,-h*rnd(.35,.55),h*rnd(.25,.4));if(chance(.7))arm(1,-h*rnd(.3,.5),h*rnd(.2,.38));inkPoly(trunk,col,.92,LW*.8,.2);ctx.save();ctx.globalAlpha=.5;seg(0,-4,0,-h+6,LW*.4);ctx.restore();if(chance(.3))inkCircle(0,-h-2,3,'#fbf8f1',.5)}
 function adobe(primary){const w=rnd(64,96),h=rnd(36,50),col=pick(['#e2a46a','#d98d5f','#e6c08a','#d7a35a','#e59a8f']);const p=[[-w/2,0],[w/2,0],[w/2,-h+4],[w/2-4,-h],[-w/2+4,-h],[-w/2,-h+4]];inkPoly(p,col,.85,LW);
   for(let i=0;i<4;i++){const x=-w/2+10+i*(w-20)/3;inkPoly(rectPoly(x-3,-h+6,6,4),'#8a5a3c',.95,LW*.4,.1)}
-  if(chance(.5)){const w2=w*.5;inkPoly([[-w2/2,-h],[w2/2,-h],[w2/2,-h-24],[-w2/2,-h-24]],col,.85,LW*.9);inkRect(-6,-h-18,12,10,LW*.6);lit(-5,-h-17,10,8)}
+  const up2=chance(.5);if(up2){const w2=w*.5;inkPoly([[-w2/2,-h],[w2/2,-h],[w2/2,-h-24],[-w2/2,-h-24]],col,.85,LW*.9);inkRect(-6,-h-18,12,10,LW*.6);lit(-5,-h-17,10,8)}
+  if(XM)xmR(xseed(13),()=>{if(R()<.8){if(up2){farolitos(-w/2+7,-w*.25-5,-h);farolitos(w*.25+5,w/2-7,-h);farolitos(-w*.25+4,w*.25-4,-h-24)}else farolitos(-w/2+7,w/2-7,-h)}});
   inkPoly(rectPoly(rnd(-w*.3,0),-24,12,24),pick(['#5f8fd8','#7fb0e6','#3b3f6e']),.92,LW*.7,.2);for(const x of[w*.22,-w*.38]){inkRect(x-5,-h+16,10,10,LW*.6);lit(x-4,-h+17,8,8)}
   if(chance(.5)){const cx=w*.3;inkPoly(rectPoly(cx-4,-h-12,8,12),col,.9,LW*.6,.2);if(primary&&chance(.4))smokeAt(cx,-h-12)}if(chance(.4)){for(let i=0;i<3;i++)inkCircle(-w/2+8+i*5,-h+10+i*2,2,'#c8553d',.4)}}
 function diner(){const w=rnd(120,140),h=44;const p=[[-w/2,0],[w/2,0],[w/2,-h],[-w/2+10,-h],[-w/2,-h+10]];inkPoly(p,'#d9dde6',.85,LW);inkPoly(rectPoly(-w/2,-16,w,6),'#c8553d',.92,LW*.6,.2);
@@ -1377,6 +1379,7 @@ const WXLINE={"snow": ["How about this snow?", "Snow day playlist, go", "Cozy so
 const PICKLINE=["That one’s not getting a crown...", "Bold pick today. Very bold.", "Who posted that song? Asking for a friend", "Crowns don’t hand themselves out", "Your pick > their pick", "Play it again. Louder.", "Hot take: your song slaps", "Someone’s pick is a guilty pleasure", "Did someone just post their ex’s song?", "We heard your pick. All of us.", "That song? On a Tuesday? Brave.", "Somebody’s pick has a key change", "Crown-worthy? The jury’s out.", "Not to be dramatic, but that song.", "Somebody hit repeat 40 times", "That pick aged like fine wine", "Low-key that pick is a banger", "Who let the DJ pick?", "Somebody’s pick: 10/10 no notes", "Someone’s pick is a whole mood", "Posting that took courage", "That song was a choice", "Main character song detected", "Someone’s still on their 2016 playlist", "A crown is in someone’s future", "No crown? No problem. Kidding. Problem.", "The globe has spoken. Mostly.", "Today’s picks: chaotic. We love it.", "Somebody picked a sad one. Hug.", "Your friends have taste. Mostly.", "Plot twist: your pick is the best", "Somebody picked a song for the car", "Nobody saw that pick coming", "Crown watch is on", "Hum it. You know you want to."];
 const FUNLINE=["TopTrack ♪", "One song a day keeps the boredom away", "Posted your song yet?", "Hand out your crown today", "What’s your song today?", "Sing like nobody’s flying by", "Music is the answer. Question?", "This banner has better taste than you", "Shoutout to whoever picked a banger", "Brought to you by today’s songs", "Skip ads, not songs", "Turn it up for the pilot", "Flying high on today’s picks", "Air mail: post your song", "Your daily song is due", "Ear candy, delivered by air"];
 function bannerLine(){const d=(INPUT.date||new Date()).getDay(),r=Math.random(),one=a=>a[Math.floor(Math.random()*a.length)];
+  if(XM&&Math.random()<.45)return one(XMASLINE);
   if(r<.35)return one(BANNER[d]);if(r<.55&&WXLINE[M.kind])return one(WXLINE[M.kind]);if(r<.85)return one(PICKLINE);return one(FUNLINE)}
 function skiNear(){if(!SKI)return false;let dx=SKI.x0+SKI.w*.65-off;dx=((dx%L)+L*1.5)%L-L/2;return Math.abs(dx)<CW*.4}
 Object.assign(EVDEF,{
@@ -1403,16 +1406,135 @@ Object.assign(EVDEF,{
       c.beginPath();c.arc(0,40,2.6,0,7);c.fillStyle='#f3dcc6';c.fill();inkStroke(c,.9);c.beginPath();c.ellipse(0,46,2.6,4,0,0,7);c.fillStyle=e.col[0];c.fill();inkStroke(c,.9);
       c.beginPath();c.moveTo(-1.5,50);c.lineTo(-2.5,56);c.moveTo(1.5,50);c.lineTo(2.5,56);inkStroke(c,.9);c.restore()}},
 });
+// ================= CHRISTMAS: small seasonal add-ons (Derek, Dec 2026) =================
+// On from Dec 1 to Jan 6 by the viewer's clock, off the rest of the year,
+// and nothing else in a scene moves when it's on or off: every decoration
+// draws with its own random stream (xmR), so the locked layouts stay put.
+// ?holiday=xmas previews it any day, ?holiday=off hides it.
+let XMAS_Q=(()=>{try{return new URLSearchParams(location.search).get('holiday')}catch(e){return null}})(),XM=false;
+function xmasOn(){if(XMAS_Q==='off')return false;if(XMAS_Q==='xmas'||XMAS_Q==='christmas')return true;const d=INPUT.date||new Date();const m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
+// a decoration's own random stream, seeded by where it sits on the strip
+// (so the seam copy of a house gets the same lights as the original)
+function xseed(salt){const m=ctx.getTransform();return Math.floor((((m.e%LPER)+LPER)%LPER)*31+m.f*7)+salt*7919}
+function xmR(seed,fn){const kR=R,kn=nz;R=mulberry(seed);nz=noise1();try{fn()}finally{R=kR;nz=kn}}
+const XB=['#d8402f','#e9b949','#4f9a5a','#5f8fd8','#f3efe6'];
+const XBG={'#d8402f':'255,96,72','#e9b949':'255,214,120','#4f9a5a':'150,235,150','#5f8fd8':'140,185,255','#f3efe6':'255,246,220'};
+// a string of bulbs hanging in little scallops between two points
+function xmasString(x0,y0,x1,y1,sag=5,step=9,lw=LW*.45,gr=9){const len=Math.hypot(x1-x0,y1-y0),hooks=Math.max(1,Math.round(len/30)),N=Math.max(8,Math.round(len/3));
+  const at=t=>{const f=(t*hooks)%1;return[x0+(x1-x0)*t,y0+(y1-y0)*t+sag*Math.sin(Math.PI*f)]};
+  const pts=[];for(let i=0;i<=N;i++)pts.push(at(i/N));inkLine(pts,lw);
+  const n=Math.max(2,Math.round(len/step)),o=Math.floor(R()*5);for(let i=0;i<n;i++){const[bx,by]=at((i+.5)/n),col=XB[(i+o)%5];
+    ctx.beginPath();ctx.ellipse(bx,by+1.8,1.7,2.3,0,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.55;ctx.stroke();glowAt(bx,by+2,gr,XBG[col],.95)}}
+function xmasWreath(x,y,r=5){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.strokeStyle='#4f7f4f';ctx.lineWidth=r*.75;ctx.stroke();
+  ctx.beginPath();ctx.arc(x,y,r+r*.38,0,7);ctx.moveTo(x+r-r*.38,y);ctx.arc(x,y,r-r*.38,0,7);ctx.strokeStyle=INK;ctx.lineWidth=.6;ctx.stroke();
+  for(let i=0;i<4;i++){const a=R()*6.28;ctx.beginPath();ctx.arc(x+Math.cos(a)*r,y+Math.sin(a)*r,.9,0,7);ctx.fillStyle='#d8402f';ctx.fill()}
+  const by=y+r*.9;for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x+s*r*.7,by-r*.4);ctx.lineTo(x+s*r*.7,by+r*.4);ctx.closePath();ctx.fillStyle='#d8402f';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.5;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x+s*r*.35,by+r*.9);ctx.strokeStyle='#d8402f';ctx.lineWidth=1;ctx.stroke()}}
+// eave lights + door wreath, used by house, cabin, rowhouse and stilt cottage
+function xmasEave(x0,x1,y,salt,p=.7){if(!XM)return;xmR(xseed(salt),()=>{if(R()<p)xmasString(x0,y+1,x1,y+1,rnd(3.5,5.5))})}
+function xmasDoor(x,y,r,salt,p=.75){if(!XM)return;xmR(xseed(salt),()=>{if(R()<p)xmasWreath(x,y,r)})}
+// farolitos: paper bags with a candle inside, lined along a flat adobe roof
+function farolitos(x0,x1,y){for(let x=x0;x<=x1;x+=9){const b=[[x-2.6,y],[x+2.6,y],[x+2.2,y-6.5],[x-2.2,y-6.5]];base(b);wash(b,'#ecd3a0',.95,.15);inkLine([...b,b[0]],LW*.35);glowAt(x,y-3.5,10,'255,200,110',.9)}}
+// ---- foreground pieces (drawn at the foreground's scale, y=0 is the ground)
+function xmasTree(){const h=rnd(100,124),w=h*.62,col=pick(['#5f8a5a','#4f7f4f','#6b8f5f']);
+  const tr=rectPoly(-5,-12,10,12);inkPoly(tr,'#8a5a3c',.92,LW*.7,.2);
+  const tiers=4,poly=[];for(let i=0;i<tiers;i++){const yb=-12-i*(h-14)/tiers*.92,wt=w/2*(1-i/tiers*.78),yt=yb-(h-14)/tiers*1.35;poly.push({yb,wt,yt})}
+  for(const q of poly){const p=[[-q.wt,q.yb],[-q.wt*.55,q.yb-2.5],[0,q.yb+1],[q.wt*.55,q.yb-2.5],[q.wt,q.yb],[0,q.yt]];inkPoly(p,col,.94,LW*.8,.35)}
+  const top=poly[tiers-1].yt;
+  // light strings swooping across the tiers
+  for(let i=0;i<tiers;i++){const q=poly[i],y=q.yb-(q.yb-q.yt)*.35,ww=q.wt*.72;xmasString(-ww,y-ww*.12,ww,y+ww*.12,2.5,8,LW*.35,5)}
+  // ornaments
+  for(let i=0;i<9;i++){const q=poly[Math.floor(R()*tiers)],t=rnd(.15,.8),y=q.yb-(q.yb-q.yt)*t*.7,half=q.wt*(1-t*.75)*.8;inkCircle(rnd(-half,half),y,2.6,pick(['#d8402f','#e9b949','#5f8fd8','#f3efe6','#b5576b']),LW*.45)}
+  // the star
+  const sp=[];for(let i=0;i<10;i++){const r=i%2?3.6:8.5,a=-Math.PI/2+i/10*6.283;sp.push([Math.cos(a)*r,top-3+Math.sin(a)*r])}inkPoly(sp,'#e9b949',.98,LW*.6,.15);glowAt(0,top-3,30,'255,220,120',.95);
+  ctx.save();ctx.translate(rnd(-6,6),0);ctx.scale(.78,.78);presents(true);ctx.restore()}
+function presents(under){const n=under?Math.round(rnd(3,4)):Math.round(rnd(2,4));let x=-n*13;
+  for(let i=0;i<n;i++){const w=rnd(15,26),h=rnd(12,22),col=pick(['#c8553d','#5f8fd8','#e9b949','#7f9468','#b5576b','#f3efe6','#8e8fd6']),rib=col==='#e9b949'?'#c8553d':pick(['#e9b949','#fbf8f1','#c8553d']);
+    const bx=x+(under&&i===n-1?w*.2:0);const b=rectPoly(bx,-h,w,h);inkPoly(b,col,.95,LW*.7,.2);
+    ctx.fillStyle=rib;ctx.fillRect(bx+w/2-2,-h,4,h);ctx.fillRect(bx,-h*.55-2,w,4);inkRect(bx,-h,w,h,LW*.7);
+    for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(bx+w/2+s*4,-h-3,4.2,2.6,s*.5,0,7);ctx.fillStyle=rib;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=LW*.4;ctx.stroke()}
+    if(!under&&i===0&&n>2){const w2=w*.6,h2=h*.6;inkPoly(rectPoly(bx+w*.2,-h-h2,w2,h2),pick(['#b5576b','#5f8fd8','#e9b949']),.95,LW*.6,.2);ctx.fillStyle='#fbf8f1';ctx.fillRect(bx+w*.2+w2/2-1.5,-h-h2,3,h2)}
+    x+=w+rnd(1,4)}}
+// a snowman (sandman on the beach); hats: top hat, Santa hat or a sand bucket
+function snowman(sand){const fill=sand?'#e3c48e':'#fbf8f1',edge=sand?'#d9b46e':'#cfd8ea';const balls=[[0,-20,20],[0,-50,15],[0,-73,11]];
+  for(const[x,y,r]of balls){const b=blobPts(x,y,r,r*.95,18,.05);base(b);wash(b,fill,.95,.15);ctx.save();ctx.globalAlpha=.5;wash(blobPts(x+r*.25,y+r*.2,r*.7,r*.6,14,.08),edge,.5,.3);ctx.restore();inkLine([...b,b[0]],LW*.75)}
+  // stick arms
+  for(const s of[-1,1]){const a=[[s*13,-54],[s*34,-68]];inkLine(a,LW*.7);seg(s*27,-64,s*29,-72,LW*.5);seg(s*31,-66,s*38,-66,LW*.5)}
+  // face
+  if(sand){ctx.fillStyle=INK;for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*4.6,-76,3.6,2.6,0,0,7);ctx.fill()}seg(-1.2,-76,1.2,-76,LW*.5)}
+  else for(const s of[-1,1]){ctx.beginPath();ctx.arc(s*4,-76,1.3,0,7);ctx.fillStyle=INK;ctx.fill()}
+  inkPoly([[0,-72],[0,-69],[11,-70.5]],'#e39a3b',.98,LW*.45,.1);
+  for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(rnd(-3,3)+(i-1.5)*2.4,-66+Math.abs(i-1.5)*.9,.8,0,7);ctx.fillStyle=INK;ctx.fill()}
+  // buttons: coal or shells
+  for(const y of[-56,-48,-40]){if(sand){ctx.beginPath();ctx.arc(0,y,2.4,Math.PI,0);ctx.fillStyle=pick(['#f0b7a4','#fbf8f1']);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.6;ctx.stroke()}else{ctx.beginPath();ctx.arc(0,y,1.6,0,7);ctx.fillStyle=INK;ctx.fill()}}
+  // scarf
+  if(!sand){const sc=pick(['#d8402f','#5f8fd8','#7f9468','#b5576b']);inkPoly([[-10,-64],[10,-64],[11,-60],[-11,-60]],sc,.95,LW*.5,.15);inkPoly([[5,-61],[10,-61],[12,-46],[7,-47]],sc,.95,LW*.5,.15)}
+  // hat
+  if(sand){inkPoly([[-9,-83],[9,-83],[7,-95],[-7,-95]],pick(['#c8553d','#5f8fd8','#e9b949']),.95,LW*.6,.15);inkLine([[-8,-95],[-3,-101],[3,-101],[8,-95]],LW*.45)}
+  else if(R()<.5){inkPoly(rectPoly(-12,-85,24,3.5),'#2f2f38',.95,LW*.6,.1);inkPoly(rectPoly(-7.5,-103,15,18),'#2f2f38',.95,LW*.6,.1);ctx.fillStyle='#d8402f';ctx.fillRect(-7.5,-89,15,3)}
+  else{inkPoly([[-11,-83],[11,-83],[4,-97],[14,-102]],'#d8402f',.95,LW*.6,.2);inkPoly(rectPoly(-12,-86,24,5),'#fbf8f1',.98,LW*.55,.1);inkCircle(14,-102,3.4,'#fbf8f1',LW*.5)}}
+function sandman(){snowman(true)}
+// a saguaro dressed for the holidays: wrapped in lights, a Santa hat on top
+function litCactus(){const h=rnd(66,86),w=Math.max(5,h*.11);saguaro(h);
+  for(let y=-10;y>-h+12;y-=13){xmasString(-w-1,y,w+1,y-6,1.2,6,LW*.35,4)}
+  inkPoly([[-w-2,-h+1],[w+2,-h+1],[w*.6,-h-10],[w+10,-h-13]],'#d8402f',.96,LW*.55,.15);inkPoly(rectPoly(-w-3,-h-2,w*2+6,4),'#fbf8f1',.98,LW*.5,.1);inkCircle(w+10,-h-13,2.8,'#fbf8f1',LW*.45)}
+const XFN={xmasTree,presents:()=>presents(false),snowman:()=>snowman(false),sandman,litCactus};
+// which pieces each scene's foreground gets (four spots along the strip)
+const XFRONT={city:['xmasTree','snowman','presents','snowman'],mountain:['xmasTree','snowman','presents','snowman'],coast:['xmasTree','sandman','presents','sandman'],
+  farm:['xmasTree','snowman','presents','snowman'],suburbs:['xmasTree','snowman','presents','snowman'],desert:['litCactus','xmasTree','presents','litCactus'],woods:['xmasTree','snowman','presents','snowman']};
+// clears four spots on the foreground and puts the pieces there; the campsite and bonfire stay
+function xmasFront(items,Lp,seed){if(!XM)return items;const r=mulberry(seed+4242),kinds=XFRONT[SCENE]||XFRONT.city,keep=new Set(['campsite','bonfire']);
+  const spots=[];for(const f of[.07,.31,.56,.8]){let s=(f+r()*.05)*Lp;for(let k=0;k<4&&items.some(it=>keep.has(it.k)&&Math.abs(it.x-s)<240);k++)s=(s+260)%Lp;spots.push(s)}
+  const out=items.filter(it=>keep.has(it.k)||!spots.some(s=>Math.abs(it.x-s)<95));spots.forEach((s,i)=>out.push({x:s,k:kinds[i],s:Math.floor(r()*1e9)}));return out.sort((a,b)=>a.x-b.x)}
+// ---- Santa's sleigh at night: reindeer in front, a little present floats down on a parachute now and then
+function drawSleigh(c,t,s){c.save();c.scale(s,1);
+  // four reindeer in a line, legs galloping
+  for(let i=0;i<4;i++){const rx=40+i*26,ry=-4-i*3+Math.sin(t*7+i)*1.5,ph=t*10+i*1.3;c.save();c.translate(rx,ry);
+    c.beginPath();c.moveTo(-8,8);c.lineTo(-26+(i?0:0),12);inkStroke(c,.7);
+    for(const[lx,o]of[[-6,0],[-3,1.6],[5,.8],[8,2.4]]){const sw=Math.sin(ph+o)*.7;c.beginPath();c.moveTo(lx,2);c.lineTo(lx+Math.sin(sw)*7,9);inkStroke(c,1.1)}
+    c.beginPath();c.ellipse(0,0,10,4.6,-.1,0,7);c.fillStyle='#a8714a';c.fill();inkStroke(c,1.1);
+    c.beginPath();c.moveTo(7,-2);c.lineTo(11,-9);inkStroke(c,2.4);c.strokeStyle='#a8714a';c.lineWidth=1.4;c.stroke();
+    c.beginPath();c.ellipse(13,-10,4.2,2.6,.2,0,7);c.fillStyle='#a8714a';c.fill();inkStroke(c,1);
+    c.beginPath();c.moveTo(10,-12);c.lineTo(7,-19);c.moveTo(8.5,-16);c.lineTo(5,-17);c.moveTo(12,-12);c.lineTo(13,-19);c.moveTo(12.6,-16);c.lineTo(16,-18);inkStroke(c,.9);
+    if(i===3){const g=c.createRadialGradient(17,-9,0,17,-9,9);g.addColorStop(0,'rgba(255,90,70,.9)');g.addColorStop(1,'rgba(255,90,70,0)');c.fillStyle=g;c.fillRect(8,-18,18,18);c.beginPath();c.arc(17,-9,1.9,0,7);c.fillStyle='#ff5a46';c.fill()}
+    c.restore()}
+  // reins
+  c.beginPath();c.moveTo(14,-14);c.quadraticCurveTo(28,-4,46,-6);inkStroke(c,.7);
+  // sack, Santa, sleigh
+  c.beginPath();c.ellipse(-14,-14,9,10,-.3,0,7);c.fillStyle='#b5835a';c.fill();inkStroke(c,1.1);
+  c.beginPath();c.ellipse(4,-13,6.5,8,0,0,7);c.fillStyle='#d8402f';c.fill();inkStroke(c,1.1);
+  c.beginPath();c.arc(6,-23,4.4,0,7);c.fillStyle='#f3dcc6';c.fill();inkStroke(c,.9);
+  c.beginPath();c.moveTo(3,-21);c.quadraticCurveTo(7,-13,11,-20);c.fillStyle='#fbf8f1';c.fill();inkStroke(c,.7);
+  c.beginPath();c.moveTo(1.5,-25);c.quadraticCurveTo(5,-34,-3,-33);c.lineTo(10,-25);c.closePath();c.fillStyle='#d8402f';c.fill();inkStroke(c,.8);
+  c.beginPath();c.arc(-3,-33,1.8,0,7);c.fillStyle='#fbf8f1';c.fill();c.fillStyle='#fbf8f1';c.fillRect(1,-26.5,10,2.4);
+  c.beginPath();c.moveTo(-24,-12);c.lineTo(14,-12);c.quadraticCurveTo(22,-12,20,-4);c.lineTo(-18,-2);c.quadraticCurveTo(-26,-3,-24,-12);c.closePath();c.fillStyle='#c8553d';c.fill();inkStroke(c,1.3);
+  c.beginPath();c.moveTo(-18,-7);c.lineTo(14,-8);c.strokeStyle='#e9b949';c.lineWidth=1.4;c.stroke();
+  c.beginPath();c.moveTo(-20,-2);c.lineTo(-18,3);c.moveTo(12,-3);c.lineTo(12,3);inkStroke(c,1);
+  c.beginPath();c.moveTo(-26,3);c.lineTo(22,3);c.quadraticCurveTo(30,3,28,-3);c.strokeStyle='#e9b949';c.lineWidth=2;c.stroke();inkStroke(c,.6);
+  c.restore()}
+Object.assign(EVDEF,{
+  sleigh:{name:"Santa's sleigh",layer:'top',dur:15,w:m=>XM&&isDark(m)&&!severe(m.kind)?6:0,
+    init(e){e.s=Math.random()<.5?1:-1;e.y=GYc-rr(620,760);e.gift=Math.random()<.6;e.gp=rr(.35,.55)},
+    draw(c,e,p,t){const s=e.s,x=s>0?-140+(CW+280)*p:CW+140-(CW+280)*p,y=e.y-Math.sin(p*Math.PI)*50+Math.sin(t*2)*5;
+      // a trail of sparkles behind
+      for(let i=0;i<16;i++){const q=i/16,px=x-s*(30+q*220),py=y+4+Math.sin(q*9+t*3)*6+q*24;c.globalAlpha=(1-q)*.8*(.5+.5*Math.sin(t*12+i*2));c.fillStyle='#ffe9a8';c.beginPath();c.arc(px,py,1.4+(1-q)*1.2,0,7);c.fill()}c.globalAlpha=1;
+      c.save();c.translate(x,y);c.scale(1.9,1.9);drawSleigh(c,t,s);c.restore();
+      if(e.gift&&p>e.gp){const q=(p-e.gp)/(1-e.gp),gx0=e.gx??(e.gx=x-s*10),gx=gx0+Math.sin(t*1.3)*14,gy=e.y+10+q*420;c.save();c.translate(gx,gy);c.rotate(Math.sin(t*1.6)*.12);c.scale(1.4,1.4);
+        c.beginPath();c.arc(0,-26,15,Math.PI,0);c.closePath();c.fillStyle='#fbf8f1';c.fill();inkStroke(c,1.1);c.beginPath();c.moveTo(-15,-26);c.lineTo(-5,-4);c.moveTo(15,-26);c.lineTo(5,-4);c.moveTo(0,-26);c.lineTo(0,-4);c.strokeStyle='rgba(245,239,226,.7)';c.lineWidth=.8;c.stroke();
+        c.beginPath();c.rect(-6,-5,12,10);c.fillStyle='#5f8fd8';c.fill();inkStroke(c,1);c.fillStyle='#e9b949';c.fillRect(-1.2,-5,2.4,10);c.restore()}}},
+});
+// holiday one-liners for the plane banners (mixed in with the usual ones)
+const XMASLINE=["Santa's on the playlist tonight","All I want is a good song","Jingle all the way (to the app)","Deck the halls with daily songs","Home for the holidays, headphones on","'Tis the season to post a banger","Naughty list: didn't post today","Nice list: crowned a friend","Rockin' around the Globe","Silent night? Not with these picks","Unwrap today's TopTrack","Cookies for Santa, songs for you","Mistletoe and music","Snow outside, songs inside","Dashing through the songs","Ho ho hold that note","Let it snow, let it play","Sleigh bells, then the bass drop"];
 // which moments each scene can have (8-10 each for now, room to grow to ~15).
 // The UFO isn't in the draw: it gets its own rare roll (see pickEvent)
 const SETS={
-  city:['plane','blimp','flock','helicopter','fireTruck','searchlights','fireworks','ufo'],
-  mountain:['train','eagle','bear','skiers','parachute','plane','helicopter','shootingStar','aurora','ufo'],
-  coast:['sailboat','whale','dolphins','freighter','gulls','kites','plane','ufo'],
-  farm:['cropDuster','train','balloon','geese','crows','fireflies','shootingStar','ufo'],
-  suburbs:['iceCream','kites','plane','partyBalloons','paperPlane','snowplow','fireworks','geese','blimp','ufo'],
-  desert:['tumbleweed','dustDevil','train','vultures','roadrunner','balloon','shootingStar','ufo'],
-  woods:['fishJump','ducks','eagle','owl','fireflies','geese','plane','blimp','ufo'],
+  city:['plane','blimp','flock','helicopter','fireTruck','searchlights','fireworks','sleigh','ufo'],
+  mountain:['train','eagle','bear','skiers','parachute','plane','helicopter','shootingStar','aurora','sleigh','ufo'],
+  coast:['sailboat','whale','dolphins','freighter','gulls','kites','plane','sleigh','ufo'],
+  farm:['cropDuster','train','balloon','geese','crows','fireflies','shootingStar','sleigh','ufo'],
+  suburbs:['iceCream','kites','plane','partyBalloons','paperPlane','snowplow','fireworks','geese','blimp','sleigh','ufo'],
+  desert:['tumbleweed','dustDevil','train','vultures','roadrunner','balloon','shootingStar','sleigh','ufo'],
+  woods:['fishJump','ducks','eagle','owl','fireflies','geese','plane','blimp','sleigh','ufo'],
 };
 for(const d of Object.values(EVDEF))d.scenes=[];for(const[s,ks]of Object.entries(SETS))for(const k of ks)EVDEF[k].scenes.push(s);
 const BUILDERS={city:[buildCity,buildFront,buildBack],mountain:[buildMountainMain,buildMountainFront,buildMountainBack],
@@ -1429,7 +1551,7 @@ function makeBirds(){const out=[];for(let i=0;i<5;i++){const fr=[];for(let f=0;f
       const up=f?-7:3;x.beginPath();x.moveTo(-12,up);x.quadraticCurveTo(-5,-3,0,2);x.quadraticCurveTo(5,-3,12,up);x.strokeStyle='#1d1b20';x.lineWidth=1.8;x.lineCap='round';x.stroke();fr.push(s)}
     out.push({fr,x:Math.random()*900-50,y:Math.random()*400+300,v:12+Math.random()*16,ph:Math.random()*6,bob:Math.random()*6})}return out}
 let SCENE=null;
-function buildAll(){TOWER=null;SMOKE=[];EVS=[];CAMPS=[];ANIMS=[];LAKES=[];GONDOLA=null;SKI=null;const[bm,bf,bb]=BUILDERS[SCENE];const c=bm(citySeed),fr=bf(citySeed),bk=bb(citySeed);
+function buildAll(){XM=xmasOn();TOWER=null;SMOKE=[];EVS=[];CAMPS=[];ANIMS=[];LAKES=[];GONDOLA=null;SKI=null;const[bm,bf,bb]=BUILDERS[SCENE];const c=bm(citySeed),fr=bf(citySeed),bk=bb(citySeed);
   if(city){GLm.free(city.tex);GLl.free(city.ltex);GLf.free(front.tex);GLl.free(front.ltex);GLl.free(front.mask);GLm.free(backTex)}
   city={tex:GLm.tex(c.strip),ltex:GLl.tex(c.lights),cars:c.cars};front={tex:GLf.tex(fr.strip),ltex:GLl.tex(fr.lights),mask:GLl.tex(fr.strip),walkers:[]};backTex=GLm.tex(bk);fillEv()}
 let built=null,ready=false;
@@ -1440,7 +1562,9 @@ return{
   // which scene: coast, farm, suburbs, desert, woods, mountain or city
   setScene(k){if(k===SCENE&&built)return;SCENE=k;buildAll();built=k;fling=0;if(ready)applyMood(true)},
   // the app's real sun (degrees), weather kind, place and clock
-  setInput(o){Object.assign(INPUT,o);if(o.lat!=null)LOC={lat:o.lat,lon:o.lon};if(ready)applyMood(false)},
+  setInput(o){Object.assign(INPUT,o);if(o.lat!=null)LOC={lat:o.lat,lon:o.lon};if(built&&xmasOn()!==XM)buildAll();if(ready)applyMood(false)},
+  // Christmas add-ons: 'xmas' on, 'off' off, null = by the date (Dec 1 to Jan 6)
+  setHoliday(q){XMAS_Q=q;if(built&&xmasOn()!==XM)buildAll()},
   resize(w,h){if(w===SIZE.w&&h===SIZE.h&&ready)return;SIZE={w,h};applyMood(true);ready=true},
   frame(dt,t){if(!ready||!built)return;acc+=Math.max(0,dt);if(acc<STEP)return;const d=Math.min(.1,acc);acc=0;frame(d,t)},
   scene(){return SCENE},
