@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { loadSettings, signOut, unblockUser, type MySettings } from "@/app/actions";
+import { loadSettings, signOut, type MySettings } from "@/app/actions";
+import { BlockList } from "./BlockList";
 import { ProfileForm } from "@/app/welcome/ProfileForm";
 import { FindMe } from "@/app/settings/FindMe";
 import { PushSwitches } from "@/app/settings/PushSwitches";
@@ -90,36 +91,15 @@ export function ProfilePane() {
         >
           <PushSwitches initial={me.pushOff} />
         </Item>
-        {me.blocked.length > 0 && (
-          <Item
-            icon={<BlockIcon />}
-            title="Blocked people"
-            sub={`${me.blocked.length} blocked`}
-            open={open === "blocked"}
-            onTap={() => toggle("blocked")}
-          >
-            <div className="flex flex-col gap-1">
-              {me.blocked.map((b) => (
-                <div key={b.id} className="flex h-11 items-center gap-3">
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-semibold">{b.display_name}</span>
-                    <span className="truncate text-xs text-card-muted">@{b.username}</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-accent-deep"
-                    onClick={async () => {
-                      await unblockUser(b.id);
-                      setMe((m) => (m ? { ...m, blocked: m.blocked.filter((x) => x.id !== b.id) } : m));
-                    }}
-                  >
-                    Unblock
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Item>
-        )}
+        <Item
+          icon={<BlockIcon />}
+          title="Blocked people"
+          sub={me.blocked.length ? `${me.blocked.length} blocked` : "Pick who can't see your profile"}
+          open={open === "blocked"}
+          onTap={() => toggle("blocked")}
+        >
+          <BlockList blocked={me.blocked} onChange={(blocked) => setMe((m) => (m ? { ...m, blocked } : m))} />
+        </Item>
         <Item icon={<TrashIcon />} title="Delete account" sub="Erase everything for good" open={open === "delete"} onTap={() => toggle("delete")} danger>
           <DeleteAccount username={p.username} />
         </Item>

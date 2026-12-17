@@ -144,7 +144,7 @@ export function Safety({
           <div className="display text-xl">Block {first}?</div>
           <p className="text-sm leading-relaxed text-card-muted">
             {first}&apos;s songs leave your globe and yours leave theirs. Neither of you can find or add the other. You can
-            unblock in Settings.
+            unblock in My profile, under Blocked people.
           </p>
           {error && <p className="text-xs text-accent-deep">{error}</p>}
           <div className="mt-auto flex flex-col gap-2">

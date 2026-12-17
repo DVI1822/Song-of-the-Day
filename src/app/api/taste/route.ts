@@ -12,6 +12,12 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  // Someone who blocked you (or you blocked) is hidden from you by the
+  // database; the taste lookup itself reads with full access, so ask first.
+  if (id !== auth.user.id) {
+    const { data: seen } = await supabase.from("profiles").select("id").eq("id", id).maybeSingle();
+    if (!seen) return NextResponse.json({ error: "No such person" }, { status: 404 });
+  }
   try {
     const taste = await tasteFor(id);
     if (!taste) return NextResponse.json({ error: "No such person" }, { status: 404 });

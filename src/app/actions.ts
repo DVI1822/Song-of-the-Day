@@ -161,6 +161,34 @@ export async function unblockUser(profileId: string) {
   revalidatePath("/", "layout");
 }
 
+// Everyone you could block, for the Blocked people list in My profile: all
+// signed-up people you can see (people you blocked, or who blocked you, are
+// already hidden by the database), with who's on your globe marked. The
+// people you've blocked come from my_blocks() in loadSettings.
+export type BlockPick = { id: string; username: string; display_name: string; avatar_url: string | null; friend: boolean };
+
+export async function peopleToBlock(): Promise<BlockPick[]> {
+  const { supabase, userId } = await getSession();
+  if (!userId) return [];
+  const PAGE = 1000; // the most one read returns
+  const rows: { id: string; username: string; display_name: string; avatar_url: string | null }[] = [];
+  for (let from = 0; from < 10 * PAGE; from += PAGE) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_url")
+      .neq("id", userId)
+      .order("display_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error || !data) break;
+    rows.push(...data);
+    if (data.length < PAGE) break;
+  }
+  const { data: follows } = await supabase.from("follows").select("following_id").eq("follower_id", userId);
+  const mine = new Set((follows ?? []).map((f) => f.following_id as string));
+  return rows.map((r) => ({ ...r, friend: mine.has(r.id) }));
+}
+
 // Everything goes: photos first (storage doesn't cascade), then the account,
 // which takes the profile, songs, follows and Spotify link with it.
 export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
