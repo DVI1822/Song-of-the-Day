@@ -142,6 +142,7 @@ function buildCity(seed){
     if(it.kind==='tower')tower(p,it.w,rnd(90,170)+it.t*rnd(80,260),it.row.back);
     else if(it.kind==='row')rowhouse(p,it.w,rnd(70,130),it.row.back);
     else if(it.kind==='church')church(p,it.w,rnd(110,170));
+    else if(XT&&!it.row.back)xmasEvergreen(rnd(80,125));
     else if(it.kind==='tree')tree(rnd(30,50),rnd(-.1,.1),6);
     else tree(rnd(40,70),rnd(-.08,.08),6);
     ctx.restore()}
@@ -205,12 +206,12 @@ function buildFront(seed){
   const tot=FKINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of FKINDS){if((r-=w)<0)return k}return'bush'};
   const items=[];let x=rnd(0,40),lastLamp=-999;
   while(x<Lf){let k=pickK();if(x-lastLamp>320)k='lamp';if(k==='lamp')lastLamp=x;items.push({x,k,s:Math.floor(R()*1e9)});x+=rnd(40,120)}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(FFN[it.k]||XFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(FFN[it.k]||XFN[it.k]||XTFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
   for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
   const t=[],b=[];for(let x=-20;x<=Lf+B+20;x+=12){t.push([x,Gf+per(x,Lf,k1)*.5]);b.push([x,Gf+84+per(x,Lf,k2)])}
-  ctx.save();ctx.globalCompositeOperation='destination-over';wash([...t,...b.reverse()],'#b9b87a',.7,1.4);ctx.restore();
+  ctx.save();ctx.globalCompositeOperation='destination-over';wash([...t,...b.reverse()],snowc('#b9b87a'),.7,1.4);ctx.restore();
   ctx.beginPath();for(let x=-20;x<=Lf+B+20;x+=8){const y=Gf+per(x,Lf,k1)*.5;x>-20?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.strokeStyle=INK;ctx.lineWidth=LW*1.2;ctx.stroke();
   for(let x=10;x<Lf+B;x+=rnd(14,40)){const y=Gf+rnd(12,76);seg(x,y,x-2,y-6,LW*.6);seg(x+3,y,x+4,y-7,LW*.6)}
   const strip=blendSeam(c,Lf,B),lights=blendSeam(lc,Lf,B);
@@ -330,7 +331,7 @@ tint.style.mixBlendMode='multiply';tint.style.visibility='hidden';let tintT=0;ti
 let dpr,kc,Hc,GYc,Rg=P.Rg,off=0,speed=36,playing=true,curveV=rgToCurve(P.Rg);
 let TOWER=null,GLm,GLf,GLl,city,front,backTex,cloudSprites,clouds=[],drops=[],flash=0,stars=[],birds=[];
 let PILES=null,pileT=1;
-function makePiles(){if(!isSnow(M.kind)){PILES=null;return}const big=M.kind==='blizzard'?1.5:1;const mk=(side)=>{const w=rr(330,410)*big,h=rr(230,280)*Math.min(big,1.25),pts=[];const n=26;
+function makePiles(){if(!isSnow(M.kind)&&!XT){PILES=null;return}const big=M.kind==='blizzard'?1.5:1;const mk=(side)=>{const w=rr(330,410)*big,h=rr(230,280)*Math.min(big,1.25),pts=[];const n=26;
     for(let i=0;i<=n;i++){const u=i/n;const x=u*w;const y=h*Math.pow(1-u,2.1)+Math.sin(u*14+side)*5*(1-u)+(u>.1&&u<.6?Math.sin(u*31)*3:0);pts.push([x,y])}return{pts,side}};PILES=[mk(0),mk(1)]}
 function drawPiles(g){const k=.4+.6*pileT;for(const p of PILES){g.save();if(p.side){g.translate(CW,Hc);g.scale(-1,1)}else g.translate(0,Hc);g.scale(1,k);
     g.beginPath();g.moveTo(0,0);for(const[x,y]of p.pts)g.lineTo(x,-y);g.lineTo(p.pts[p.pts.length-1][0],0);g.closePath();g.fillStyle='#fbfbfd';g.fill();
@@ -389,7 +390,8 @@ function frame(dt,t){
     g.fillStyle='#ffffff';g.strokeStyle='rgba(40,40,60,.5)';g.lineWidth=.8;const gust=1+.6*Math.sin(t/1300);
     for(const d of drops){if(playing){d.y+=d.v*dt;d.x+=(260+d.w*30)*gust*dt}if(d.y>Hc){d.y=-10;d.x=Math.random()*CW}if(d.x>CW+10){d.x=-10;d.y=Math.random()*Hc}g.beginPath();g.ellipse(d.x,d.y,3.5+d.w*.4,2.2+d.w*.25,.25,0,7);g.fill();g.stroke()}
     g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=2;g.beginPath();for(let i=0;i<10;i++){const y=(i*173+t/9)%Hc,x=(i*311+t/2.2)%(CW+200)-100;g.moveTo(x,y);g.quadraticCurveTo(x+40,y-8,x+90,y+2)}g.stroke()}
-  if(isSnow(M.kind)&&PILES){if(playing)pileT=Math.min(1,pileT+dt/10);drawPiles(g)}
+  if(XT&&!isRain(M.kind)&&!isSnow(M.kind))xmasFlakes(g,dt,t);
+  if((isSnow(M.kind)||XT)&&PILES){if(playing)pileT=Math.min(1,pileT+dt/10);drawPiles(g)}
   if(M.kind==='fog'){for(let i=0;i<4;i++){const y=GYc-260+i*90,x=((t/60*(i%2?1:-1)*(8+i*3))%(CW*2)+CW*2)%(CW*2)-CW*.5;const gr=g.createLinearGradient(0,y-60,0,y+60);gr.addColorStop(0,'rgba(251,248,241,0)');gr.addColorStop(.5,'rgba(251,248,241,.55)');gr.addColorStop(1,'rgba(251,248,241,0)');g.fillStyle=gr;g.fillRect(x-CW,y-60,CW*2.2,120)}}
   if(M.kind==='storm'&&playing){if(Math.random()<dt*.15)flash=1;if(flash>0){g.fillStyle=`rgba(255,255,245,${flash*.55})`;g.fillRect(0,0,CW,Hc);
     if(flash>.8){g.strokeStyle='#fff8d0';g.lineWidth=3;g.beginPath();let x=Math.random()*CW,y=GYc-700;g.moveTo(x,y);while(y<GYc-300){x+=Math.random()*40-20;y+=Math.random()*40+20;g.lineTo(x,y)}g.stroke()}flash-=dt*2.5}}
@@ -563,14 +565,14 @@ function buildMountainMain(seed){
   // 2 forested hills (periodic outline so the loop closes)
   const kh=[5,rnd(0,6),1,13,rnd(0,6),.45],hy=x=>G-60-48*(per(x,L,kh)+1.2);
   const top=[];for(let x=-20;x<=L+B+20;x+=14)top.push([x,hy(x)]);const hillPoly=[...top,[L+B+20,G+6],[-20,G+6]];
-  base(hillPoly);wash(hillPoly,MP.hill[0],.8,1.2);inkLine(top,LW);
+  base(hillPoly);wash(hillPoly,snowc(MP.hill[0]),.8,1.2);inkLine(top,LW);
   const tp=[];for(let x=0;x<L;x+=rnd(9,20)){const yt=hy(x),y=yt+rnd(4,Math.max(8,(G-yt)*.85));tp.push({x,y,h:rnd(16,34)*(.6+.5*(y-yt)/(G-yt+1)),s:Math.floor(R()*1e9)})}tp.sort((a,b)=>a.y-b.y);
   const LWs=LW;for(const p of tp){for(const xx of p.x<B+30?[p.x,p.x+L]:[p.x]){R=mulberry(p.s);nz=noise1();ctx.save();ctx.translate(xx,p.y);pine(p.h,pick(MP.pine),LWs*.55);ctx.restore()}}
   LCTX=null;R=outerR;nz=noise1();
   // 3 a lake with a dock and a canoe
   const lx=rnd(700,L-1600),lw=rnd(760,1000);
   {const tp2=[],bt=[];for(let i=0;i<=40;i++){const t=i/40,xx=lx+t*lw,d=Math.min(1,Math.min(t,1-t)*7);tp2.push([xx,G-48*d]);bt.push([xx,G+2])}
-   const poly=[...tp2,...bt.reverse()];base(poly);wash(poly,MP.lake,.85,.6);inkLine(tp2,LW*.9);
+   const poly=[...tp2,...bt.reverse()];base(poly);wash(poly,XT?'#d7e4ef':MP.lake,.85,.6);inkLine(tp2,LW*.9);
    for(let i=0;i<26;i++){const xx=lx+rnd(.08,.92)*lw,yy=G-rnd(4,40);seg(xx,yy,xx+rnd(10,26),yy,LW*.45)}
    for(let i=0;i<10;i++){const xx=lx+rnd(.1,.9)*lw;ctx.fillStyle=hexA(pick(MP.pine),.35);ctx.fillRect(xx,G-46,rnd(4,9),rnd(14,26))}
    const dk=lx+lw*rnd(.15,.3);base(rectPoly(dk,G-20,90,6));wash(rectPoly(dk,G-20,90,6),'#b5835a',.9,.3);inkRect(dk,G-20,90,6,LW*.7);for(let i=0;i<4;i++)seg(dk+8+i*26,G-14,dk+8+i*26,G-2,LW*.7);
@@ -596,7 +598,7 @@ function buildMountainMain(seed){
   // 5 railway on the shoulder, gravel road in front
   const kb=[7,rnd(0,6),2,19,rnd(0,6),1.5],kr=[11,rnd(0,6),1.5,31,rnd(0,6),.8];
   const band=(y0,y1,k)=>{const t=[],b=[];for(let x=-20;x<=L+B+20;x+=12){t.push([x,y0+per(x,L,k)*.4]);b.push([x,y1+per(x,L,k)])}return[...t,...b.reverse()]};
-  wash(band(G,G+ROADT,kb),'#d9c49a',.7,1.2);wash(band(G+ROADT,G+40,kr),'#b6a593',.55,1.2);wash(band(G+40,G+ROADB,kb),'#c9bba6',.6,1.4);
+  wash(band(G,G+ROADT,kb),snowc('#d9c49a'),.7,1.2);wash(band(G+ROADT,G+40,kr),'#b6a593',.55,1.2);wash(band(G+40,G+ROADB,kb),'#c9bba6',.6,1.4);
   ctx.strokeStyle=INK;ctx.lineCap='round';for(let x=0;x<L+B;x+=14){ctx.lineWidth=LW*.8;ctx.beginPath();ctx.moveTo(x,G+19);ctx.lineTo(x+2,G+36);ctx.stroke()}
   const line=(y,k,lw)=>{ctx.beginPath();for(let x=-20;x<=L+B+20;x+=8){const yy=y+per(x,L,k)*WOB;x>-20?ctx.lineTo(x,yy):ctx.moveTo(x,yy)}ctx.strokeStyle=INK;ctx.lineWidth=lw;ctx.stroke()};
   line(G,kb,LW*1.2);line(G+22,[3,0,.2,5,0,.1],LW*.9);line(G+32,[3,1,.2,5,1,.1],LW*.9);line(G+40,kr,LW*.7);line(G+ROADB,kb,LW*1.1);
@@ -639,12 +641,12 @@ function buildMountainFront(seed){CAMPS=[];
   const c=newCanvas(Lf+B,THf),lc=newCanvas(Lf+B,THf);ctx=c.getContext('2d');W=c.width;H=c.height;
   const tot=MFKINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of MFKINDS){if((r-=w)<0)return k}return'bush'};
   const items=[];let x=rnd(0,40);const campX=rnd(.2,.7)*Lf;let didCamp=false;while(x<Lf){let k=pickK();if(!didCamp&&x>campX){k='campsite';didCamp=true}items.push({x:x+(k==='campsite'?50:0),k,s:Math.floor(R()*1e9)});x+=rnd(45,130)+(k==='campsite'?110:0)}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(MFFN[it.k]||XFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(MFFN[it.k]||XFN[it.k]||XTFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
   for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
   const t=[],b=[];for(let x=-20;x<=Lf+B+20;x+=12){t.push([x,Gf+per(x,Lf,k1)*.5]);b.push([x,Gf+84+per(x,Lf,k2)])}
-  ctx.save();ctx.globalCompositeOperation='destination-over';wash([...t,...b.reverse()],'#a9b07a',.72,1.4);ctx.restore();
+  ctx.save();ctx.globalCompositeOperation='destination-over';wash([...t,...b.reverse()],snowc('#a9b07a'),.72,1.4);ctx.restore();
   ctx.beginPath();for(let x=-20;x<=Lf+B+20;x+=8){const y=Gf+per(x,Lf,k1)*.5;x>-20?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.strokeStyle=INK;ctx.lineWidth=LW*1.2;ctx.stroke();
   for(let x=10;x<Lf+B;x+=rnd(14,40)){const y=Gf+rnd(12,76);seg(x,y,x-2,y-6,LW*.6);seg(x+3,y,x+4,y-7,LW*.6)}
   const strip=blendSeam(c,Lf,B),lights=blendSeam(lc,Lf,B);
@@ -716,7 +718,7 @@ function mainSetup(seed,salt){const outerR=mulberry(seed+salt);R=outerR;nz=noise
   const c=newCanvas(L+B,TH),lc=newCanvas(L+B,TH);ctx=c.getContext('2d');LCTX=null;LPER=L;W=c.width;H=c.height;INK='#1d1b20';LW=P.LW;WOB=P.WOB;return{outerR,c,lc}}
 function wrapDraw(items,fn,Lp,m=140){for(const it of items){fn(it,it.x,true);if(it.x<B+m)fn(it,it.x+Lp,false);if(it.x>Lp-m)fn(it,it.x-Lp,false)}}
 // a periodic hill band: returns its height function, draws fill + ink top
-function hillBand(k,y0,amp,col,al=.8){const hy=x=>y0-amp*(per(x,L,k)+1.2);const top=[];for(let x=-20;x<=L+B+20;x+=14)top.push([x,hy(x)]);const poly=[...top,[L+B+20,G+6],[-20,G+6]];base(poly);wash(poly,col,al,1.2);inkLine(top,LW);return hy}
+function hillBand(k,y0,amp,col,al=.8){col=snowc(col);const hy=x=>y0-amp*(per(x,L,k)+1.2);const top=[];for(let x=-20;x<=L+B+20;x+=14)top.push([x,hy(x)]);const poly=[...top,[L+B+20,G+6],[-20,G+6]];base(poly);wash(poly,col,al,1.2);inkLine(top,LW);return hy}
 // sprinkle tiny things over a hill face (the way the mountain does its pines)
 function speckle(hy,step,fn,lc,skip){const tp=[];for(let x=0;x<L;x+=rnd(step[0],step[1])){if(skip&&skip(x))continue;const yt=hy(x),y=yt+rnd(4,Math.max(8,(G-yt)*.85));tp.push({x,y,f:(y-yt)/(G-yt+1),s:Math.floor(R()*1e9)})}tp.sort((a,b)=>a.y-b.y);
   if(lc)LCTX=lc;for(const p of tp){for(const xx of p.x<B+30?[p.x,p.x+L]:[p.x]){R=mulberry(p.s);nz=noise1();ctx.save();ctx.translate(xx,p.y);fn(p);ctx.restore()}}LCTX=null}
@@ -727,11 +729,11 @@ function groundBands(o){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
   const kb=[7,rnd(0,6),2,19,rnd(0,6),1.5],kr=[11,rnd(0,6),1.5,31,rnd(0,6),.8];
   const band=(y0,y1,k)=>{const t=[],b=[];for(let x=-20;x<=L+B+20;x+=12){t.push([x,y0+per(x,L,k)*.4]);b.push([x,y1+per(x,L,k)])}return[...t,...b.reverse()]};
   const line=(y,k,lw,col=INK)=>{ctx.beginPath();for(let x=-20;x<=L+B+20;x+=8){const yy=y+per(x,L,k)*WOB;x>-20?ctx.lineTo(x,yy):ctx.moveTo(x,yy)}ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.stroke()};
-  const roadCol={gravel:'#c9bba6',asphalt:'#9d98a3',dirt:'#d3b48a'}[o.road];ctx.strokeStyle=INK;ctx.lineCap='round';
-  if(o.shoulder==='rail'){wash(band(G,G+ROADT,kb),o.edge||'#d9c49a',.7,1.2);wash(band(G+ROADT,G+40,kr),'#b6a593',.55,1.2);wash(band(G+40,G+ROADB,kb),roadCol,.6,1.4);
+  const roadCol={gravel:'#c9bba6',asphalt:'#9d98a3',dirt:'#d3b48a'}[o.road];if(o.edge)o.edge=snowc(o.edge);ctx.strokeStyle=INK;ctx.lineCap='round';
+  if(o.shoulder==='rail'){wash(band(G,G+ROADT,kb),o.edge||snowc('#d9c49a'),.7,1.2);wash(band(G+ROADT,G+40,kr),'#b6a593',.55,1.2);wash(band(G+40,G+ROADB,kb),roadCol,.6,1.4);
     for(let x=0;x<L+B;x+=14){ctx.lineWidth=LW*.8;ctx.beginPath();ctx.moveTo(x,G+19);ctx.lineTo(x+2,G+36);ctx.stroke()}
     line(G,kb,LW*1.2);line(G+22,[3,0,.2,5,0,.1],LW*.9);line(G+32,[3,1,.2,5,1,.1],LW*.9);line(G+40,kr,LW*.7);line(G+ROADB,kb,LW*1.1)}
-  else{const sc={walk:'#e2dbcf',board:'#d6b07e',verge:'#aab37a',sand:'#e8d2a0'}[o.shoulder];wash(band(G,G+22,kb),sc,.75,1.2);wash(band(G+22,G+ROADB,kb),roadCol,.6,1.4);
+  else{let sc={walk:'#e2dbcf',board:'#d6b07e',verge:'#aab37a',sand:'#e8d2a0'}[o.shoulder];if(o.shoulder==='verge'||o.shoulder==='sand')sc=snowc(sc);wash(band(G,G+22,kb),sc,.75,1.2);wash(band(G+22,G+ROADB,kb),roadCol,.6,1.4);
     if(o.shoulder==='walk')for(let x=0;x<L+B;x+=38)seg(x,G+3,x-2,G+20,LW*.5);
     if(o.shoulder==='board')for(let x=0;x<L+B;x+=9){ctx.lineWidth=LW*.45;ctx.beginPath();ctx.moveTo(x,G+3);ctx.lineTo(x+1,G+21);ctx.stroke()}
     if(o.shoulder==='verge'||o.shoulder==='sand')for(let x=6;x<L+B;x+=rnd(14,34)){const y=G+rnd(6,18);seg(x,y,x-2,y-5,LW*.5);seg(x+3,y,x+4,y-6,LW*.5)}
@@ -764,7 +766,7 @@ function makeVehicles(seed,kinds,lanes,n=6){const out=[];for(let i=0;i<n;i++){co
 
 // ---------- shared drawings
 const LEAF={summer:['#8fae7a','#7d9c6c','#a3b77f','#6b8f73'],spring:['#a3c27f','#b5c98a','#8fb07a','#f0b7a4'],fall:['#e39a3b','#c9744a','#e9b949','#c8553d','#b5835a','#a3b77f'],winter:null};
-function roundTree(h,cols){cols=cols===undefined?LEAF[season()]:cols;seg(0,0,rnd(-2,2),-h*.55,LW*1.1);
+function roundTree(h,cols){if(XT&&h>40){xmasEvergreen(h*.95);return}cols=cols===undefined?LEAF[season()]:cols;seg(0,0,rnd(-2,2),-h*.55,LW*1.1);
   if(!cols){ctx.save();ctx.translate(0,-h*.4);tree(h*.3,rnd(-.1,.1),5);ctx.restore();if(XM)xmR(xseed(16),()=>{if(R()<.55)for(let i=0;i<3;i++){const y=-h*(.5+i*.13),ww=h*(.2-i*.04);xmasString(-ww,y+ww*.15,ww,y-ww*.15,2.5,8,LW*.35,6)}});return}
   const r=h*rnd(.26,.34),cy=-h+r;inkPoly(blobPts(0,cy,r,r*rnd(.85,1),20,.14),pick(cols),.92,LW*.85,.5);
   for(let i=0;i<5;i++){const x=rnd(-r*.6,r*.6),y=cy+rnd(-r*.6,r*.5);seg(x,y,x+rnd(-3,3),y+5,LW*.5)}
@@ -789,7 +791,7 @@ function house(primary,o={}){const two=o.two!==undefined?o.two:chance(.45),w=o.w
   if(chance(.35)){seg(x+4,-24,-x-4,-24,LW*.8);seg(x+6,-24,x+6,0,LW*.6);seg(-x-6,-24,-x-6,0,LW*.6)}}
 function inkCircle(x,y,r,col,lw=LW*.7){ctx.beginPath();ctx.arc(x,y,r,0,7);if(col){ctx.fillStyle=col;ctx.fill()}ctx.strokeStyle=INK;ctx.lineWidth=lw;ctx.stroke()}
 function waterBody(x0,w,depth,col,lc){const tp=[],bt=[];for(let i=0;i<=40;i++){const t=i/40,xx=x0+t*w,d=Math.min(1,Math.min(t,1-t)*7);tp.push([xx,G-depth*d]);bt.push([xx,G+2])}
-  const poly=[...tp,...bt.reverse()];base(poly);wash(poly,col,.85,.6);inkLine(tp,LW*.9);
+  if(XT)col='#d7e4ef';const poly=[...tp,...bt.reverse()];base(poly);wash(poly,col,.85,.6);inkLine(tp,LW*.9);
   for(let i=0;i<w/30;i++){const xx=x0+rnd(.08,.92)*w,yy=G-rnd(4,depth-8);seg(xx,yy,xx+rnd(10,26),yy,LW*.45)}}
 function genericBack(seed,salt,draw,ground){R=mulberry(seed+salt);nz=noise1();const Bb=200;const c=newCanvas((Lb+Bb)*BS,THb*BS);ctx=c.getContext('2d');ctx.scale(BS,BS);
   const wrap=(x,w,fn)=>{fn(x);if(x<Bb+100)fn(x+Lb);if(x+w>Lb-100)fn(x-Lb)};draw(wrap,Bb);ctx.fillStyle=ground;ctx.fillRect(-50,Gb-4,Lb+Bb+100,THb-Gb+4);return blendSeam(c,Math.round(Lb*BS),Math.round(Bb*BS))}
@@ -801,12 +803,12 @@ function genericFront(seed,salt,KINDS,FN,ground,forced=[],walker=person,tufts=1)
   const tot=KINDS.reduce((a,k)=>a+k[1],0),pickK=()=>{let r=R()*tot;for(const[k,w]of KINDS){if((r-=w)<0)return k}return KINDS[0][0]};
   const fx=forced.map(f=>({k:f[0],x:f[1]*Lf,w:f[2]||0,done:false}));const items=[];let x=rnd(0,40);
   while(x<Lf){let k=pickK(),w=0;const f=fx.find(q=>!q.done&&x>q.x);if(f){k=f.k;w=f.w;f.done=true}items.push({x:x+w/2,k,s:Math.floor(R()*1e9)});x+=rnd(45,130)+w}
-  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(FN[it.k]||XFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
+  const drawIt=(it,xx)=>{R=mulberry(it.s);nz=noise1();ctx.save();ctx.translate(xx,Gf+rnd(-2,4));ctx.scale(FS,FS);LCTX=lc.getContext('2d');XSEED=it.s;(FN[it.k]||XFN[it.k]||XTFN[it.k])();XSEED=null;LCTX=null;ctx.restore()};
   for(const it of xmasFront(items,Lf,seed)){drawIt(it,it.x);if(it.x<B+150)drawIt(it,it.x+Lf);if(it.x>Lf-150)drawIt(it,it.x-Lf)}
   R=outerR;nz=noise1();ctx.setTransform(1,0,0,1,0,0);
   const k1=[9,rnd(0,6),3,23,rnd(0,6),1.5],k2=[13,rnd(0,6),5,37,rnd(0,6),2];
   const t=[],b=[];for(let x=-20;x<=Lf+B+20;x+=12){t.push([x,Gf+per(x,Lf,k1)*.5]);b.push([x,Gf+84+per(x,Lf,k2)])}
-  ctx.save();ctx.globalCompositeOperation='destination-over';wash([...t,...b.reverse()],ground,.72,1.4);ctx.restore();
+  ctx.save();ctx.globalCompositeOperation='destination-over';wash([...t,...b.reverse()],snowc(ground),.72,1.4);ctx.restore();
   ctx.beginPath();for(let x=-20;x<=Lf+B+20;x+=8){const y=Gf+per(x,Lf,k1)*.5;x>-20?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.strokeStyle=INK;ctx.lineWidth=LW*1.2;ctx.stroke();
   for(let x=10;x<Lf+B;x+=rnd(14,40)/tufts){const y=Gf+rnd(12,76);if(tufts<1){ctx.beginPath();ctx.arc(x,y,1.2,0,7);ctx.fillStyle='rgba(29,27,32,.45)';ctx.fill();continue}seg(x,y,x-2,y-6,LW*.6);seg(x+3,y,x+4,y-7,LW*.6)}
   const strip=blendSeam(c,Lf,B),lights=blendSeam(lc,Lf,B);
@@ -944,7 +946,7 @@ function buildFarmMain(seed){const{outerR,c,lc}=mainSetup(seed,51);
       else if(tex==='ticks')for(let i=0;i<(b-a)/6;i++){const x=rnd(a,b),y=hy(x)+rnd(4,G-hy(x));ctx.beginPath();ctx.moveTo(x+xo,y);ctx.lineTo(x+xo+1,y-5);ctx.stroke()}
       else if(tex==='dots')for(let i=0;i<(b-a)/8;i++){const x=rnd(a,b),y=hy(x)+rnd(4,G-hy(x));ctx.beginPath();ctx.arc(x+xo,y,1.4,0,7);ctx.fillStyle='rgba(29,27,32,.3)';ctx.fill()}
       ctx.restore();inkLine(top,LW*.8);seg(a+xo,hy(a),a+xo+rnd(-4,4),G,LW*.5)};
-    const spec=[];for(let i=0;i<cuts.length-1;i++)spec.push([cuts[i],cuts[i+1],pick(FIELD),pick(['rows','rows','ticks','dots']),Math.floor(R()*1e9)]);
+    const spec=[];for(let i=0;i<cuts.length-1;i++)spec.push([cuts[i],cuts[i+1],snowc(pick(FIELD)),pick(['rows','rows','ticks','dots']),Math.floor(R()*1e9)]);
     for(const[a,b,col,tex,s]of spec){for(const xo of a<B+20?[0,L]:[0]){R=mulberry(s);nz=noise1();one(a,b,col,tex,xo)}}
     R=outerR;nz=noise1();return hy};
   const hy1=fields([4,rnd(0,6),1.2,9,rnd(0,6),.5],G-92,34,true);
@@ -964,7 +966,7 @@ function buildFarmMain(seed){const{outerR,c,lc}=mainSetup(seed,51);
   return{strip:blendSeam(c,L,B),lights:blendSeam(lc,L,B),cars:makeVehicles(seed,['pickup','hay','tractor','pickup','sedan','wagon'],lanes)}}
 function buildFarmBack(seed){return genericBack(seed,61,(wrap)=>{const haze='#cdc8de';
   for(const[y0,amp,k]of[[Gb-260,90,[3,rnd(0,6),1,7,rnd(0,6),.6]],[Gb-150,70,[4,rnd(0,6),1,9,rnd(0,6),.5]]]){const hy=x=>y0-amp*(Math.sin(x/Lb*Math.PI*2*k[0]+k[1])*k[2]+Math.sin(x/Lb*Math.PI*2*k[3]+k[4])*k[5]);
-    let x=-200;while(x<Lb+200){const w=rnd(120,300),col=mix(pick(FIELD),haze,rnd(.45,.6)),p=[];for(let t=0;t<=1.001;t+=.1)p.push([x+t*w,hy(x+t*w)]);p.push([x+w,Gb],[x,Gb]);backPoly(p,col,.18);x+=w}}
+    let x=-200;while(x<Lb+200){const w=rnd(120,300),col=snowc(mix(pick(FIELD),haze,rnd(.45,.6))),p=[];for(let t=0;t<=1.001;t+=.1)p.push([x+t*w,hy(x+t*w)]);p.push([x+w,Gb],[x,Gb]);backPoly(p,col,.18);x+=w}}
   for(let i=0;i<7;i++){const x=rnd(0,Lb);wrap(x,60,x0=>{ctx.fillStyle=mix('#c8553d',haze,.5);ctx.fillRect(x0,Gb-130,46,34);ctx.beginPath();ctx.moveTo(x0-4,Gb-130);ctx.lineTo(x0+23,Gb-152);ctx.lineTo(x0+50,Gb-130);ctx.fill();ctx.fillStyle=mix('#d9d3c8',haze,.4);ctx.fillRect(x0+52,Gb-190,16,94)})}},mix('#b5c98a','#cdc8de',.4))}
 // farm foreground
 function sunflowers(){const n=Math.round(rnd(3,5));for(let i=0;i<n;i++){const x=-n*7+i*14+rnd(-3,3),h=rnd(60,90);seg(x,0,x+rnd(-3,3),-h,LW*.8);inkPoly([[x,-h*.45],[x+14,-h*.5],[x+4,-h*.4]],'#7d9c6c',.9,LW*.5,.2);
@@ -1416,7 +1418,7 @@ Object.assign(EVDEF,{
 // draws with its own random stream (xmR), so the locked layouts stay put.
 // ?holiday=xmas previews it any day, ?holiday=off hides it.
 let XMAS_Q=(()=>{try{return new URLSearchParams(location.search).get('holiday')}catch(e){return null}})(),XM=false;
-function xmasOn(){if(XMAS_Q==='off')return false;if(XMAS_Q==='xmas'||XMAS_Q==='christmas')return true;const d=INPUT.date||new Date();const m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
+function xmasOn(){if(XMAS_Q==='off')return false;if(XMAS_Q==='xmas'||XMAS_Q==='christmas'||XMAS_Q==='takeover')return true;const d=INPUT.date||new Date();const m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)}
 // a decoration's own random stream, seeded by where it sits on the strip
 // (so the seam copy of a house gets the same lights as the original)
 let XSEED=null;
@@ -1436,8 +1438,8 @@ function xmasWreath(x,y,r=5){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.strokeStyle=
   const by=y+r*.9;for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x+s*r*.7,by-r*.4);ctx.lineTo(x+s*r*.7,by+r*.4);ctx.closePath();ctx.fillStyle='#d8402f';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.5;ctx.stroke();
     ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x+s*r*.35,by+r*.9);ctx.strokeStyle='#d8402f';ctx.lineWidth=1;ctx.stroke()}}
 // eave lights + door wreath, used by house, cabin, rowhouse and stilt cottage
-function xmasEave(x0,x1,y,salt,p=.7){if(!XM)return;xmR(xseed(salt),()=>{if(R()<p)xmasString(x0,y+1,x1,y+1,rnd(3.5,5.5))})}
-function xmasDoor(x,y,r,salt,p=.75){if(!XM)return;xmR(xseed(salt),()=>{if(R()<p)xmasWreath(x,y,r)})}
+function xmasEave(x0,x1,y,salt,p=.7){if(!XM)return;if(XT)p=1;xmR(xseed(salt),()=>{if(R()<p)xmasString(x0,y+1,x1,y+1,rnd(3.5,5.5))})}
+function xmasDoor(x,y,r,salt,p=.75){if(!XM)return;if(XT)p=1;xmR(xseed(salt),()=>{if(R()<p)xmasWreath(x,y,r)})}
 // farolitos: paper bags with a candle inside, lined along a flat adobe roof
 function farolitos(x0,x1,y){for(let x=x0;x<=x1;x+=9){const b=[[x-2.6,y],[x+2.6,y],[x+2.2,y-6.5],[x-2.2,y-6.5]];base(b);wash(b,'#ecd3a0',.95,.15);inkLine([...b,b[0]],LW*.35);glowAt(x,y-3.5,10,'255,200,110',.9)}}
 // far off: little strings and lit windows along the distant skyline (drawn on their own layer, night only)
@@ -1499,9 +1501,11 @@ const XFN={xmasTree,presents:()=>presents(false),snowman:()=>snowman(false),sand
 const XFRONT={city:['xmasTree','snowman','presents','snowman'],mountain:['xmasTree','snowman','presents','snowman'],coast:['xmasTree','sandman','presents','sandman'],
   farm:['xmasTree','snowman','presents','snowman'],suburbs:['xmasTree','snowman','presents','snowman'],desert:['litCactus','xmasTree','presents','litCactus'],woods:['xmasTree','snowman','presents','snowman']};
 // clears four spots on the foreground and puts the pieces there; the campsite and bonfire stay
-function xmasFront(items,Lp,seed){if(!XM)return items;const r=mulberry(seed+4242),kinds=XFRONT[SCENE]||XFRONT.city,keep=new Set(['campsite','bonfire']);
-  const spots=[];for(const f of[.07,.31,.56,.8]){let s=(f+r()*.05)*Lp;for(let k=0;k<4&&items.some(it=>keep.has(it.k)&&Math.abs(it.x-s)<240);k++)s=(s+260)%Lp;spots.push(s)}
-  const out=items.filter(it=>keep.has(it.k)||!spots.some(s=>Math.abs(it.x-s)<95));spots.forEach((s,i)=>out.push({x:s,k:kinds[i],s:Math.floor(r()*1e9)}));return out.sort((a,b)=>a.x-b.x)}
+// summer things on the verge swap for Christmas things in a takeover
+const XSWAP={sunflowers:'candyCanes',corn:'candyCanes',pumpkins:'presents',flowers:'ornaments',scarecrow:'snowman',umbrella:'ornaments',beachChair:'presents',towel:'ornaments',sprinkler:'presents',sandcastle:'ornaments',mushrooms:'presents'};
+function xmasFront(items,Lp,seed){if(!XM)return items;if(XT)items=items.map(it=>XSWAP[it.k]?Object.assign({},it,{k:XSWAP[it.k]}):it);const r=mulberry(seed+4242),kinds=(XT?XTFRONT:XFRONT)[SCENE]||XFRONT.city,keep=new Set(['campsite','bonfire']);
+  const spots=[];for(const f of XT?[.03,.15,.27,.4,.52,.64,.77,.89]:[.07,.31,.56,.8]){let s=(f+r()*.05)*Lp;for(let k=0;k<4&&items.some(it=>keep.has(it.k)&&Math.abs(it.x-s)<240);k++)s=(s+260)%Lp;spots.push(s)}
+  const out=items.filter(it=>keep.has(it.k)||!spots.some(s=>Math.abs(it.x-s)<(XT?80:95)));spots.forEach((s,i)=>out.push({x:s,k:kinds[i],s:Math.floor(r()*1e9)}));return out.sort((a,b)=>a.x-b.x)}
 // ---- Santa's sleigh at night: reindeer in front, a little present floats down on a parachute now and then
 function drawSleigh(c,t,s){c.save();c.scale(s,1);
   // four reindeer in a line, legs galloping
@@ -1541,6 +1545,66 @@ Object.assign(EVDEF,{
 });
 // holiday one-liners for the plane banners (mixed in with the usual ones)
 const XMASLINE=["Santa's on the playlist tonight","All I want is a good song","Jingle all the way (to the app)","Deck the halls with daily songs","Home for the holidays, headphones on","'Tis the season to post a banger","Naughty list: didn't post today","Nice list: crowned a friend","Rockin' around the Globe","Silent night? Not with these picks","Unwrap today's TopTrack","Cookies for Santa, songs for you","Mistletoe and music","Snow outside, songs inside","Dashing through the songs","Ho ho hold that note","Let it snow, let it play","Sleigh bells, then the bass drop"];
+// ---------- CHRISTMAS TAKEOVER (design preview only, ?holiday=takeover): the whole scene goes Christmas.
+// Snow on the ground, hills and fields, snow on every roof and tree top, gentle snowfall,
+// evergreens dressed up, every house lit, and more set pieces along the front.
+let XT=false;
+const SNOWK={desert:.5,coast:.45};
+function snowc(c,k){return XT?mix(c,'#eef2f7',k??SNOWK[SCENE]??.8):c}
+// snow caps: find the top edges of solid shapes on a finished strip and lay a lumpy white cap on them
+function snowCaps(cv,th0,th1,ink){const w=cv.width,h=cv.height,x=cv.getContext('2d'),d=x.getImageData(0,0,w,h).data,A=(i,j)=>d[(j*w+i)*4+3],Lu=(i,j)=>{const o=(j*w+i)*4;return d[o]*.3+d[o+1]*.59+d[o+2]*.11},
+    dark=(i,j)=>A(i,j)>150&&Lu(i,j)<66,light=(i,j)=>A(i,j)>200&&Lu(i,j)>=72;
+  const n=noise1(),runs=[];let open=[];
+  for(let i=0;i<w;i++){const edges=[];for(let j=3;j<h-14;j++){let ok=false;if(dark(i,j)&&!dark(i,j-1)){let k=j+1;while(k<j+9&&dark(i,k))k++;ok=k<j+9&&light(i,k+1)&&light(i,k+4)}else ok=A(i,j)>200&&A(i,j-1)<60&&light(i,j+3)&&light(i,j+6);if(ok){edges.push(j);j+=8}}
+    const next=[];for(const j of edges){let r=null,bi=-1;for(let k=0;k<open.length;k++){const q=open[k];if(q&&Math.abs(q.pts[q.pts.length-1][1]-j)<=3){r=q;bi=k;break}}
+      if(r){open[bi]=null;r.pts.push([i,j])}else{r={pts:[[i,j]]};runs.push(r)}next.push(r)}open=next}
+  x.save();x.lineJoin='round';x.lineCap='round';
+  for(const r of runs){if(r.pts.length<(ink?16:5))continue;const p=r.pts,top=[],bot=[];
+    for(let k=0;k<p.length;k+=2){const[i,j]=p[k],t=Math.min(k,p.length-1-k)/Math.max(1,p.length*.5),taper=Math.min(1,t*4+.25),th=(th0+(th1-th0)*(.5+.5*n(i*.06)))*taper;top.push([i,j-th]);bot.push([i,j+1.2])}
+    const L2=p[p.length-1];top.push([L2[0],L2[1]]);bot.push([L2[0],L2[1]+1.2]);
+    x.beginPath();top.forEach((q,k)=>k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));for(let k=bot.length-1;k>=0;k--)x.lineTo(bot[k][0],bot[k][1]);x.closePath();x.fillStyle='#fbfcff';x.fill();
+    if(ink){x.beginPath();top.forEach((q,k)=>k?x.lineTo(q[0],q[1]+.3*Math.sin(q[0]*.7)):x.moveTo(q[0],q[1]));x.strokeStyle='rgba(29,27,32,.8)';x.lineWidth=ink;x.stroke()}}
+  x.restore()}
+// a dressed-up evergreen for the main strip (replaces leafy and bare trees in a takeover)
+function xmasEvergreen(h){const w=h*.5,col=pick(['#5f8a5a','#4f7f4f','#6b8f5f']);seg(0,0,0,-h*.12,LW);
+  const tiers=3,poly=[];for(let i=0;i<tiers;i++){const yb=-h*.1-i*h*.27,wt=w/2*(1-i*.28),yt=yb-h*.36;poly.push({yb,wt,yt})}
+  for(const q of poly){const p=[[-q.wt,q.yb],[0,q.yb+1],[q.wt,q.yb],[0,q.yt]];inkPoly(p,col,.94,LW*.8,.35)}
+  for(let i=0;i<tiers;i++){const q=poly[i],y=q.yb-(q.yb-q.yt)*.35,ww=q.wt*.7;xmasString(-ww,y-ww*.12,ww,y+ww*.12,2,8,LW*.35,5)}
+  if(R()<.5){const top=poly[tiers-1].yt,sp=[];for(let i=0;i<10;i++){const r=i%2?2.6:6,a=-Math.PI/2+i/10*6.283;sp.push([Math.cos(a)*r,top-2+Math.sin(a)*r])}inkPoly(sp,'#e9b949',.98,LW*.5,.15);glowAt(0,top-2,20,'255,220,120',.9)}}
+// more foreground pieces
+function candyCanes(){const n=Math.round(rnd(2,4));for(let i=0;i<n;i++){ctx.save();ctx.translate(-n*12+i*24+rnd(-3,3),0);const h=rnd(46,62),s=chance(.5)?1:-1;
+  const path=[[0,0],[0,-h]];for(let k=0;k<=8;k++){const a=Math.PI*k/8;path.push([s*(7-7*Math.cos(a)),-h-7*Math.sin(a)])}
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();path.forEach((q,k)=>k?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.strokeStyle=INK;ctx.lineWidth=8.5;ctx.stroke();ctx.strokeStyle='#fbf8f1';ctx.lineWidth=6;ctx.stroke();
+  ctx.setLineDash([5,6]);ctx.strokeStyle='#d8402f';ctx.lineWidth=6;ctx.stroke();ctx.setLineDash([]);ctx.restore()}}
+function gingerbread(){const w=rnd(54,66),h=rnd(30,36);const wall=rectPoly(-w/2,-h,w,h);inkPoly(wall,'#b87a4b',.95,LW*.8,.2);
+  const rf=[[-w/2-6,-h],[w/2+6,-h],[0,-h-28]];inkPoly(rf,'#8a5a3c',.95,LW*.8,.2);
+  // icing along the roof and corners
+  ctx.lineCap='round';ctx.beginPath();for(let k=0;k<=10;k++){const t=k/10,xx=-w/2-6+(w+12)*t;ctx.lineTo(xx,-h+2+Math.sin(t*Math.PI*10)*2)}ctx.strokeStyle='#fbf8f1';ctx.lineWidth=3;ctx.stroke();
+  inkLine([[-w/2-6,-h],[0,-h-28],[w/2+6,-h]],LW*.5);for(let k=1;k<5;k++){const t=k/5;inkCircle(-w/2-6+t*(w/2+6),-h-28*t+2,2.4,pick(['#d8402f','#4f9a5a','#e9b949','#5f8fd8']),LW*.35);inkCircle(w/2+6-t*(w/2+6),-h-28*t+2,2.4,pick(['#d8402f','#4f9a5a','#e9b949','#5f8fd8']),LW*.35)}
+  const dr=[[-6,0],[-6,-14],[0,-19],[6,-14],[6,0]];inkPoly(dr,'#d8402f',.95,LW*.6,.15);for(const s of[-1,1]){inkPoly(rectPoly(s*w*.3-6,-h+8,12,10),'#e9b949',.95,LW*.6,.15);glowAt(s*w*.3,-h+13,14,'255,214,120',.9)}
+  for(const s of[-1,1]){ctx.save();ctx.translate(s*(w/2+10),0);const p=[[0,0],[0,-20]];ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-20);ctx.arc(s*-3,-20,3,0,Math.PI,s>0);ctx.strokeStyle=INK;ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#fbf8f1';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([3,3]);ctx.strokeStyle='#d8402f';ctx.stroke();ctx.setLineDash([]);ctx.restore()}}
+function ornaments(){const n=Math.round(rnd(2,3));for(let i=0;i<n;i++){const r=rnd(10,15),x=-n*16+i*32+rnd(-3,3),col=pick(['#d8402f','#5f8fd8','#e9b949','#b5576b','#4f9a5a']);
+  inkCircle(x,-r,r,col,LW*.7);ctx.save();ctx.globalAlpha=.6;ctx.beginPath();ctx.arc(x-r*.35,-r*1.35,r*.25,0,7);ctx.fillStyle='#fbf8f1';ctx.fill();ctx.restore();
+  for(const k of[-.3,.25]){ctx.beginPath();ctx.moveTo(x-r*.92,-r+k*r);ctx.quadraticCurveTo(x,-r+k*r+3,x+r*.92,-r+k*r);ctx.strokeStyle='#fbf8f1';ctx.lineWidth=1.6;ctx.stroke()}
+  inkPoly(rectPoly(x-3.5,-2*r-5,7,5),'#d9c48a',.95,LW*.5,.1);ctx.beginPath();ctx.arc(x,-2*r-7,2.6,0,7);ctx.strokeStyle=INK;ctx.lineWidth=.8;ctx.stroke()}}
+// a snowman made of three tumbleweeds, a desert classic
+function tumbleSnowman(){for(const[y,r]of[[-18,18],[-46,13],[-67,9.5]]){inkCircle(0,y,r,'#fbf8f1',LW*.6);for(let k=0;k<14;k++){const a=rnd(0,6.28),b=a+rnd(1,2.6);ctx.beginPath();ctx.arc(rnd(-r*.2,r*.2),y+rnd(-r*.2,r*.2),r*rnd(.5,.95),a,b);ctx.strokeStyle='rgba(138,90,60,.85)';ctx.lineWidth=.8;ctx.stroke()}}
+  for(const s of[-1,1]){ctx.beginPath();ctx.arc(s*3.4,-69,1.3,0,7);ctx.fillStyle=INK;ctx.fill()}inkPoly([[0,-66],[0,-63],[9,-64.5]],'#e39a3b',.98,LW*.4,.1);
+  inkPoly([[-15,-76],[15,-76],[10,-79],[-10,-79]],'#8a5a3c',.95,LW*.55,.1);inkPoly([[-8,-78],[8,-78],[6,-88],[-6,-88]],'#a8714a',.95,LW*.55,.1);ctx.fillStyle='#d8402f';ctx.fillRect(-7,-81,14,2.5);
+  for(const s of[-1,1])inkLine([[s*12,-48],[s*28,-60]],LW*.6)}
+function luminarias(){for(let k=0;k<6;k++){const x=-36+k*14+rnd(-1,1),b=[[x-4,0],[x+4,0],[x+3.4,-10],[x-3.4,-10]];inkPoly(b,'#ecd3a0',.95,LW*.45,.1);glowAt(x,-5,16,'255,200,110',.95)}}
+const XTFN={candyCanes,gingerbread,ornaments,tumbleSnowman,luminarias};
+// eight spots instead of four, and a wider mix per scene
+const XTFRONT={city:['xmasTree','candyCanes','snowman','ornaments','gingerbread','presents','xmasTree','candyCanes'],
+  mountain:['xmasTree','snowman','gingerbread','presents','snowman','candyCanes','xmasTree','ornaments'],
+  coast:['xmasTree','sandman','candyCanes','presents','sandman','ornaments','xmasTree','candyCanes'],
+  farm:['xmasTree','snowman','candyCanes','presents','gingerbread','snowman','ornaments','xmasTree'],
+  suburbs:['xmasTree','candyCanes','snowman','gingerbread','presents','candyCanes','ornaments','snowman'],
+  desert:['litCactus','tumbleSnowman','luminarias','xmasTree','luminarias','presents','litCactus','tumbleSnowman'],
+  woods:['xmasTree','snowman','gingerbread','candyCanes','presents','snowman','xmasTree','ornaments']};
+// gentle snow that falls in a takeover whatever the weather (rain keeps its rain)
+let XFL=[];function xmasFlakes(g,dt,t){if(!XFL.length)for(let i=0;i<70;i++)XFL.push({x:Math.random()*900,y:Math.random()*1800,v:25+Math.random()*35,w:Math.random()*6});
+  g.fillStyle='#ffffff';g.strokeStyle='rgba(40,40,60,.45)';g.lineWidth=.8;for(const d of XFL){if(playing){d.y+=d.v*dt;d.x+=Math.sin(t/900+d.w)*10*dt}if(d.y>Hc){d.y=-10;d.x=Math.random()*CW}g.beginPath();g.arc(d.x,d.y,2.4+d.w*.35,0,7);g.fill();g.stroke()}}
 // which moments each scene can have (8-10 each for now, room to grow to ~15).
 // The UFO isn't in the draw: it gets its own rare roll (see pickEvent)
 const SETS={
@@ -1567,8 +1631,9 @@ function makeBirds(){const out=[];for(let i=0;i<5;i++){const fr=[];for(let f=0;f
       const up=f?-7:3;x.beginPath();x.moveTo(-12,up);x.quadraticCurveTo(-5,-3,0,2);x.quadraticCurveTo(5,-3,12,up);x.strokeStyle='#1d1b20';x.lineWidth=1.8;x.lineCap='round';x.stroke();fr.push(s)}
     out.push({fr,x:Math.random()*900-50,y:Math.random()*400+300,v:12+Math.random()*16,ph:Math.random()*6,bob:Math.random()*6})}return out}
 let SCENE=null;
-function buildAll(){XM=xmasOn();TOWER=null;SMOKE=[];EVS=[];CAMPS=[];ANIMS=[];LAKES=[];GONDOLA=null;SKI=null;const[bm,bf,bb]=BUILDERS[SCENE];const c=bm(citySeed),fr=bf(citySeed),bk=bb(citySeed);
+function buildAll(){XM=xmasOn();XT=XM&&XMAS_Q==='takeover';TOWER=null;SMOKE=[];EVS=[];CAMPS=[];ANIMS=[];LAKES=[];GONDOLA=null;SKI=null;const[bm,bf,bb]=BUILDERS[SCENE];const c=bm(citySeed),fr=bf(citySeed),bk=bb(citySeed);
   if(city){GLm.free(city.tex);GLl.free(city.ltex);GLf.free(front.tex);GLl.free(front.ltex);GLl.free(front.mask);GLm.free(backTex)}
+  if(XT){snowCaps(c.strip,4,9,1.1);snowCaps(fr.strip,6,12,1.5);snowCaps(bk,1,2.2,0)}
   if(city&&city.bl){GLl.free(city.bl);GLl.free(city.mask)}
   city={tex:GLm.tex(c.strip),ltex:GLl.tex(c.lights),cars:c.cars};if(XM){city.bl=GLl.tex(xmasBackLights(bk,citySeed));city.mask=GLl.tex(c.strip)}front={tex:GLf.tex(fr.strip),ltex:GLl.tex(fr.lights),mask:GLl.tex(fr.strip),walkers:[]};backTex=GLm.tex(bk);fillEv()}
 let built=null,ready=false;
@@ -1581,7 +1646,7 @@ return{
   // the app's real sun (degrees), weather kind, place and clock
   setInput(o){Object.assign(INPUT,o);if(o.lat!=null)LOC={lat:o.lat,lon:o.lon};if(built&&xmasOn()!==XM)buildAll();if(ready)applyMood(false)},
   // Christmas add-ons: 'xmas' on, 'off' off, null = by the date (Dec 1 to Jan 6)
-  setHoliday(q){XMAS_Q=q;if(built&&xmasOn()!==XM)buildAll()},
+  setHoliday(q){const was=XMAS_Q;XMAS_Q=q;if(built&&(xmasOn()!==XM||(was==='takeover')!==(q==='takeover'))){buildAll();if(ready)makePiles()}},
   resize(w,h){if(w===SIZE.w&&h===SIZE.h&&ready)return;SIZE={w,h};applyMood(true);ready=true},
   frame(dt,t){if(!ready||!built)return;acc+=Math.max(0,dt);if(acc<STEP)return;const d=Math.min(.1,acc);acc=0;frame(d,t)},
   scene(){return SCENE},
