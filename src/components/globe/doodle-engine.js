@@ -1545,7 +1545,8 @@ Object.assign(EVDEF,{
 });
 // holiday one-liners for the plane banners (mixed in with the usual ones)
 const XMASLINE=["Santa's on the playlist tonight","All I want is a good song","Jingle all the way (to the app)","Deck the halls with daily songs","Home for the holidays, headphones on","'Tis the season to post a banger","Naughty list: didn't post today","Nice list: crowned a friend","Rockin' around the Globe","Silent night? Not with these picks","Unwrap today's TopTrack","Cookies for Santa, songs for you","Mistletoe and music","Snow outside, songs inside","Dashing through the songs","Ho ho hold that note","Let it snow, let it play","Sleigh bells, then the bass drop"];
-// ---------- CHRISTMAS TAKEOVER (design preview only, ?holiday=takeover): the whole scene goes Christmas.
+// ---------- CHRISTMAS TAKEOVER: on whenever Christmas is (Dec 1 to Jan 6), Derek's pick 2026-12-18.
+// ?holiday=xmas shows only the small touches, ?holiday=off nothing. The whole scene goes Christmas.
 // Snow on the ground, hills and fields, snow on every roof and tree top, gentle snowfall,
 // evergreens dressed up, every house lit, and more set pieces along the front.
 let XT=false;
@@ -1631,7 +1632,7 @@ function makeBirds(){const out=[];for(let i=0;i<5;i++){const fr=[];for(let f=0;f
       const up=f?-7:3;x.beginPath();x.moveTo(-12,up);x.quadraticCurveTo(-5,-3,0,2);x.quadraticCurveTo(5,-3,12,up);x.strokeStyle='#1d1b20';x.lineWidth=1.8;x.lineCap='round';x.stroke();fr.push(s)}
     out.push({fr,x:Math.random()*900-50,y:Math.random()*400+300,v:12+Math.random()*16,ph:Math.random()*6,bob:Math.random()*6})}return out}
 let SCENE=null;
-function buildAll(){XM=xmasOn();XT=XM&&XMAS_Q==='takeover';TOWER=null;SMOKE=[];EVS=[];CAMPS=[];ANIMS=[];LAKES=[];GONDOLA=null;SKI=null;const[bm,bf,bb]=BUILDERS[SCENE];const c=bm(citySeed),fr=bf(citySeed),bk=bb(citySeed);
+function buildAll(){XM=xmasOn();XT=XM&&XMAS_Q!=='xmas';TOWER=null;SMOKE=[];EVS=[];CAMPS=[];ANIMS=[];LAKES=[];GONDOLA=null;SKI=null;const[bm,bf,bb]=BUILDERS[SCENE];const c=bm(citySeed),fr=bf(citySeed),bk=bb(citySeed);
   if(city){GLm.free(city.tex);GLl.free(city.ltex);GLf.free(front.tex);GLl.free(front.ltex);GLl.free(front.mask);GLm.free(backTex)}
   if(XT){snowCaps(c.strip,4,9,1.1);snowCaps(fr.strip,6,12,1.5);snowCaps(bk,1,2.2,0)}
   if(city&&city.bl){GLl.free(city.bl);GLl.free(city.mask)}
@@ -1646,7 +1647,7 @@ return{
   // the app's real sun (degrees), weather kind, place and clock
   setInput(o){Object.assign(INPUT,o);if(o.lat!=null)LOC={lat:o.lat,lon:o.lon};if(built&&xmasOn()!==XM)buildAll();if(ready)applyMood(false)},
   // Christmas add-ons: 'xmas' on, 'off' off, null = by the date (Dec 1 to Jan 6)
-  setHoliday(q){const was=XMAS_Q;XMAS_Q=q;if(built&&(xmasOn()!==XM||(was==='takeover')!==(q==='takeover'))){buildAll();if(ready)makePiles()}},
+  setHoliday(q){XMAS_Q=q;if(built&&(xmasOn()!==XM||(xmasOn()&&q!=='xmas')!==XT)){buildAll();if(ready)makePiles()}},
   resize(w,h){if(w===SIZE.w&&h===SIZE.h&&ready)return;SIZE={w,h};applyMood(true);ready=true},
   frame(dt,t){if(!ready||!built)return;acc+=Math.max(0,dt);if(acc<STEP)return;const d=Math.min(.1,acc);acc=0;frame(d,t)},
   scene(){return SCENE},
