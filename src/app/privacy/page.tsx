@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy · TopTrack" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="December 1, 2026">
+    <LegalPage title="Privacy policy" updated="December 18, 2026">
       <p>
         TopTrack is a small site and iPhone app for sharing one song a day with friends. This page says what it keeps
         about you, why, and how to get rid of it. It covers the website (www.mytoptrack.io) and the TopTrack app, which
@@ -40,6 +40,10 @@ export default function PrivacyPage() {
       <p>
         Songs play as 30-second samples, and whole songs open in your own music app. TopTrack doesn&apos;t connect to your
         Spotify or any other music account, and doesn&apos;t read your playlists, library or listening history.
+        Album covers, samples and song search come straight from Apple (iTunes), Spotify and Deezer, so your phone or
+        browser connects to them, and like any website they see its internet (IP) address when it does. If a sample
+        plays through Spotify&apos;s own player, Spotify&apos;s privacy policy applies to that player. We don&apos;t
+        send them your name, email or anything else about you.
       </p>
 
       <h2>Your contacts</h2>
