@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { APP_STORE_URL } from "@/lib/appStore";
+import { CloseIcon } from "./ui";
 
 // Christmas Day: a one-time greeting the first time someone opens TopTrack
 // on December 25, by their own clock. Once per person per device per year.
@@ -302,6 +303,15 @@ export function ChristmasCard({
           boxShadow: `5px 6px 0 ${INK}`,
         }}
       >
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={close}
+          className="absolute right-3 top-[38px] z-10 flex h-9 w-9 items-center justify-center rounded-full text-card-ink"
+          style={{ background: "#fff", border: `2px solid ${INK}` }}
+        >
+          <CloseIcon size={14} />
+        </button>
         <span className="absolute -left-2 -top-3 -rotate-[14deg]">
           <Holly />
         </span>
@@ -364,13 +374,6 @@ export function ChristmasCard({
               Rate TopTrack
             </a>
           </div>
-          <button
-            type="button"
-            onClick={close}
-            className="mt-4 h-12 w-full rounded-full bg-accent text-[15px] font-semibold text-white"
-          >
-            Merry Christmas to you too
-          </button>
         </div>
       </div>
     </div>
