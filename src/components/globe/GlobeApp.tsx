@@ -2546,7 +2546,7 @@ function Globe({
       {welcomeSeen && !sheet && !tour && !fillDue && !xmasUp && <NotifyCard api={api} />}
       {welcomeSeen && !sheet && !tour && !fillDue && !xmasUp && <NewsCard userId={me.id} />}
       {/* Christmas Day greeting, once per person on Dec 25 (Christmas.tsx) */}
-      {welcomeSeen && !sheet && !tour && <ChristmasCard userId={me.id} posted={!!myPost} onPost={openCompose} onDone={() => setXmasDone(true)} />}
+      {welcomeSeen && !sheet && !tour && <ChristmasCard userId={me.id} onDone={() => setXmasDone(true)} />}
 
       {/* the drawn look's wobbly ink edge (globals.css, [data-ink]) */}
       <svg aria-hidden width="0" height="0" className="absolute">

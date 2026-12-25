@@ -239,13 +239,9 @@ const FLAKES = Array.from({ length: 36 }, (_, i) => {
 
 export function ChristmasCard({
   userId,
-  posted,
-  onPost,
   onDone,
 }: {
   userId: string;
-  posted: boolean;
-  onPost(): void;
   onDone(): void;
 }) {
   const [show, setShow] = useState(false);
@@ -339,11 +335,6 @@ export function ChristmasCard({
             Thank you for sharing a song a day on TopTrack. Have a wonderful
             Christmas, full of good music and the people you love.
           </p>
-          {!posted && (
-            <p className="mt-2 text-[14px] leading-snug text-card-muted">
-              What song feels like Christmas today? Make it your TopTrack.
-            </p>
-          )}
           <div
             className="mt-3.5 rounded-[16px] px-3.5 pb-3 pt-2"
             style={{
@@ -360,8 +351,7 @@ export function ChristmasCard({
               ★★★★★
             </div>
             <p className="mt-1 text-[13.5px] leading-snug">
-              Enjoying TopTrack? Rating it on the App Store would be a very
-              merry Christmas present for the TopTrack Music team.
+              Enjoying TopTrack? Rate it on the App Store.
             </p>
             <a
               href={`${APP_STORE_URL}?action=write-review`}
@@ -374,40 +364,13 @@ export function ChristmasCard({
               Rate TopTrack
             </a>
           </div>
-          <p className="display mt-2.5 text-[15px] -rotate-[2deg]">
-            Love, Derek and TopTrack
-          </p>
-          <div className="mt-3 flex flex-col gap-1.5">
-            {posted ? (
-              <button
-                type="button"
-                onClick={close}
-                className="h-12 w-full rounded-full bg-accent text-[15px] font-semibold text-white"
-              >
-                Merry Christmas to you too
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    close();
-                    onPost();
-                  }}
-                  className="h-12 w-full rounded-full bg-accent text-[15px] font-semibold text-white"
-                >
-                  Post my Christmas song
-                </button>
-                <button
-                  type="button"
-                  onClick={close}
-                  className="h-9 w-full text-[14px] font-semibold text-card-muted"
-                >
-                  Maybe later
-                </button>
-              </>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={close}
+            className="mt-4 h-12 w-full rounded-full bg-accent text-[15px] font-semibold text-white"
+          >
+            Merry Christmas to you too
+          </button>
         </div>
       </div>
     </div>
