@@ -43,6 +43,7 @@ import { CautionTape, DunceCap, TileLaughs } from "./Dunce";
 import type { LolCount, StreakRow } from "./api";
 import { CROWN_EVENT, CrownCard, takeCrownAsk, useLocalHour } from "./CrownCall";
 import { NewsCard } from "./News";
+import { ChristmasCard, christmasDue } from "./Christmas";
 import { PanelSwipe, PullTab } from "./pull";
 import { usePreview } from "./Preview";
 import { beatOf, type Beat } from "./beat";
@@ -502,6 +503,10 @@ function Globe({
   }, [api, rankTick, streakKey]);
   const flameIds = useMemo(() => streakLeaders(streakRows), [streakRows]);
   const welcomeSeen = useWelcomeSeen(me.id);
+  // on Christmas Day the greeting goes first; the other one-time cards wait
+  const xmasDue = useSyncExternalStore(noSub, () => christmasDue(me.id), () => false);
+  const [xmasDone, setXmasDone] = useState(false);
+  const xmasUp = xmasDue && !xmasDone;
   // the Key sheet, open on its Welcome or Key tab; it opens on Welcome by
   // itself the first time someone signs in here
   const [keyOn, setKeyOn] = useState<KeyTab | null>(null);
@@ -2536,10 +2541,12 @@ function Globe({
           }}
         />
       )}
-      {welcomeSeen && !sheet && !tour && !fillDue && <InstallCard />}
-      {welcomeSeen && !sheet && !tour && !fillDue && <LocateCard />}
-      {welcomeSeen && !sheet && !tour && !fillDue && <NotifyCard api={api} />}
-      {welcomeSeen && !sheet && !tour && !fillDue && <NewsCard userId={me.id} />}
+      {welcomeSeen && !sheet && !tour && !fillDue && !xmasUp && <InstallCard />}
+      {welcomeSeen && !sheet && !tour && !fillDue && !xmasUp && <LocateCard />}
+      {welcomeSeen && !sheet && !tour && !fillDue && !xmasUp && <NotifyCard api={api} />}
+      {welcomeSeen && !sheet && !tour && !fillDue && !xmasUp && <NewsCard userId={me.id} />}
+      {/* Christmas Day greeting, once per person on Dec 25 (Christmas.tsx) */}
+      {welcomeSeen && !sheet && !tour && <ChristmasCard userId={me.id} posted={!!myPost} onPost={openCompose} onDone={() => setXmasDone(true)} />}
 
       {/* the drawn look's wobbly ink edge (globals.css, [data-ink]) */}
       <svg aria-hidden width="0" height="0" className="absolute">
