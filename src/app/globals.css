@@ -500,3 +500,29 @@ html[data-launched] #tt-launch {
 }
 @keyframes landing-draw { to { stroke-dashoffset: 0; } }
 
+
+/* Christmas Day greeting (Christmas.tsx): snow over the dimmed Globe, and the
+   Santa-hat Globe bobbing a little */
+@keyframes xmas-fall {
+  from {
+    transform: translate3d(0, -20px, 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), 105vh, 0);
+  }
+}
+.xmas-flake {
+  animation: xmas-fall linear infinite;
+}
+@keyframes xmas-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(2deg);
+  }
+}
+.xmas-bob {
+  animation: xmas-bob 2.6s ease-in-out infinite;
+}
